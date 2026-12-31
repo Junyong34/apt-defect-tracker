@@ -2,7 +2,7 @@ import { QUICK_RELATION, type Defect, type DefectInput, type Floorplan, type Log
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
 
-export type StoredPhoto = { id: string; ownerUid: string; defectId: string | null; /** 미리 올려 두고 하자를 정하지 않은 사진 */ isWaiting?: boolean; url: string }
+export type StoredPhoto = { id: string; ownerUid: string | null; defectId: string | null; /** 미리 올려 두고 하자를 정하지 않은 사진 */ isWaiting?: boolean; url: string }
 export type DemoDb = {
   members: Member[]
   units: Unit[]

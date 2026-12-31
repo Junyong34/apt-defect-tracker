@@ -63,9 +63,21 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 - 보기: `GET /api/photos/<id>` → DB(`open_photo`)가 허락하면 Worker가 파일을 내준다.
 - Worker에는 비밀 키가 없다. 요청한 사람의 로그인 토큰을 그대로 DB에 보내고, 권한은 DB가 판단한다.
 - 무료 10GB를 넘으면 요금이 나오므로 9GB에서 새 사진을 막는다(`begin_photo`). 글은 계속 등록된다. DB에 적힌 사진 크기의 합으로 세므로 이 버킷에 다른 파일을 넣으면 그만큼은 세지 못한다.
-- 글이나 목록에서 뺀 사진도 파일은 남는다. 코드에 삭제가 없다.
+- 글이나 목록에서 뺀 사진도 파일은 남는다. 파일을 지우는 것은 아래의 완전 삭제뿐이다.
 
 실제 서버로 사진까지 개발할 때는 한 번 `npm run build`한 뒤 터미널 두 개에서 `npm run dev:api`와 `npm run dev`를 켠다. 이때 사진 파일은 실제 R2가 아니라 내 컴퓨터(`.wrangler`)에 저장되지만, 사진 기록은 `.env.local`이 가리키는 DB에 남는다. 실제 DB를 가리키면 사이트에서 열리지 않는 사진이 생기므로 시험용 Supabase를 쓴다.
+
+## 개인정보 완전 삭제
+
+입주민이 자기 정보를 지워 달라고 요청했을 때만 쓴다. 평소의 글 삭제는 그대로 표시만 남긴다. 최고 관리자만 할 수 있고 되돌릴 수 없다(`supabase/migrations/20261231200000_erase_member.sql`).
+
+1. 본인이 요청한 것이 맞는지 확인한다.
+2. 관리자 화면의 회원 > 전체 회원 > 자세히에서 일시 정지한다. 승인된 회원과 관리자는 바로 지울 수 없다.
+3. 다시 자세히를 열어 "완전 삭제"를 누르고, 건수를 확인한 뒤 회원 이름을 그대로 적는다. 같은 집에 다른 회원이 있으면 그 집 글과 사진을 남길지 함께 지울지 고른다.
+
+- 지우는 것: 가입 정보, 로그인 계정, 글과 바뀐 기록, 사진(R2 파일 포함), 빠른 가입의 기기와 번호, 관리자 변경 기록에 있는 이름. "회원 완전 삭제"라는 기록에는 건수만 남는다.
+- 사진 파일은 DB에서 지운 다음 Worker가 지운다(`POST /api/erased-photos`). 실패하면 회원 화면 위에 남은 파일 수가 나오고, 거기서 다시 지운다.
+- 지우지 못하는 것: 다른 사람이 글이나 사유에 직접 적은 이름, 이미 인쇄한 리포트, 메일함에 남은 인증 메일, DB 백업 파일(아래 "DB 백업"), 이메일만 인증하고 사이트에 로그인한 적이 없는 계정(Supabase 대시보드에서 지운다).
 
 ## 명령
 
@@ -103,7 +115,7 @@ Supabase 무료 요금제에는 자동 백업이 없어서 맥 한 대가 대신
 - 맥이 켜져 있고 로그인되어 있을 때만 만든다. 한 시간마다 확인해서 꺼져 있던 날의 몫은 다시 켰을 때 만들고, 예정일을 이틀 넘기면 알림을 띄운다.
 - 파일에는 입주민의 이름, 이메일, 동·호수, 암호화된 비밀번호가 들어 있다. 저장소, 메신저, 공유 드라이브에 올리지 않는다. 파일 자체는 암호화하지 않으므로 맥의 FileVault가 꺼져 있으면 설정이 멈춘다.
 - DB 비밀번호는 맥의 키체인에만 있다. GitHub와 Cloudflare에는 넣지 않는다.
-- 35일이 지난 파일은 지우고 최근 5개는 늘 남긴다. 그래서 DB에서 지운 개인정보도 한동안 백업에 남는다.
+- 35일이 지난 파일은 지우고 최근 5개는 늘 남긴다. 그래서 DB에서 지운 개인정보도 한동안 백업에 남는다. 복구하면 그 백업 뒤에 완전 삭제한 회원이 되살아나므로, 요청받은 내역을 보고 다시 완전 삭제한다. 사진 파일은 되살아나지 않는다.
 - 사진 파일은 R2에만 있고 백업에 들어가지 않는다. 표와 함수, 대시보드 설정도 들어가지 않는다.
 - 설정할 때 프로그램을 `~/Library/Application Support/apt-defect-backup`에 복사한다. `scripts/backup`을 고쳤다면 설정을 다시 실행한다. 기록은 같은 폴더의 `log.txt`에 있다.
 - 끄기: `launchctl bootout gui/$(id -u)/apt-defect-backup` 후 `~/Library/LaunchAgents/apt-defect-backup.plist` 삭제.
@@ -130,7 +142,8 @@ Supabase 무료 요금제에는 자동 백업이 없어서 맥 한 대가 대신
 | `src/api/defectContract.ts` | 하자 글의 권한 약속 시험. 역시 양쪽에 돌린다 |
 | `src/api/floorplanContract.ts` | 도면의 권한 약속 시험. 역시 양쪽에 돌린다 |
 | `src/api/photoContract.ts` | 사진의 권한 약속 시험. 역시 양쪽에 돌린다 |
-| `worker/index.ts` | 사진을 올리고 내주는 Worker. `/api/*`만 받는다 |
+| `src/api/eraseContract.ts` | 완전 삭제의 권한 약속 시험. 역시 양쪽에 돌린다 |
+| `worker/index.ts` | 사진을 올리고 내주고, 완전 삭제한 회원의 파일을 지우는 Worker. `/api/*`만 받는다 |
 | `supabase/migrations/` | 표와 권한 함수. 권한은 여기서 최종 판단한다 |
 | `supabase/tests/` | 실제 Supabase에 보내는 권한 시험과 공격 시험 |
 | `scripts/backup/` | DB 백업과 복구. `supabase-ca.pem`은 Supabase 서버를 확인하는 공개 인증서 |
@@ -140,4 +153,4 @@ Supabase 무료 요금제에는 자동 백업이 없어서 맥 한 대가 대신
 
 화면 접근 판단은 편의 기능일 뿐 보안이 아니다. 데이터 권한은 서버에서 따로 검사해야 한다.
 
-표는 밖에서 닿지 않는 `private`에 있고, 화면은 `public`의 함수만 부른다. 함수를 추가하면 `grant`를 적고 `memberContract.ts`, `defectContract.ts`, `floorplanContract.ts` 중 한 곳에 필요한 권한을 적어야 시험이 통과한다. 하자 글은 DB에서 지울 수 없고(트리거가 막음) `deleted_at`만 채우며, 바뀐 항목의 이전 값은 `private.defect_changes`에 남는다. 사진의 서버 시험은 남아 있으며 `src/demo/demoApi.test.ts`의 `todo`에 있다.
+표는 밖에서 닿지 않는 `private`에 있고, 화면은 `public`의 함수만 부른다. 함수를 추가하면 `grant`를 적고 `memberContract.ts`, `defectContract.ts`, `floorplanContract.ts` 중 한 곳에 필요한 권한을 적어야 시험이 통과한다. 하자 글은 완전 삭제가 아니면 DB에서 지울 수 없고(트리거가 막음) `deleted_at`만 채우며, 바뀐 항목의 이전 값은 `private.defect_changes`에 남는다. 사진의 서버 시험은 남아 있으며 `src/demo/demoApi.test.ts`의 `todo`에 있다.

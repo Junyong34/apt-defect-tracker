@@ -66,7 +66,7 @@ describe('사진 Worker', () => {
     expect(odd).toEqual(mine)
   })
   it.each([
-    ['GET', '/api/'], ['GET', '/api/photos'], ['GET', '/api/photos/'], ['GET', '/api/photos/a/b'], ['GET', '/api/photos/..%2Funits'], ['GET', '/api/photos/%00'], ['GET', '/api/admin'],
+    ['GET', '/api/'], ['GET', '/api/photos'], ['GET', '/api/photos/'], ['GET', '/api/photos/a/b'], ['GET', '/api/photos/..%2Funits'], ['GET', '/api/photos/%00'], ['GET', '/api/admin'], ['GET', '/api/erased-photos'], ['DELETE', '/api/erased-photos'], ['POST', '/api/erased-photos/x'],
     ['POST', '/api/photos/x'], ['PUT', '/api/photos'], ['DELETE', '/api/photos/x'], ['PATCH', '/api/photos/x'], ['OPTIONS', '/api/photos'], ['HEAD', '/api/photos/x'],
   ])('등록하지 않은 주소와 방식은 최고 관리자도 404: %s %s', async (method, path) => {
     expect((await send(path, { method, headers: auth('superAdmin') })).status).toBe(404)
@@ -125,7 +125,7 @@ describe('사진 Worker', () => {
   })
   it('DB가 거절하면 저장소를 건드리지 않는다', async () => {
     const [put, get] = [vi.fn<PhotoBucket['put']>(), vi.fn<PhotoBucket['get']>()]
-    const on = { PHOTOS: { put, get } }
+    const on = { PHOTOS: { ...bucket, put, get } }
     for (const who of ['pending', 'rejected', 'suspended', 'suspendedAdmin', 'unverified'] as const) {
       expect((await send('/api/photos', { method: 'POST', body: jpeg(), headers: auth(who) }, on)).status).toBe(403)
       expect((await send(`/api/photos/${world.ids.photoA}`, { headers: auth(who) }, on)).status).toBe(403)
@@ -138,8 +138,8 @@ describe('사진 Worker', () => {
     const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name).mockImplementation(() => {}))
     const broken = () => Promise.reject(new Error('secret internal detail'))
     const answers = [
-      await send('/api/photos', { method: 'POST', body: jpeg(), headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken } }),
-      await send(`/api/photos/${world.ids.photoA}`, { headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken } }),
+      await send('/api/photos', { method: 'POST', body: jpeg(), headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken, delete: broken } }),
+      await send(`/api/photos/${world.ids.photoA}`, { headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken, delete: broken } }),
       await send(`/api/photos/${world.ids.photoA}`, { headers: auth('residentA') }, { VITE_SUPABASE_URL: 'http://127.0.0.1:9' }),
       await send(`/api/photos/${world.ids.photoA}`, { headers: auth('residentA') }, { VITE_SUPABASE_URL: `${local.API_URL}/none` }),
     ]
@@ -155,17 +155,18 @@ describe('사진 Worker', () => {
   it('파일 저장에 실패한 사진은 목록에 나오지 않고 글에 붙일 수 없지만 용량에는 들어간다', async () => {
     const broken = () => Promise.reject(new Error('고장'))
     const { photoBytes } = await world.as('superAdmin').adminStats()
-    await send('/api/photos?waiting=1', { method: 'POST', body: jpeg(100), headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken } })
+    await send('/api/photos?waiting=1', { method: 'POST', body: jpeg(100), headers: auth('residentA') }, { PHOTOS: { put: broken, get: broken, delete: broken } })
     const [{ id }] = await sql`select id from private.photos where not is_stored`
     expect(await world.as('residentA').listWaitingPhotos()).toEqual([])
     await expect(world.as('residentA').createDefect(input({ photos: [ref(id)] }))).rejects.toEqual(code('invalid'))
     await expect(world.as('residentA').photoUrl(id)).rejects.toEqual(code('not_found'))
     expect((await world.as('superAdmin').adminStats()).photoBytes).toBe(photoBytes + 100)
   })
-  it('Worker에는 비밀 키도, 파일 삭제도, 기록 남기기도 없고, 버킷 공개 설정도 없다', () => {
+  it('Worker에는 비밀 키도, 기록 남기기도, 버킷 공개 설정도 없고, 파일은 저장에 실패했거나 DB가 지웠다고 한 것만 지운다', () => {
     const read = (path: string) => readFileSync(join(import.meta.dirname, '../..', path), 'utf8')
     const source = read('worker/index.ts')
-    expect(source).not.toMatch(/SECRET|service_role|sb_secret|\.delete\(|console\./i)
+    expect(source).not.toMatch(/SECRET|service_role|sb_secret|console\./i)
+    expect(source.match(/\.delete\(.*\)/g)).toEqual(['.delete([keyOf(id)])', '.delete(batch.map(keyOf))'])
     expect(read('wrangler.jsonc')).not.toMatch(/sb_|eyJ|"vars"|r2\.dev"/)
   })
 })

@@ -12,13 +12,14 @@ import { paths } from '../../app/paths'
 import { useCanOpen } from '../../auth/useCanOpen'
 import { approvalLabel, contactOf, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
 
-export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantSuper' | 'grantAdmin' | 'revokeAdmin'
+export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantSuper' | 'grantAdmin' | 'revokeAdmin' | 'erase'
 
 /** 회원 한 명의 상태와 이력을 보고 권한을 바꾸는 창 */
 export function MemberDialog({ member, onAction, onClose }: { member: MemberRow; onAction: (action: MemberAction) => void; onClose: () => void }) {
   const isSuper = useCanOpen('superAdmin')
   const logs = useQuery(`member-logs-${member.uid}`, async (api) => (isSuper ? (await api.adminLogs()).filter((log) => log.targetUid === member.uid) : []))
   const isApproved = member.approval === 'approved'
+  const canErase = isSuper && !isApproved && member.role === 'resident'
   return (
     <Dialog isOpen onOpenChange={onClose} width={560}>
       <Layout
@@ -46,6 +47,7 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
                 <MetadataListItem label="마지막 신청일">{shortDate(member.requestedOn)}</MetadataListItem>
               </MetadataList>
               {isSuper && member.quickCode && <Text color="secondary">빠른 가입 회원은 관리자로 지정할 수 없습니다. 이메일로 가입한 계정만 됩니다.</Text>}
+              {isSuper && isApproved && member.role === 'resident' && <Text color="secondary">완전 삭제를 요청받았다면 먼저 일시 정지해 주세요. 정지한 뒤에 완전 삭제 버튼이 나옵니다.</Text>}
               {!member.canManage && <Text color="secondary">관리자와 최고 관리자의 권한은 최고 관리자만 바꿉니다.</Text>}
               {isSuper && <VStack gap={2}>
                 <Heading level={3}>이력</Heading>
@@ -60,18 +62,16 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
           </LayoutContent>
         }
         footer={
-          member.canManage && (isApproved || member.approval === 'suspended') && (
+          member.canManage && (isApproved || member.approval === 'suspended' || canErase) && (
             <LayoutFooter>
               <HStack gap={2} hAlign="end" wrap="wrap">
+                {canErase && <Button label="완전 삭제" variant="destructive" onClick={() => onAction('erase')} />}
                 {isSuper && isApproved && !member.quickCode && member.role !== 'superAdmin' && <Button label="최고 관리자로 지정" variant="permission" onClick={() => onAction('grantSuper')} />}
                 {isSuper && isApproved && !member.quickCode && member.role !== 'admin' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
                 {isSuper && isApproved && member.role !== 'resident' && <Button label="일반으로 변경" variant="permission" onClick={() => onAction('revokeAdmin')} />}
                 {member.unit && <Button label="이사 처리" variant="permission" onClick={() => onAction('moveOut')} />}
-                {isApproved ? (
-                  <Button label="일시 정지" variant="permission" onClick={() => onAction('suspend')} />
-                ) : (
-                  <Button label="정지 해제" variant="permission-primary" onClick={() => onAction('restore')} />
-                )}
+                {isApproved && <Button label="일시 정지" variant="permission" onClick={() => onAction('suspend')} />}
+                {member.approval === 'suspended' && <Button label="정지 해제" variant="permission-primary" onClick={() => onAction('restore')} />}
               </HStack>
             </LayoutFooter>
           )
