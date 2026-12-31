@@ -5,9 +5,11 @@ import { Field } from '@astryxdesign/core/Field'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { Grid } from '@astryxdesign/core/Grid'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
+import { Link } from '@astryxdesign/core/Link'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -15,6 +17,7 @@ import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton
 import { useFunnel } from '@use-funnel/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { paths } from '../../app/paths'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
 import { PickedPhoto } from '../../components/PickedPhoto'
@@ -39,22 +42,28 @@ import {
 import { MAX_NOTE } from '../../domain/validate'
 import { PageLoading } from '../PageLoading'
 
-type Draft = Omit<DefectInput, 'part' | 'symptom'> & { part: Part | null; symptom: Symptom | null }
+/** scope가 null이면 아직 무엇을 올릴지 고르지 않은 것이다. */
+type Draft = Omit<DefectInput, 'part' | 'symptom'> & { scope: Scope | null; part: Part | null; symptom: Symptom | null }
 
 /** isBack이면 폼을 열기 전 화면으로 되돌아간다. below는 새 화면에서 뒤로 갔을 때 나올 화면이다. 없으면 폼 자리에 바로 to가 들어간다. */
 export type Destination = { to: string; below?: string; isBack?: boolean }
 
 type Props = {
-  scope: Scope
+  /** null이면 첫 단계에서 고르게 한다. */
+  scope: Scope | null
+  /** 공용부에 올릴 때 시설과 타입 중 무엇인지 폼 안에서 고르고 바꿀 수 있는지 */
+  canPickScope?: boolean
   plan: Floorplan | null
   mirrored: boolean
+  /** 우리 집 평면 타입. 확인되기 전에는 타입 글을 올릴 수 없다. */
+  planType?: string | null
   initial?: DefectInput
   initialPhotos?: PhotoRef[]
   /** 사진을 먼저 고르고 들어왔는지. 위치와 내용을 적는 동안 그 사진을 보여준다. */
   isPhotoFirst?: boolean
   submitLabel: string
   /** 저장에 성공하면 옮겨 갈 화면을, 실패하면 null을 돌려준다. */
-  onSubmit: (input: DefectInput) => Promise<Destination | null>
+  onSubmit: (input: DefectInput, scope: Scope) => Promise<Destination | null>
 }
 
 const stepKeys = ['where', 'what', 'photos', 'check'] as const
@@ -63,7 +72,7 @@ const stepLabels: Record<StepKey, string> = { where: '위치', what: '내용', p
 type FunnelSteps = Record<StepKey, { draft?: Draft }>
 const UNKNOWN_TRADE = '잘 모름'
 
-const emptyDraft = (): Draft => ({
+const emptyDraft = (): Omit<Draft, 'scope'> => ({
   space: '',
   placeDetail: '',
   part: null,
@@ -112,13 +121,14 @@ function Choice<T extends string>({ label, description, options, value, onChange
   )
 }
 
-export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
+export function DefectForm({ scope: initialScope, canPickScope = false, plan, mirrored, planType, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
   const current = stepKeys[step]
   // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
-  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), photos: initialPhotos, ...initial, ...funnel.context.draft }))
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), photos: initialPhotos, ...initial, scope: initialScope, ...funnel.context.draft }))
+  const { scope } = draft
   const navigate = useNavigate()
   const destination = useRef<Destination>(null)
   const [isLeaving, setIsLeaving] = useState(false)
@@ -131,7 +141,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   const spaces = [...new Set([...(plan && hasRooms ? plan.rooms.map((room) => room.name) : UNIT_SPACES), ...(initial ? [initial.space] : [])])]
 
   const errors: Record<StepKey, Record<string, string>> = {
-    where: { space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.' },
+    where: {
+      scope: scope ? '' : '어디에 있는 하자인지 골라 주세요.',
+      space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.',
+    },
     what: {
       part: draft.part ? '' : '부위를 골라 주세요.',
       symptom: draft.symptom ? '' : '증상을 골라 주세요.',
@@ -179,10 +192,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   const isSpread = picked.length > 0 && (isPhotoFirst || new Set(picked.map((photo) => photo.kind)).size < picked.length)
 
   const submit = async () => {
-    const { part, symptom } = draft
-    if (!part || !symptom) return
+    const { scope: _, part, symptom, ...rest } = draft
+    if (!scope || !part || !symptom) return
     setIsSaving(true)
-    destination.current = await onSubmit({ ...draft, part, symptom })
+    destination.current = await onSubmit({ ...rest, part, symptom }, scope)
     setIsSaving(false)
     if (!destination.current) return
     setIsLeaving(true)
@@ -223,8 +236,38 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
 
       {current === 'where' && (
         <FormLayout defaultOptionality="optional">
-          <Heading level={2}>{isUnit ? '어디에 있는 하자인가요?' : '공용부 어디인가요?'}</Heading>
-          {isUnit && plan && (
+          <Heading level={2}>{isUnit || canPickScope ? '어디에 있는 하자인가요?' : '공용부 어디인가요?'}</Heading>
+          {canPickScope && (
+            <VStack gap={3}>
+              <RadioList
+                label="올릴 하자"
+                isRequired
+                value={scope ?? ''}
+                onChange={(next: string) => (next === 'common' || next === 'type') && next !== scope && update({ scope: next, space: '', placeDetail: '', pin: null })}
+                status={errorOf('where', 'scope') ? { type: 'error', message: errorOf('where', 'scope') } : undefined}
+              >
+                <RadioListItem
+                  value="common"
+                  label="함께 쓰는 아파트 시설"
+                  description="주차장, 엘리베이터, 계단 같은 곳입니다. 승인되면 모든 입주민이 봅니다."
+                />
+                <RadioListItem
+                  value="type"
+                  label={planType ? `집 안 (${planType} 타입 이웃과 비교)` : '집 안 (같은 타입 이웃과 비교)'}
+                  description={
+                    planType ? `이웃집에도 있는지 물어봅니다. 승인되면 ${planType} 타입 입주민만 봅니다.` : '관리자가 호수와 평면 타입을 확인하면 올릴 수 있습니다.'
+                  }
+                  isDisabled={!planType}
+                />
+              </RadioList>
+              {planType && (
+                <Text color="secondary">
+                  이웃에게 보이지 않고 우리 집 기록으로만 남기려면 <Link href={paths.defectNew}>우리 집 하자로 등록</Link>하세요.
+                </Text>
+              )}
+            </VStack>
+          )}
+          {scope && isUnit && plan && (
             <VStack gap={2}>
               <Text color="secondary">
                 {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : `도면에서 하자가 있는 곳을 누르세요. ${hasRooms ? '공간은 자동으로 선택됩니다.' : '공간은 아래 목록에서 골라 주세요.'}`}
@@ -247,7 +290,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
               )}
             </VStack>
           )}
-          {isUnit ? (
+          {scope && (isUnit ? (
             <Selector
               label="공간"
               isRequired
@@ -277,7 +320,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
                 onChange={(placeDetail) => update({ placeDetail: placeDetail.slice(0, 60) })}
               />
             </>
-          )}
+          ))}
         </FormLayout>
       )}
 
@@ -392,6 +435,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             )}
           </VStack>
           <MetadataList>
+            {canPickScope && <MetadataListItem label="보는 사람">{scope === 'type' ? `${planType} 타입 입주민` : '모든 입주민'}</MetadataListItem>}
             {!isUnit && <MetadataListItem label="자세한 위치">{draft.placeDetail || '-'}</MetadataListItem>}
             <MetadataListItem label="공종">{draft.trade || UNKNOWN_TRADE}</MetadataListItem>
             <MetadataListItem label="설명">{draft.note || '-'}</MetadataListItem>

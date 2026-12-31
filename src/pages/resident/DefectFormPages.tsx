@@ -23,7 +23,8 @@ const inputOf = ({ space, placeDetail, part, symptom, trade, note, foundOn, pin,
   space, placeDetail, part, symptom, trade, note, foundOn, pin, photos,
 })
 
-function NewDefectPage({ scope }: { scope: Scope }) {
+/** scope가 null이면 시설과 타입 중 무엇을 올릴지 폼에서 고른다. */
+function NewDefectPage({ scope }: { scope: Scope | null }) {
   const api = useApi()
   const act = useAction()
   const from = useSearchParams()[0].get('from')
@@ -33,26 +34,30 @@ function NewDefectPage({ scope }: { scope: Scope }) {
     return { ...home, initial: source ? { ...inputOf(source), photos: [] } : undefined }
   })
 
-  const submit = async (input: DefectInput) => {
+  // 우리 집 하자를 옮겨 온 글은 타입 이웃에게만 물어본다. 모두에게 공개되는 시설 글로 바꾸지 못하게 한다.
+  const canPickScope = scope !== 'unit' && !from
+  const text = texts[scope ?? 'common']
+
+  const submit = async (input: DefectInput, picked: Scope) => {
     let id = ''
     const isSaved = await act(
       async () => {
-        id = await { unit: api.createDefect, common: api.createCommon, type: api.createType }[scope](input)
+        id = await { unit: api.createDefect, common: api.createCommon, type: api.createType }[picked](input)
       },
-      scope === 'unit' ? '하자를 등록했습니다.' : '관리자에게 승인을 요청했습니다.',
+      picked === 'unit' ? '하자를 등록했습니다.' : '관리자에게 승인을 요청했습니다.',
     )
-    return isSaved ? { to: scope === 'unit' ? paths.defect(id) : paths.commonMine, below: texts[scope].back.href } : null
+    return isSaved ? { to: picked === 'unit' ? paths.defect(id) : paths.commonMine, below: texts[picked].back.href } : null
   }
 
   return (
-    <Page 
-      title={texts[scope].title}
+    <Page
+      title={canPickScope ? '하자 올리기' : text.title}
       description={
-        scope === 'type'
-          ? `같은 ${query.data?.unit?.planType ?? ''} 입주민에게 물어보는 글입니다.${from ? ' 우리 집 하자의 내용을 옮겼고 사진은 옮기지 않았습니다.' : ''}`
+        scope === 'type' && from
+          ? `같은 ${query.data?.unit?.planType ?? ''} 입주민에게 물어보는 글입니다. 우리 집 하자의 내용을 옮겼고 사진은 옮기지 않았습니다.`
           : undefined
       }
-      back={texts[scope].back}
+      back={text.back}
       width="narrow"
     >
       <QueryView query={query}>
@@ -62,6 +67,8 @@ function NewDefectPage({ scope }: { scope: Scope }) {
           ) : (
             <DefectForm
               scope={scope}
+              canPickScope={canPickScope}
+              planType={unit?.planType}
               plan={plan}
               mirrored={unit?.mirrored ?? false}
               initial={initial}
@@ -157,7 +164,8 @@ function EditDefectPage({ scope }: { scope: Scope }) {
 }
 
 export const NewUnitDefectPage = () => <NewDefectPage scope="unit" />
-export const NewCommonDefectPage = () => <NewDefectPage scope="common" />
+/** '아파트 시설'은 처음 열리는 탭이라 일부러 고른 것인지 알 수 없다. 그래서 미리 골라 두지 않는다. */
+export const NewCommonDefectPage = () => <NewDefectPage scope={null} />
 export const NewTypeDefectPage = () => <NewDefectPage scope="type" />
 export const EditUnitDefectPage = () => <EditDefectPage scope="unit" />
 export const EditCommonDefectPage = () => <EditDefectPage scope="common" />
