@@ -72,6 +72,16 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 
 `VITE_` 값은 빌드할 때 들어간다. Cloudflare에서 직접 빌드한다면 빌드 환경 변수에도 같은 값을 넣어야 한다.
 
+## 버튼으로 배포하기
+
+GitHub의 Actions > 배포 > Run workflow를 누르면 `main`을 검사하고 빌드해 Cloudflare에 올린다. 자동으로는 돌지 않는다. DB는 여기서 바꾸지 않는다.
+
+처음 한 번 저장소의 Settings > Environments에서 `production` 환경을 만들고 다음을 넣는다.
+
+- Deployment branches and tags: Selected branches에 `main`만 추가한다. 다른 브랜치에서 토큰을 꺼내 쓰지 못하게 한다.
+- Environment secrets: `CLOUDFLARE_API_TOKEN`. Cloudflare의 "Edit Cloudflare Workers" 틀로 만들고 배포할 계정 하나로 좁힌다. R2 사진까지 읽을 수 있는 토큰이므로 저장소의 다른 곳이나 메시지에 적지 않는다.
+- Environment variables: `CLOUDFLARE_ACCOUNT_ID`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
 ## 구조
 
 | 위치 | 내용 |
