@@ -16,7 +16,7 @@ Firebase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 
 
 도면은 저장소에 올리지 않는다. `private/floorplans/`에 `74A.png`, `74A-mirrored.png`, `74A.json`을 두면 초안에 나오고, 없으면 지어낸 예시 도면이 나온다.
 
-Firebase를 연결하려면 콘솔에서 웹 앱을 만들고 Authentication의 이메일/비밀번호 로그인을 켠 뒤, 설정 값을 `.env.local`에 넣는다. 승인 상태를 저장할 곳이 정해지기 전까지 로그인한 계정은 모두 승인 대기로 처리된다(`src/auth/account.ts`).
+Firebase를 연결하려면 콘솔에서 웹 앱을 만들고 Authentication의 이메일/비밀번호 로그인을 켠 뒤, 설정 값을 `.env.local`에 넣는다. 키마다 찾는 곳과 공개 여부는 `.env.example`에 적혀 있다. 승인 상태를 저장할 곳이 정해지기 전까지 로그인한 계정은 모두 승인 대기로 처리된다(`src/auth/account.ts`).
 
 ## 명령
 
