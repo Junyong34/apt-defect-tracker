@@ -96,10 +96,10 @@ describe('권한에 따라 표시하는 작업', () => {
   it('입주민 메뉴의 관리자 화면 링크는 관리자에게만 보인다', async () => {
     open(paths.home, demoUids.residentA)
     await title('101동 1203호')
-    expect(screen.queryByRole('link', { name: '관리자 화면' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '관리자 화면 보기' })).toBeNull()
     cleanup()
     open(paths.home, demoUids.admin)
-    const link = await screen.findByRole('link', { name: '관리자 화면' })
+    const link = await screen.findByRole('link', { name: '관리자 화면 보기' })
     expect(link.getAttribute('href')).toBe(paths.admin)
     expect(link.getAttribute('data-variant')).toBe('permission')
   })
@@ -733,5 +733,124 @@ describe('도면 번호의 색과 모양 범례', () => {
     const pins = within(plan).getAllByRole('button')
     expect(pins.length).toBeGreaterThan(0)
     for (const pin of pins) expect(pin.getAttribute('aria-label')).not.toMatch(/미처리|처리 중|완료/)
+  })
+})
+
+describe('UI 개편 회귀: 입주민·관리자 홈, 제목·초점, 목록 낭독', () => {
+  it('입주민 홈은 정적 탭 제목을 쓰고 목적지별 링크와 목록 날짜 역할을 구분한다', async () => {
+    open(paths.home, demoUids.residentA)
+    await title('101동 1203호')
+    expect(document.title).toBe('입주민 홈 · 하자 관리')
+    expect(document.title).not.toContain('101동')
+
+    expect(screen.getByRole('link', { name: '도면과 목록 보기' }).getAttribute('href')).toBe(paths.floorplan)
+    expect(screen.getByRole('link', { name: '공용부 전체 보기' }).getAttribute('href')).toBe(paths.common)
+    expect(screen.queryByRole('link', { name: '모두 보기' })).toBeNull()
+    expect(screen.getByRole('link', { name: /우리 집 하자 미처리 \d+건 보기/ }).getAttribute('href')).toBe(`${paths.defects}?status=open`)
+
+    // 목록의 상태 도형은 장식 처리되어 중복 낭독하지 않고 완료일/등록일을 구분한다.
+    const commonList = screen.getByRole('list')
+    expect(within(commonList).queryByRole('img', { name: /미처리|처리 중|완료/ })).toBeNull()
+    expect(commonList.textContent).toMatch(/등록일|완료일/)
+  })
+
+  it('호수 미연결 입주민은 내 정보 이동 링크를 보고, 도면만 없는 세대는 등록과 상태를 유지한다', async () => {
+    open(paths.home, demoUids.admin)
+    await title('홈')
+    expect(screen.getByRole('link', { name: '내 정보에서 동·호수 확인' }).getAttribute('href')).toBe(paths.me)
+    expect(screen.queryByRole('link', { name: '하자 등록' })).toBeNull()
+    expect(screen.queryByRole('group', { name: '우리 집 도면' })).toBeNull()
+    cleanup()
+
+    open(paths.home, demoUids.otherType)
+    await title('104동 502호')
+    expect(screen.getByRole('link', { name: '하자 등록' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /우리 집 하자 미처리/ })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: '우리 집 도면' })).toBeNull()
+    expect(screen.getByRole('link', { name: '공용부 전체 보기' })).toBeTruthy()
+  })
+
+  it('승인된 입주민의 호수 변경 대기 상태에서도 내 정보에서 로그아웃할 수 있다', async () => {
+    const db = createDemoDb()
+    db.members.find((m) => m.uid === demoUids.residentA)!.unitRequest = { dong: 102, ho: 705, planType: '74A', mirrored: null }
+    const { router } = open(paths.me, demoUids.residentA, db)
+    await title('내 정보')
+    expect(document.title).toBe('내 정보 · 하자 관리')
+    expect(await screen.findByText('102동 705호로 변경 신청 중')).toBeTruthy()
+    const logoutButtons = screen.getAllByRole('button', { name: '로그아웃' })
+    expect(logoutButtons).toHaveLength(1)
+    fireEvent.click(logoutButtons[0])
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.login))
+    expect(document.title).toBe('로그인 · 하자 관리')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '로그인' }))
+  })
+
+  it('관리자 홈은 공개 범위 안내, 경고 배지, 검토 항목 이동 계약, 빈 기록 안내를 만족한다', async () => {
+    open(paths.admin, demoUids.admin)
+    await title('관리자 홈')
+    expect(document.title).toBe('관리자 홈 · 하자 관리')
+
+    expect(await screen.findByText('승인 전에는 글쓴이와 관리자만 볼 수 있습니다.')).toBeTruthy()
+    expect(screen.queryByText(/승인하기 전에는 글쓴이만 봅니다/)).toBeNull()
+    expect(screen.getByRole('link', { name: /가입·호수 변경 승인 대기 \d+건/ }).getAttribute('href')).toBe(paths.adminMembers)
+    expect(screen.getByRole('link', { name: /시설·타입 글 승인 대기 \d+건/ }).getAttribute('href')).toBe(paths.adminCommon)
+    expect(screen.getByRole('link', { name: /도면 방향 미확인 \d+세대/ }).getAttribute('href')).toBe(`${paths.adminUnits}?only=unchecked`)
+    expect(screen.getByRole('link', { name: /아파트 시설 하자 미처리 \d+건 보기/ })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '세대 하자' })).toBeNull()
+
+    // 사이드 메뉴 배지는 승인 대기 경고 계열과 접근성 이름을 사용한다.
+    const memberNav = await screen.findByRole('link', { name: /회원, 승인 대기 \d+건/ })
+    expect(memberNav.querySelector('[data-variant="warning"]')).toBeTruthy()
+    expect(memberNav.querySelector('[data-variant="error"]')).toBeNull()
+    expect(screen.getByRole('link', { name: '입주민 화면 보기' }).getAttribute('data-variant')).toBe('permission')
+    expect(screen.getByRole('button', { name: '로그아웃' })).toBeTruthy()
+    cleanup()
+
+    // 대기 0건과 최근 변경 0건(최고 관리자) 확인
+    const emptyDb = createDemoDb()
+    emptyDb.members.forEach((m) => {
+      if (m.approval === 'pending') m.approval = 'approved'
+      m.unitRequest = null
+    })
+    emptyDb.defects.forEach((d) => {
+      if (d.review === 'pending') d.review = 'approved'
+    })
+    emptyDb.units.forEach((u) => {
+      u.isOrientationChecked = true
+    })
+    emptyDb.logs = []
+    open(paths.admin, demoUids.superAdmin, emptyDb)
+    await title('관리자 홈')
+    expect(await screen.findByRole('link', { name: '가입·호수 변경 승인 대기 0건' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '시설·타입 글 승인 대기 0건' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '도면 방향 미확인 0세대' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /세대 하자 미처리 \d+건 보기/ })).toBeTruthy()
+    expect(screen.getByText('아직 변경 기록이 없습니다')).toBeTruthy()
+    const zeroNav = screen.getByRole('link', { name: '회원, 승인 대기 0건' })
+    expect(zeroNav.querySelector('[data-variant="neutral"]')).toBeTruthy()
+  })
+
+  it('실제 경로 이동에서만 제목으로 초점을 옮기고, 필터 변경과 사용법 닫기에서는 초점을 유지한다', async () => {
+    const { router } = open(paths.home, demoUids.residentA)
+    await title('101동 1203호')
+
+    // 사용법을 열고 닫아도 경로가 같으므로 제목으로 초점을 빼앗지 않는다.
+    const helpBtn = screen.getByRole('button', { name: '사용법' })
+    helpBtn.focus()
+    fireEvent.click(helpBtn)
+    expect(await screen.findByText(/우리 집 하자가 얼마나 남았는지/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Close|닫기/ }))
+    expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 1 }))
+
+    // 실제 경로가 바뀌면 새 화면 제목으로 초점이 이동한다.
+    await router.navigate(paths.defects)
+    const defectsHeading = await title('우리 집 하자')
+    expect(document.activeElement).toBe(defectsHeading)
+
+    // 같은 경로의 쿼리 필터만 바뀌면 초점을 빼앗지 않는다.
+    const searchLink = screen.getByRole('link', { name: '내 정보' })
+    searchLink.focus()
+    await router.navigate(`${paths.defects}?status=open`)
+    expect(document.activeElement).toBe(searchLink)
   })
 })

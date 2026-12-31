@@ -49,7 +49,7 @@ export function createSupabaseAuth(client: SupabaseClient, origin: string, { onW
         await client.auth.signOut({ scope: 'local' })
         throw new ApiError('unavailable', '이 기기의 로그인 정보를 새로 고쳤습니다. 한 번 더 눌러 주세요.')
       }
-      if (answer === 'wrong') throw new ApiError('invalid', '적은 내용이 맞지 않거나 아직 승인되지 않았습니다.')
+      if (answer === 'wrong') throw new ApiError('invalid', '동·호수, 카페 닉네임과 간편번호를 확인해 주세요. 가입 신청 중이라면 승인 후 다시 시도해 주세요.')
       if (answer === 'locked') throw new ApiError('unavailable', '여러 번 틀려 잠시 막혔습니다. 15분 뒤에 다시 해 주세요. 하루에 10번 틀리면 다음 날까지 막힙니다.')
       onQuick?.('linked')
     } catch (cause) {

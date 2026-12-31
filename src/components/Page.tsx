@@ -3,10 +3,12 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import type { QueryState } from '../api/context'
 import { HelpButton } from '../help/HelpButton'
 import { PageLoading } from '../pages/PageLoading'
+import { pageTitleForPath, useRouteHeadingFocus } from './usePageTitle'
 
 type PageProps = {
   title: string
@@ -21,6 +23,10 @@ type PageProps = {
 const maxWidths = { narrow: 640, wide: 1080, full: undefined }
 
 export function Page({ title, description, back, actions, width = 'wide', children }: PageProps) {
+  const { pathname } = useLocation()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useRouteHeadingFocus(headingRef, pageTitleForPath(pathname))
+
   return (
     <VStack hAlign="center">
       <VStack gap={5} width="100%" maxWidth={maxWidths[width]}>
@@ -31,16 +37,22 @@ export function Page({ title, description, back, actions, width = 'wide', childr
             </HStack>
           )}
           <HStack gap={3} vAlign="center" wrap="wrap">
-            <StackItem size="fill">
+            <StackItem size="fill" style={{ minWidth: 'min(100%, 14rem)' }}>
               <VStack gap={1}>
-                <HStack gap={3} vAlign="center">
-                  <Heading level={1}>{title}</Heading>
+                <HStack gap={3} vAlign="center" wrap="wrap">
+                  <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
+                    {title}
+                  </Heading>
                   <HelpButton title={title} />
                 </HStack>
                 {description && <Text color="secondary">{description}</Text>}
               </VStack>
             </StackItem>
-            {actions && <HStack gap={2} wrap="wrap">{actions}</HStack>}
+            {actions && (
+              <HStack className="page-actions" gap={2} wrap="wrap">
+                {actions}
+              </HStack>
+            )}
           </HStack>
         </VStack>
         {children}

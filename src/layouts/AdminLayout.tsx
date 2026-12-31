@@ -1,8 +1,12 @@
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { Icon } from '@astryxdesign/core/Icon'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
-import { Building2, ChartColumn, ClipboardList, FileText, History, House, Map, UsersRound, Warehouse } from 'lucide-react'
+import { VStack } from '@astryxdesign/core/Stack'
+import { ArrowLeftRight, Building2, ChartColumn, ClipboardList, FileText, History, House, LogOut, Map, UsersRound, Warehouse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
 import { useAuth, useQuery } from '../api/context'
 import symbol from '../assets/symbol.svg'
@@ -29,6 +33,7 @@ export function AdminLayout() {
   const { signOut } = useAuth()
   const act = useAction()
   const isSuper = useCanOpen('superAdmin')
+  const isNarrow = useMediaQuery('(max-width: 768px)')
   const canSee = (item: object) => isSuper || !('isSuperOnly' in item)
   // 화면을 옮기거나 안쪽 화면이 처리를 마치고 부를 때 대기 건수를 다시 센다.
   const { data, reload } = useQuery(`nav-${pathname}`, (api) => api.adminSummary())
@@ -36,7 +41,7 @@ export function AdminLayout() {
 
   return (
     <AppShell
-      contentPadding={6}
+      contentPadding={isNarrow ? 4 : 6}
       sideNav={
         <SideNav
           header={
@@ -49,22 +54,26 @@ export function AdminLayout() {
           }
           footer={
             <SideNavSection title="계정" isHeaderHidden>
-              <Button variant="permission" label="입주민 화면 보기" href={paths.home} />
-              <SideNavItem label="로그아웃" onClick={() => act(signOut)} />
+              <VStack gap={3} paddingBlockStart={2}>
+                <Button variant="permission" label="입주민 화면 보기" icon={<Icon icon={ArrowLeftRight} size="sm" />} width="100%" href={paths.home} />
+                <Divider />
+                <SideNavItem label="로그아웃" icon={LogOut} onClick={() => act(signOut)} />
+              </VStack>
             </SideNavSection>
           }
         >
           <SideNavSection title="처리" isHeaderHidden>
             {items.filter(canSee).map((item) => {
-              const count = 'count' in item ? data?.[item.count] : 0
+              const count = 'count' in item && data ? data[item.count] : undefined
               return (
                 <SideNavItem
                   key={item.href}
                   label={item.label}
+                  aria-label={count !== undefined ? `${item.label}, 승인 대기 ${count}건` : undefined}
                   icon={item.icon}
                   href={item.href}
                   isSelected={isSelected(item.href)}
-                  endContent={count ? <Badge variant="error" label={count} /> : undefined}
+                  endContent={count !== undefined ? <Badge variant={count > 0 ? 'warning' : 'neutral'} label={count} /> : undefined}
                 />
               )
             })}

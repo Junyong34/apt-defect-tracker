@@ -298,7 +298,7 @@
     --color-warning-muted: light-dark(#fae19e, #e2b6233D);
     --color-border: light-dark(#00000014, #ffffff1A);
     --color-border-emphasized: light-dark(#d4d4d4, #525252);
-    --color-border-control: light-dark(#d4d4d4, #525252);
+    --color-border-control: light-dark(#848484, #8e8e8e);
     --color-skeleton: light-dark(#d4d4d4, #525252);
     --color-track: light-dark(#c6c6c6, #5e5e5e);
     --color-shadow: light-dark(#0000001A, #0000004D);
@@ -358,6 +358,7 @@
     --shadow-inset-success: inset 0px 0px 0px 2px #2f7d334D;
     --shadow-inset-warning: inset 0px 0px 0px 2px #f8d36a4D;
     --shadow-inset-error: inset 0px 0px 0px 2px #de47454D;
+    --size-element-lg: 44px;
     --color-icon-info: var(--color-text-info);
     --color-icon-success: var(--color-text-success);
     --color-icon-warning: var(--color-text-warning);
@@ -703,6 +704,18 @@
     --astryx-section-padding: var(--spacing-3);
   }
 
+  .astryx-side-nav[data-mode="topbar"] {
+    height: auto;
+    min-height: var(--spacing-12);
+    overflow: visible;
+    padding-block: var(--spacing-1);
+  }
+
+  .astryx-side-nav-heading {
+    min-height: var(--spacing-8);
+    padding-block: var(--spacing-1);
+  }
+
   .astryx-toggle-button {
     box-shadow: inset 0 0 0 1px var(--color-border-control);
   }
@@ -845,6 +858,16 @@
   }
   }
 }
+
+@media (pointer: coarse) {
+  @scope ([data-astryx-theme="apt"]) to ([data-astryx-theme]) {
+    :scope:where([data-astryx-theme]) {
+    --size-element-sm: 36px;
+    --size-element-md: 44px;
+    --size-element-lg: 44px;
+  }
+  }
+}
 }
 
 @layer astryx-theme {
@@ -963,7 +986,7 @@
     --color-warning-muted: light-dark(#fae19e, #e2b6233D);
     --color-border: light-dark(#00000014, #ffffff1A);
     --color-border-emphasized: light-dark(#d4d4d4, #525252);
-    --color-border-control: light-dark(#d4d4d4, #525252);
+    --color-border-control: light-dark(#848484, #8e8e8e);
     --color-skeleton: light-dark(#d4d4d4, #525252);
     --color-track: light-dark(#c6c6c6, #5e5e5e);
     --color-shadow: light-dark(#0000001A, #0000004D);

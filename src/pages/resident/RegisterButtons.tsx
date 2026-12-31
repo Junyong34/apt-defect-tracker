@@ -1,4 +1,5 @@
 import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/Stack'
 import { useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 
@@ -6,9 +7,9 @@ import { paths } from '../../app/paths'
 export function RegisterButtons() {
   const { data: waiting } = useQuery('waiting-photos', (api) => api.listWaitingPhotos())
   return (
-    <>
+    <HStack className="register-buttons" gap={2} wrap="wrap">
       <Button label={waiting?.length ? `사진으로 등록 (${waiting.length}장)` : '사진으로 등록'} size="lg" href={paths.defectPhotos} />
       <Button label="하자 등록" variant="primary" size="lg" href={paths.defectNew} />
-    </>
+    </HStack>
   )
 }

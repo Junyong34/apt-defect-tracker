@@ -5,10 +5,10 @@ import { approvalLabel, reviewLabel, statusLabel } from '../domain/format'
 import type { Approval, Review, Status } from '../domain/types'
 import { StatusMark } from './StatusMark'
 
-export function StatusLabel({ status }: { status: Status }) {
+export function StatusLabel({ status, isDecorative = false }: { status: Status; isDecorative?: boolean }) {
   return (
     <HStack gap={1.5} vAlign="center">
-      <StatusMark status={status} />
+      <StatusMark status={status} isDecorative={isDecorative} />
       <Text textWrap="nowrap">{statusLabel[status]}</Text>
     </HStack>
   )

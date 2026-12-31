@@ -5,12 +5,14 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading } from '@astryxdesign/core/Text'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { useQuery } from '../../api/context'
 import type { Api } from '../../api/types'
 import { paths } from '../../app/paths'
 import { QueryView } from '../../components/Page'
 import { StatusFilter, type StatusFilterValue } from '../../components/StatusFilter'
 import { unitName } from '../../domain/format'
+import { pageTitleForPath, useRouteHeadingFocus } from '../../components/usePageTitle'
 import { HelpButton } from '../../help/HelpButton'
 import type { DefectView, Floorplan, PlanType } from '../../domain/types'
 import { ReportSheets, SHEET_WIDTH } from './ReportSheets'
@@ -39,6 +41,9 @@ function useSheetZoom() {
 type FrameProps = { backHref: string; filters: ReactNode; title: string; data: ReportData; defects: DefectView[]; isSingleUnit: boolean }
 
 function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: FrameProps) {
+  const { pathname } = useLocation()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useRouteHeadingFocus(headingRef, pageTitleForPath(pathname))
   const { ref, zoom } = useSheetZoom()
   const unit = isSingleUnit ? (data.defects[0]?.unit ?? null) : null
   const ordered = defects.toSorted((a, b) => (a.unit?.dong ?? 0) - (b.unit?.dong ?? 0) || (a.unit?.ho ?? 0) - (b.unit?.ho ?? 0) || a.no - b.no)
@@ -54,7 +59,9 @@ function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: 
       >
         <Button label="돌아가기" href={backHref} variant="ghost" icon={<Icon icon="chevronLeft" size="sm" />} />
         <StackItem size="fill">
-          <Heading level={1}>리포트</Heading>
+          <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
+            리포트
+          </Heading>
         </StackItem>
         <HelpButton title="리포트" />
         {filters}

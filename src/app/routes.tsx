@@ -24,65 +24,71 @@ import { MePage } from '../pages/resident/MePage'
 import { PhotosPage } from '../pages/resident/PhotosPage'
 import { ResidentHomePage } from '../pages/resident/ResidentHomePage'
 import { paths } from './paths'
+import { RouteShell } from './RouteShell'
 
 const AdminApp = lazy(() => import('./AdminApp'))
 
 export const routes: RouteObject[] = [
   {
-    element: <RequireArea area="guest" />,
-    children: [
-      { path: paths.login, Component: LoginPage },
-      { path: paths.signup, Component: SignupMethodPage },
-      { path: paths.signupQuick, Component: QuickSignupPage },
-      { path: paths.signupEmail, Component: SignupPage },
-      { path: paths.resetPassword, Component: ResetPasswordPage },
-    ],
-  },
-  { element: <RequireArea area="verify" />, children: [{ path: paths.verifyEmail, Component: VerifyEmailPage }] },
-  { element: <RequireArea area="password" />, children: [{ path: paths.newPassword, Component: NewPasswordPage }] },
-  { element: <RequireArea area="pending" />, children: [{ path: paths.pending, Component: PendingPage }] },
-  {
-    element: <RequireArea area="resident" />,
+    Component: RouteShell,
     children: [
       {
-        Component: ResidentLayout,
+        element: <RequireArea area="guest" />,
         children: [
-          { path: paths.home, Component: ResidentHomePage },
-          { path: paths.defects, Component: DefectsPage },
-          { path: paths.defectNew, Component: NewUnitDefectPage },
-          { path: paths.defectPhotos, Component: PhotosPage },
-          { path: paths.defectPhotosNew, Component: NewDefectFromPhotosPage },
-          { path: paths.defectsDeleted, Component: DeletedPage },
-          { path: paths.defect(), Component: UnitDefectPage },
-          { path: paths.defectEdit(), Component: EditUnitDefectPage },
-          { path: paths.floorplan, Component: FloorplanPage },
-          { path: paths.common, Component: CommonPage },
-          { path: paths.commonNew, Component: NewCommonDefectPage },
-          { path: paths.commonMine, Component: MyPostsPage },
-          { path: paths.commonType, Component: TypePage },
-          { path: paths.commonTypeNew, Component: NewTypeDefectPage },
-          { path: paths.commonDefect(), Component: CommonDefectPage },
-          { path: paths.commonEdit(), Component: EditCommonDefectPage },
-          { path: paths.me, Component: MePage },
+          { path: paths.login, Component: LoginPage },
+          { path: paths.signup, Component: SignupMethodPage },
+          { path: paths.signupQuick, Component: QuickSignupPage },
+          { path: paths.signupEmail, Component: SignupPage },
+          { path: paths.resetPassword, Component: ResetPasswordPage },
         ],
       },
-      { path: paths.report, Component: UnitReportPage },
-    ],
-  },
-  {
-    element: <RequireArea area="admin" />,
-    children: [
+      { element: <RequireArea area="verify" />, children: [{ path: paths.verifyEmail, Component: VerifyEmailPage }] },
+      { element: <RequireArea area="password" />, children: [{ path: paths.newPassword, Component: NewPasswordPage }] },
+      { element: <RequireArea area="pending" />, children: [{ path: paths.pending, Component: PendingPage }] },
       {
-        path: `${paths.admin}/*`,
-        element: (
-          <Suspense fallback={<PageLoading />}>
-            <AdminApp />
-          </Suspense>
-        ),
+        element: <RequireArea area="resident" />,
+        children: [
+          {
+            Component: ResidentLayout,
+            children: [
+              { path: paths.home, Component: ResidentHomePage },
+              { path: paths.defects, Component: DefectsPage },
+              { path: paths.defectNew, Component: NewUnitDefectPage },
+              { path: paths.defectPhotos, Component: PhotosPage },
+              { path: paths.defectPhotosNew, Component: NewDefectFromPhotosPage },
+              { path: paths.defectsDeleted, Component: DeletedPage },
+              { path: paths.defect(), Component: UnitDefectPage },
+              { path: paths.defectEdit(), Component: EditUnitDefectPage },
+              { path: paths.floorplan, Component: FloorplanPage },
+              { path: paths.common, Component: CommonPage },
+              { path: paths.commonNew, Component: NewCommonDefectPage },
+              { path: paths.commonMine, Component: MyPostsPage },
+              { path: paths.commonType, Component: TypePage },
+              { path: paths.commonTypeNew, Component: NewTypeDefectPage },
+              { path: paths.commonDefect(), Component: CommonDefectPage },
+              { path: paths.commonEdit(), Component: EditCommonDefectPage },
+              { path: paths.me, Component: MePage },
+            ],
+          },
+          { path: paths.report, Component: UnitReportPage },
+        ],
       },
+      {
+        element: <RequireArea area="admin" />,
+        children: [
+          {
+            path: `${paths.admin}/*`,
+            element: (
+              <Suspense fallback={<PageLoading />}>
+                <AdminApp />
+              </Suspense>
+            ),
+          },
+        ],
+      },
+      // 로그인하지 않아도, 가입한 뒤에도 볼 수 있다.
+      { path: paths.privacy, Component: PrivacyPage },
+      { path: '*', Component: NotFoundPage },
     ],
   },
-  // 로그인하지 않아도, 가입한 뒤에도 볼 수 있다.
-  { path: paths.privacy, Component: PrivacyPage },
-  { path: '*', Component: NotFoundPage },
 ]

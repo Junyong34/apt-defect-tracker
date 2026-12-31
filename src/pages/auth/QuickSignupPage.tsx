@@ -8,12 +8,13 @@ import { paths } from '../../app/paths'
 import { useAction } from '../../components/useAction'
 import { AgreementField } from './AgreementField'
 import { AuthCard } from './AuthCard'
-import { useQuickFields } from './QuickFields'
+import { QuickFieldInputs } from './QuickFields'
+import { useQuickFields } from './useQuickFields'
 
 export function QuickSignupPage() {
   const { quickSignUp } = useAuth()
   const act = useAction()
-  const { check, fields } = useQuickFields(true)
+  const { check, fieldProps } = useQuickFields(true)
   const [isAgreed, setIsAgreed] = useState(false)
   const [isTried, setIsTried] = useState(false)
 
@@ -35,7 +36,7 @@ export function QuickSignupPage() {
       }
     >
       <FormLayout defaultOptionality="required">
-        {fields(submit)}
+        <QuickFieldInputs {...fieldProps} onEnter={submit} />
         <AgreementField joinInfo="카페 닉네임, 동·호수, 신청번호" value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
         <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={submit} />
       </FormLayout>

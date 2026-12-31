@@ -85,7 +85,7 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
       quickSignIn: async ({ dong, ho, nickname }) => {
         const unit = db.units.find((u) => u.dong === dong && u.ho === ho)
         const member = db.members.find((m) => m.quickCode && unit && m.unitId === unit.id && m.name === nickname)
-        if (!member) throw new ApiError('invalid', '적은 내용이 맞지 않거나 아직 승인되지 않았습니다.')
+        if (!member) throw new ApiError('invalid', '동·호수, 카페 닉네임과 간편번호를 확인해 주세요. 가입 신청 중이라면 승인 후 다시 시도해 주세요.')
         viewAs(member.uid)
       },
       resetPassword: async () => {},
