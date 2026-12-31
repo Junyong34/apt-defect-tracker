@@ -34,3 +34,6 @@ dist-ssr
 # 도면처럼 공개하면 안 되는 자료와 초안 미리보기 빌드
 private
 dist-demo
+
+# 코드 도구가 만드는 로컬 파일
+.serena/
