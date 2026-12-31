@@ -57,13 +57,13 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
           (isApproved || member.approval === 'suspended') && (
             <LayoutFooter>
               <HStack gap={2} hAlign="end" wrap="wrap">
-                {isApproved && member.role === 'resident' && <Button label="관리자로 지정" onClick={() => onAction('grantAdmin')} />}
-                {isApproved && member.role === 'admin' && <Button label="관리자 해제" onClick={() => onAction('revokeAdmin')} />}
-                {member.unit && <Button label="이사 처리" onClick={() => onAction('moveOut')} />}
+                {isApproved && member.role === 'resident' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
+                {isApproved && member.role === 'admin' && <Button label="관리자 해제" variant="permission" onClick={() => onAction('revokeAdmin')} />}
+                {member.unit && <Button label="이사 처리" variant="permission" onClick={() => onAction('moveOut')} />}
                 {isApproved ? (
-                  <Button label="일시 정지" onClick={() => onAction('suspend')} />
+                  <Button label="일시 정지" variant="permission" onClick={() => onAction('suspend')} />
                 ) : (
-                  <Button label="정지 해제" variant="primary" onClick={() => onAction('restore')} />
+                  <Button label="정지 해제" variant="permission-primary" onClick={() => onAction('restore')} />
                 )}
               </HStack>
             </LayoutFooter>

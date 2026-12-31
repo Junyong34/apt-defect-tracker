@@ -6,6 +6,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { Grid } from '@astryxdesign/core/Grid'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -92,17 +93,21 @@ export function UnitsPage() {
   })
   const [editing, setEditing] = useState<Unit | null>(null)
   const [dong, setDong] = useState<number | null>(null)
+  // 휴대폰에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
+  const isNarrow = useMediaQuery('(max-width: 768px)')
+  const orientationOf = (unit: Unit) => `${orientationLabel(unit.mirrored)}${unit.isOrientationChecked ? '' : ' (추정)'}`
+  const openEdit = (unit: Unit) => <Button label="바꾸기" size="sm" onClick={() => setEditing(unit)} />
   const columns: TableColumn<UnitRow>[] = [
     { key: 'dong', header: '동·호수', renderCell: (unit) => unitName(unit) },
     { key: 'planType', header: '평면 타입', renderCell: (unit) => unit.planType ?? <Text color="secondary">미정</Text> },
-    { key: 'mirrored', header: '방향', renderCell: (unit) => `${orientationLabel(unit.mirrored)}${unit.isOrientationChecked ? '' : ' (추정)'}` },
+    { key: 'mirrored', header: '방향', renderCell: orientationOf },
     { key: 'people', header: '가입한 사람', width: proportional(1.6), renderCell: (unit) => unit.people.join(', ') || <Text color="secondary">없음</Text> },
     {
       key: 'actions',
       header: '',
       width: pixel(120),
       align: 'end',
-      renderCell: (unit) => <Button label="바꾸기" size="sm" onClick={() => setEditing(unit)} />,
+      renderCell: openEdit,
     },
   ]
   return (
@@ -112,6 +117,7 @@ export function UnitsPage() {
           const dongs = [...new Set(units.map((unit) => unit.dong))]
           const selected = dong ?? dongs[0]
           const shown = units.filter((unit) => unit.dong === selected && String(unit.ho).includes(ho.trim()) && !(isUncheckedOnly && unit.isOrientationChecked))
+          const noMatch = <EmptyState isCompact title="조건에 맞는 호수가 없습니다" />
           return (
             <VStack gap={4}>
               <HStack gap={3} wrap="wrap" vAlign="center">
@@ -127,7 +133,27 @@ export function UnitsPage() {
                 <Switch label="방향 미확인만" value={isUncheckedOnly} onChange={(isOn) => setParams(isOn ? { only: 'unchecked' } : {}, { replace: true })} />
                 <Text color="secondary">{`${shown.length}세대`}</Text>
               </HStack>
-              <Table data={shown} columns={columns} idKey="id" emptyState={<EmptyState isCompact title="조건에 맞는 호수가 없습니다" />} />
+              {!isNarrow ? (
+                <Table data={shown} columns={columns} idKey="id" emptyState={noMatch} />
+              ) : shown.length === 0 ? (
+                noMatch
+              ) : (
+                <List hasDividers edge="flush">
+                  {shown.map((unit) => (
+                    <ListItem
+                      key={unit.id}
+                      label={<Text weight="semibold">{unitName(unit)}</Text>}
+                      description={
+                        <VStack>
+                          <Text type="supporting">{`${unit.planType ?? '타입 미정'} · ${orientationOf(unit)}`}</Text>
+                          <Text type="supporting">{`가입한 사람: ${unit.people.join(', ') || '없음'}`}</Text>
+                        </VStack>
+                      }
+                      endContent={openEdit(unit)}
+                    />
+                  ))}
+                </List>
+              )}
             </VStack>
           )
         }}

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { ToastViewport } from '@astryxdesign/core/Toast'
 import { DemoProvider } from '../demo/DemoProvider'
@@ -11,6 +11,9 @@ import { routes } from './routes'
 
 vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+// jsdom에는 대화상자를 여닫는 기능이 없다.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
 afterEach(cleanup)
 
 function open(path: string, viewer: string | null, db: DemoDb = createDemoDb()) {
@@ -80,6 +83,79 @@ it('승인된 사람은 화면을 볼 수 있다', async () => {
   cleanup()
   open(paths.adminMembers, demoUids.admin)
   expect(await title(/회원/)).toBeTruthy()
+})
+
+describe('권한에 따라 표시하는 작업', () => {
+  it('입주민 메뉴의 관리자 화면 링크는 관리자에게만 보인다', async () => {
+    open(paths.home, demoUids.residentA)
+    await title('101동 1203호')
+    expect(screen.queryByRole('link', { name: '관리자 화면' })).toBeNull()
+    cleanup()
+    open(paths.home, demoUids.admin)
+    const link = await screen.findByRole('link', { name: '관리자 화면' })
+    expect(link.getAttribute('href')).toBe(paths.admin)
+    expect(link.getAttribute('data-variant')).toBe('permission')
+  })
+
+  it('우리 집 하자에서는 수정과 상태 변경을 구분해 강조한다', async () => {
+    open(paths.defect('unit-1-1'), demoUids.residentA)
+    const edit = await screen.findByRole('link', { name: '수정' })
+    expect(edit.getAttribute('data-variant')).toBe('permission')
+    expect(screen.getByRole('button', { name: '완료 처리' }).getAttribute('data-variant')).toBe('permission-primary')
+  })
+
+  it('같은 타입의 이웃 글에는 수정 대신 우리 집 표시와 취소가 나온다', async () => {
+    open(paths.commonDefect('type-74A-1'), demoUids.residentA)
+    const mark = await screen.findByRole('button', { name: '우리 집도 있어요' })
+    expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
+    expect(mark.getAttribute('data-variant')).toBe('permission-primary')
+    fireEvent.click(mark)
+    const undo = await screen.findByRole('button', { name: '우리 집도 있어요 취소' })
+    expect(undo.getAttribute('data-variant')).toBe('permission')
+  })
+
+  it('관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {
+    open(paths.adminDefect('unit-1-1'), demoUids.admin)
+    await title(/현관 벽 긁힘/)
+    expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '완료 처리' })).toBeNull()
+  })
+
+  it('관리자가 공개된 시설 하자를 조회하면 상태 변경을 강조한다', async () => {
+    open(paths.adminCommonDefect('common-2'), demoUids.admin)
+    await title(/엘리베이터 문 긁힘/)
+    expect(screen.getByRole('button', { name: '처리 중으로' }).getAttribute('data-variant')).toBe('permission')
+    expect(screen.getByRole('button', { name: '완료 처리' }).getAttribute('data-variant')).toBe('permission-primary')
+  })
+})
+
+describe('휴대폰의 관리자 화면은 표 대신 목록에 작업 버튼을 보여준다', () => {
+  const wide = window.matchMedia
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => {
+    vi.stubGlobal('matchMedia', wide)
+  })
+
+  it('회원 승인 대기에서 승인 확인 창을 연다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    await title('회원')
+    const approve = (await screen.findAllByRole('button', { name: '승인' }))[0]
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(approve.closest('li')).toBeTruthy()
+    fireEvent.click(approve)
+    expect(await screen.findByText(/님을 승인할까요/)).toBeTruthy()
+  })
+
+  it('동·호수에서 평면 바꾸기 창을 연다', async () => {
+    open(paths.adminUnits, demoUids.admin)
+    await title('동·호수')
+    const change = (await screen.findAllByRole('button', { name: '바꾸기' }))[0]
+    expect(screen.queryByRole('table')).toBeNull()
+    fireEvent.click(change)
+    expect(await screen.findByRole('heading', { name: /평면$/ })).toBeTruthy()
+  })
 })
 
 it.each([paths.defect('unit-1-1'), paths.defects, paths.report])('%s: 설명에 넣은 태그를 글자로만 보여준다', async (path) => {

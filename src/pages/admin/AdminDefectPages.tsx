@@ -181,20 +181,20 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
       actions={
         defect?.review === 'pending' ? (
           <>
-            <Button label="반려" onClick={() => setDialog('reject')} />
-            <Button label="승인하고 공개" variant="primary" onClick={() => setDialog('approve')} />
+            <Button label="반려" variant="permission" onClick={() => setDialog('reject')} />
+            <Button label="승인하고 공개" variant="permission-primary" onClick={() => setDialog('approve')} />
           </>
         ) : (
           defect?.review && (
             <>
-              {defect.review === 'approved' && <Button label="공개 취소" onClick={() => setDialog('reject')} />}
+              {defect.review === 'approved' && <Button label="공개 취소" variant="permission" onClick={() => setDialog('reject')} />}
               {defect.canSetStatus && (
                 <>
-                  {defect.status === 'open' && <Button label="처리 중으로" onClick={() => setStatus('doing')} />}
+                  {defect.status === 'open' && <Button label="처리 중으로" variant="permission" onClick={() => setStatus('doing')} />}
                   {defect.status !== 'done' ? (
-                    <Button label="완료 처리" variant="primary" onClick={() => setStatus('done')} />
+                    <Button label="완료 처리" variant="permission-primary" onClick={() => setStatus('done')} />
                   ) : (
-                    <Button label="미처리로 되돌리기" onClick={() => setStatus('open')} />
+                    <Button label="미처리로 되돌리기" variant="permission" onClick={() => setStatus('open')} />
                   )}
                 </>
               )}
@@ -213,7 +213,7 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
           description={`${defect.planType ? '집 안 사진입니다. 얼굴, 가족사진, 우편물, 동·호수가' : '사진에 얼굴이나 차량 번호가'} 보이지 않는지 확인해 주세요. 작성자는 '입주민'으로만 표시됩니다.`}
           cancelLabel="취소"
           actionLabel="승인하고 공개"
-          actionVariant="primary"
+          actionVariant="permission-primary"
           onAction={() => run(() => api.adminReviewCommon(id, defect.version, true, ''), '승인했습니다.')}
         />
       )}

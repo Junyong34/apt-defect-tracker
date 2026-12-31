@@ -17,8 +17,8 @@ for (const [dong, ho, planType, mirrored] of Object.values(tables).flat()) {
 export default function DemoRoot() {
   return (
     <DemoProvider db={db} viewer={initialViewer(import.meta.env.VITE_DEV_SESSION)}>
-      <Outlet />
       <DemoPanel />
+      <Outlet />
     </DemoProvider>
   )
 }

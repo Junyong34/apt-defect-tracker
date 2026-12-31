@@ -72,14 +72,14 @@ export function DemoPanel() {
 
   return (
     <>
-      <HStack gap={2} className="demo-launcher no-print">
+      <HStack gap={2} vAlign="center" hAlign="center" className="demo-launcher no-print">
         <Button
-          label={isAdmin ? '입주민 화면' : '관리자 화면'}
+          label={isAdmin ? '입주민으로 체험' : '관리자로 체험'}
+          variant="permission"
           size="sm"
-          elevation="med"
           onClick={() => (isAdmin ? go(demoUids.residentA, paths.home) : go(demoUids.admin, paths.admin))}
         />
-        <Button label="초안 메뉴" variant="primary" size="sm" elevation="med" onClick={() => setIsOpen(true)} />
+        <Button label="초안 메뉴" variant="primary" size="sm" onClick={() => setIsOpen(true)} />
       </HStack>
       <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440}>
         <Layout

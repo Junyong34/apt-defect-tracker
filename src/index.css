@@ -10,17 +10,13 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* 컴포넌트 속성으로 할 수 없는 것(인쇄, 고정 위치)만 여기에 둔다. */
-.demo-launcher {
-  position: fixed;
-  inset-block-end: calc(var(--spacing-4) + env(safe-area-inset-bottom));
-  inset-inline-end: var(--spacing-4);
-  z-index: 10;
-}
-@media (max-width: 768px) {
+/* 초안 전환 버튼이 계정 메뉴나 표의 작업 버튼을 가리지 않게 별도 줄을 둔다. */
+@media screen {
   .demo-launcher {
-    inset-block: 10px auto;
-    inset-inline-end: 96px;
+    height: var(--spacing-10);
+  }
+  .demo-launcher ~ .astryx-app-shell {
+    height: calc(100dvh - var(--spacing-10));
   }
 }
 

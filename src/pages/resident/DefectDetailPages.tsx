@@ -36,7 +36,7 @@ function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; on
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
               <Button label="취소" variant="ghost" onClick={onClose} />
-              <Button label="완료 처리" variant="primary" onClick={() => onDone(photo?.id)} />
+              <Button label="완료 처리" variant="permission-primary" onClick={() => onDone(photo?.id)} />
             </HStack>
           </LayoutFooter>
         }
@@ -99,7 +99,7 @@ function DetailPage({ scope }: { scope: Scope }) {
         defect?.canEdit && (
           <>
             {defect.canDelete && <Button label="삭제" variant="ghost" onClick={() => setIsDeleting(true)} />}
-            <Button label="수정" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
+            <Button label="수정" variant="permission" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
           </>
         )
       }
@@ -108,12 +108,12 @@ function DetailPage({ scope }: { scope: Scope }) {
       {defect?.scope === 'unit' && defect.canSetStatus && (
         <HStack gap={2} wrap="wrap">
           {defect.status === 'open' && (
-            <Button label="처리 중으로 바꾸기" size="lg" onClick={() => change('doing', "'처리 중'으로 바꿨습니다.")} />
+            <Button label="처리 중으로 바꾸기" size="lg" variant="permission" onClick={() => change('doing', "'처리 중'으로 바꿨습니다.")} />
           )}
           {defect.status !== 'done' ? (
-            <Button label="완료 처리" size="lg" variant="primary" onClick={() => setIsClosing(true)} />
+            <Button label="완료 처리" size="lg" variant="permission-primary" onClick={() => setIsClosing(true)} />
           ) : (
-            <Button label="다시 하자가 생겼어요" size="lg" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
+            <Button label="다시 하자가 생겼어요" size="lg" variant="permission" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
           )}
         </HStack>
       )}
@@ -124,7 +124,7 @@ function DetailPage({ scope }: { scope: Scope }) {
             <Button
               label={defect.isMarkedSame ? '우리 집도 있어요 취소' : '우리 집도 있어요'}
               size="lg"
-              variant={defect.isMarkedSame ? 'secondary' : 'primary'}
+              variant={defect.isMarkedSame ? 'permission' : 'permission-primary'}
               clickAction={async () => {
                 const message = defect.isMarkedSame ? '표시를 취소했습니다.' : '우리 집도 있다고 표시했습니다.'
                 if (await act(() => api.markSame(id, !defect.isMarkedSame), message)) query.reload()

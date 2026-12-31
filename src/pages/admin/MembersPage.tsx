@@ -1,6 +1,8 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
@@ -48,6 +50,43 @@ function mismatchOf({ unitRequest, requestedUnit }: MemberRow): string[] {
   return texts
 }
 
+function RequestedUnit({ member: m }: { member: MemberRow }) {
+  if (!m.unitRequest) return null
+  return (
+    <VStack>
+      <Text>{unitName(m.unitRequest)}</Text>
+      <Text type="supporting">
+        {m.unitRequest.planType ?? '타입 모름'} · {orientationLabel(m.unitRequest.mirrored)}
+        {m.unit ? ` · 지금은 ${unitName(m.unit)}` : ''}
+      </Text>
+      {mismatchOf(m).map((text) => (
+        <HStack key={text} gap={1.5} vAlign="center">
+          <StatusDot variant="warning" label="확인 필요" />
+          <Text type="supporting">{text}</Text>
+        </HStack>
+      ))}
+    </VStack>
+  )
+}
+
+function MemberStatus({ member: m }: { member: MemberRow }) {
+  return (
+    <VStack gap={1} hAlign="start">
+      <HStack gap={2} vAlign="center">
+        <ApprovalBadge approval={m.approval} />
+        {m.role === 'admin' && <Text>관리자</Text>}
+      </HStack>
+      {m.reason && <Text type="supporting">{m.reason}</Text>}
+    </VStack>
+  )
+}
+
+const memberName = (m: MemberRow) => (
+  <Text weight="semibold">
+    {m.name} ({m.relation})
+  </Text>
+)
+
 export function MembersPage() {
   const api = useApi()
   const act = useAction()
@@ -57,6 +96,8 @@ export function MembersPage() {
   const [filter, setFilter] = useState<string | null>(null)
   const [words, setWords] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
+  // 휴대폰과 세로 태블릿에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
+  const isNarrow = useMediaQuery('(max-width: 1023px)')
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     setPending(null)
@@ -71,9 +112,7 @@ export function MembersPage() {
     width: proportional(1.4),
     renderCell: (m) => (
       <VStack>
-        <Text weight="semibold">
-          {m.name} ({m.relation})
-        </Text>
+        {memberName(m)}
         <Text type="supporting">{m.email}</Text>
       </VStack>
     ),
@@ -85,27 +124,20 @@ export function MembersPage() {
     renderCell: (m) => (m.sameUnitNames.length ? m.sameUnitNames.join(', ') : <Text color="secondary">없음</Text>),
   }
 
+  const decide = (member: MemberRow, size: 'sm' | 'md') => (
+    <HStack gap={2} hAlign="end">
+      <Button label="반려" size={size} variant="permission" onClick={() => setPending({ kind: 'reject', member })} />
+      <Button label="승인" size={size} variant="permission-primary" onClick={() => setPending({ kind: 'approve', member })} />
+    </HStack>
+  )
+  const openDetail = (member: MemberRow) => <Button label="자세히" size="sm" onClick={() => setPending({ kind: 'detail', member })} />
+
   const waitingColumns: TableColumn<MemberRow>[] = [
     person,
     {
       key: 'unitRequest',
       header: '신청한 호수',
-      renderCell: (m) =>
-        m.unitRequest && (
-          <VStack>
-            <Text>{unitName(m.unitRequest)}</Text>
-            <Text type="supporting">
-              {m.unitRequest.planType ?? '타입 모름'} · {orientationLabel(m.unitRequest.mirrored)}
-              {m.unit ? ` · 지금은 ${unitName(m.unit)}` : ''}
-            </Text>
-            {mismatchOf(m).map((text) => (
-              <HStack key={text} gap={1.5} vAlign="center">
-                <StatusDot variant="warning" label="확인 필요" />
-                <Text type="supporting">{text}</Text>
-              </HStack>
-            ))}
-          </VStack>
-        ),
+      renderCell: (m) => <RequestedUnit member={m} />,
     },
     sameUnit,
     { key: 'requestedOn', header: '신청일', width: pixel(110), renderCell: (m) => shortDate(m.requestedOn) },
@@ -114,12 +146,7 @@ export function MembersPage() {
       header: '',
       width: pixel(170),
       align: 'end',
-      renderCell: (member) => (
-        <HStack gap={2} hAlign="end">
-          <Button label="반려" size="sm" onClick={() => setPending({ kind: 'reject', member })} />
-          <Button label="승인" size="sm" variant="primary" onClick={() => setPending({ kind: 'approve', member })} />
-        </HStack>
-      ),
+      renderCell: (member) => decide(member, 'sm'),
     },
   ]
 
@@ -130,22 +157,14 @@ export function MembersPage() {
       key: 'approval',
       header: '상태',
       width: proportional(1.4),
-      renderCell: (m) => (
-        <VStack gap={1} hAlign="start">
-          <HStack gap={2} vAlign="center">
-            <ApprovalBadge approval={m.approval} />
-            {m.role === 'admin' && <Text>관리자</Text>}
-          </HStack>
-          {m.reason && <Text type="supporting">{m.reason}</Text>}
-        </VStack>
-      ),
+      renderCell: (m) => <MemberStatus member={m} />,
     },
     {
       key: 'actions',
       header: '',
       width: pixel(110),
       align: 'end',
-      renderCell: (member) => <Button label="자세히" size="sm" onClick={() => setPending({ kind: 'detail', member })} />,
+      renderCell: openDetail,
     },
   ]
 
@@ -154,6 +173,13 @@ export function MembersPage() {
       <QueryView query={query}>
         {(members) => {
           const waiting = members.filter(isWaiting)
+          const shown = members.filter((m) => {
+            const text = [m.name, m.email, m.unit && unitName(m.unit)].join(' ')
+            const isShown = !filter || (filter === 'admin' ? m.role === 'admin' : m.approval === filter)
+            return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
+          })
+          const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="이메일 인증을 마친 신청만 여기에 올라옵니다." />
+          const noMatch = <EmptyState isCompact title="조건에 맞는 회원이 없습니다" />
           return (
             <VStack gap={4}>
               <TabList value={tab} onChange={setTab} hasDivider>
@@ -161,28 +187,57 @@ export function MembersPage() {
                 <Tab value="all" label={`전체 회원 ${members.length}`} />
               </TabList>
               {tab === 'waiting' ? (
-                <Table
-                  data={waiting}
-                  columns={waitingColumns}
-                  idKey="uid"
-                  emptyState={<EmptyState isCompact title="기다리는 신청이 없습니다" description="이메일 인증을 마친 신청만 여기에 올라옵니다." />}
-                />
+                !isNarrow ? (
+                  <Table data={waiting} columns={waitingColumns} idKey="uid" emptyState={noWaiting} />
+                ) : waiting.length === 0 ? (
+                  noWaiting
+                ) : (
+                  <List hasDividers edge="flush">
+                    {waiting.map((m) => (
+                      <ListItem
+                        key={m.uid}
+                        label={memberName(m)}
+                        description={
+                          <VStack gap={2}>
+                            <Text type="supporting">{`${m.email} · ${shortDate(m.requestedOn)} 신청`}</Text>
+                            <RequestedUnit member={m} />
+                            <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ') || '없음'}`}</Text>
+                            {decide(m, 'md')}
+                          </VStack>
+                        }
+                      />
+                    ))}
+                  </List>
+                )
               ) : (
                 <>
                   <HStack gap={3} wrap="wrap">
                     <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="이름, 이메일, 동·호수" hasClear width={260} value={words} onChange={setWords} />
                     <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={filter} onChange={setFilter} />
                   </HStack>
-                  <Table
-                    data={members.filter((m) => {
-                      const text = [m.name, m.email, m.unit && unitName(m.unit)].join(' ')
-                      const isShown = !filter || (filter === 'admin' ? m.role === 'admin' : m.approval === filter)
-                      return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
-                    })}
-                    columns={allColumns}
-                    idKey="uid"
-                    emptyState={<EmptyState isCompact title="조건에 맞는 회원이 없습니다" />}
-                  />
+                  {!isNarrow ? (
+                    <Table data={shown} columns={allColumns} idKey="uid" emptyState={noMatch} />
+                  ) : shown.length === 0 ? (
+                    noMatch
+                  ) : (
+                    <List hasDividers edge="flush">
+                      {shown.map((m) => (
+                        <ListItem
+                          key={m.uid}
+                          align="start"
+                          label={memberName(m)}
+                          description={
+                            <VStack gap={1}>
+                              <Text type="supporting">{m.email}</Text>
+                              <Text>{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
+                              <MemberStatus member={m} />
+                            </VStack>
+                          }
+                          endContent={openDetail(m)}
+                        />
+                      ))}
+                    </List>
+                  )}
                 </>
               )}
             </VStack>
@@ -203,7 +258,7 @@ export function MembersPage() {
           }`}
           cancelLabel="취소"
           actionLabel="승인"
-          actionVariant="primary"
+          actionVariant="permission-primary"
           onAction={() => run(() => api.adminApproveMember(pending.member.uid), '승인했습니다.')}
         />
       )}
@@ -220,7 +275,7 @@ export function MembersPage() {
       {pending && pending.kind !== 'approve' && pending.kind !== 'detail' && (
         <ReasonDialog
           {...reasonTexts[pending.kind]}
-          actionVariant={pending.kind === 'grantAdmin' ? 'primary' : 'destructive'}
+          actionVariant={pending.kind === 'grantAdmin' ? 'permission-primary' : 'destructive'}
           title={`${pending.member.name} 님 ${reasonTexts[pending.kind].title}`}
           onClose={() => setPending(null)}
           onSubmit={(reason) => {

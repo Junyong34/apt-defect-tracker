@@ -1,4 +1,5 @@
 import { AppShell } from '@astryxdesign/core/AppShell'
+import { Button } from '@astryxdesign/core/Button'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
@@ -9,6 +10,7 @@ import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
 import { Building2, ClipboardList, FileText, House, Map } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
 import { paths } from '../app/paths'
+import { resolveAccess } from '../auth/access'
 import { useSession } from '../auth/SessionContext'
 
 const items = [
@@ -24,7 +26,7 @@ export function ResidentLayout() {
   const { pathname } = useLocation()
   const session = useSession()
   const isNarrow = useMediaQuery('(max-width: 768px)')
-  const isAdmin = session.status === 'signedIn' && session.account.role === 'admin'
+  const canOpenAdmin = resolveAccess(session, 'admin').kind === 'allow'
   const isSelected = (href: string) => (href === paths.home ? pathname === href : pathname.startsWith(href))
 
   return (
@@ -40,7 +42,7 @@ export function ResidentLayout() {
           }
           endContent={
             <HStack gap={4} vAlign="center" paddingInlineEnd={2}>
-              {isAdmin && <Link href={paths.admin}>관리자 화면</Link>}
+              {canOpenAdmin && <Button variant="permission" label="관리자 화면" size="sm" href={paths.admin} />}
               <Link href={paths.me}>내 정보</Link>
             </HStack>
           }
