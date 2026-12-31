@@ -1,22 +1,22 @@
-import { onAuthStateChanged } from 'firebase/auth'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { useEffect, useState, type ReactNode } from 'react'
+import { AuthContext, unavailableAuth } from '../api/context'
+import type { AuthActions } from '../api/types'
 import { auth } from '../lib/firebase'
 import type { Account, Session } from './access'
 import { loadAccount } from './account'
-import { parseDevSession } from './devSession'
 import { SessionContext } from './SessionContext'
-
-const devSession = import.meta.env.DEV ? parseDevSession(import.meta.env.VITE_DEV_SESSION) : null
 
 const unapproved: Account = { approval: 'pending', role: 'resident' }
 
+// 로그인과 가입은 Firebase 프로젝트를 만든 뒤 연결한다.
+const authActions: AuthActions = { ...unavailableAuth, signOut: async () => void (auth && (await signOut(auth))) }
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session>(
-    devSession ?? (auth ? { status: 'loading' } : { status: 'signedOut' }),
-  )
+  const [session, setSession] = useState<Session>(auth ? { status: 'loading' } : { status: 'signedOut' })
 
   useEffect(() => {
-    if (devSession || !auth) return
+    if (!auth) return
     let currentUid: string | null = null
     let isActive = true
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -30,7 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const account = await loadAccount(user.uid).catch(() => unapproved)
       // 읽는 사이에 로그아웃하거나 계정을 바꿨다면 이전 결과를 버린다.
       if (isActive && currentUid === user.uid) {
-        setSession({ status: 'signedIn', email: user.email, account })
+        setSession({ status: 'signedIn', email: user.email, emailVerified: user.emailVerified, account })
       }
     })
     return () => {
@@ -39,5 +39,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  return <SessionContext value={session}>{children}</SessionContext>
+  return (
+    <SessionContext value={session}>
+      <AuthContext value={authActions}>{children}</AuthContext>
+    </SessionContext>
+  )
 }

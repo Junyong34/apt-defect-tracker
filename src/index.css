@@ -1,5 +1,54 @@
 /* 순서가 곧 CSS 레이어 우선순위다. */
-@import '@astryxdesign/theme-neutral/fonts.css';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
-@import '@astryxdesign/theme-neutral/theme.css';
+@import './theme/apt.css';
+
+/* 한국어가 낱말 중간에서 끊기지 않게 한다. */
+body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 컴포넌트 속성으로 할 수 없는 것(인쇄, 고정 위치)만 여기에 둔다. */
+.demo-launcher {
+  position: fixed;
+  inset-block-end: calc(var(--spacing-4) + env(safe-area-inset-bottom));
+  inset-inline-end: var(--spacing-4);
+  z-index: 10;
+}
+@media (max-width: 768px) {
+  .demo-launcher {
+    inset-block: 10px auto;
+    inset-inline-end: 96px;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .report-area {
+    display: block !important;
+    margin: 0 !important;
+  }
+  .report-sheet {
+    zoom: 1 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .report-sheet:last-child {
+    break-after: auto;
+  }
+}

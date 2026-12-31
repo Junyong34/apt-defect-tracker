@@ -1,0 +1,376 @@
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { DateInput, type DateInputProps } from '@astryxdesign/core/DateInput'
+import { Field } from '@astryxdesign/core/Field'
+import { FormLayout } from '@astryxdesign/core/FormLayout'
+import { Grid } from '@astryxdesign/core/Grid'
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { Selector } from '@astryxdesign/core/Selector'
+import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
+import { Step, Stepper } from '@astryxdesign/core/Stepper'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
+import { useFunnel } from '@use-funnel/react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { FloorPlan } from '../../components/FloorPlan'
+import { Photo } from '../../components/Photo'
+import { PhotoInput } from '../../components/PhotoInput'
+import { roomAt } from '../../components/plan'
+import { defectTitle, photoKindLabel, shortDate, todayInSeoul } from '../../domain/format'
+import {
+  COMMON_PLACES,
+  PARTS,
+  SYMPTOMS,
+  TRADES,
+  type DefectInput,
+  type Floorplan,
+  type Part,
+  type PhotoKind,
+  type PhotoRef,
+  type Point,
+  type Scope,
+  type Symptom,
+} from '../../domain/types'
+import { MAX_NOTE } from '../../domain/validate'
+import { PageLoading } from '../PageLoading'
+
+type Draft = Omit<DefectInput, 'part' | 'symptom'> & { part: Part | null; symptom: Symptom | null }
+
+/** below는 새 화면에서 뒤로 갔을 때 나올 화면이다. 없으면 폼 자리에 바로 to가 들어간다. */
+export type Destination = { to: string; below?: string }
+
+type Props = {
+  scope: Scope
+  plan: Floorplan | null
+  mirrored: boolean
+  initial?: DefectInput
+  submitLabel: string
+  /** 저장에 성공하면 옮겨 갈 화면을, 실패하면 null을 돌려준다. */
+  onSubmit: (input: DefectInput) => Promise<Destination | null>
+}
+
+const stepKeys = ['where', 'what', 'photos', 'check'] as const
+type StepKey = (typeof stepKeys)[number]
+const steps = ['위치', '내용', '사진', '확인']
+type FunnelSteps = Record<StepKey, { draft?: Draft }>
+const UNKNOWN_TRADE = '잘 모름'
+
+const emptyDraft = (): Draft => ({
+  space: '',
+  placeDetail: '',
+  part: null,
+  symptom: null,
+  trade: '',
+  note: '',
+  foundOn: todayInSeoul(),
+  pin: null,
+  photos: [],
+})
+
+type ChoiceProps<T extends string> = {
+  label: string
+  description?: string
+  options: readonly T[]
+  value: T | null
+  onChange: (value: T) => void
+  error?: string
+  isRequired?: boolean
+}
+
+/** 휴대폰에서 한 번에 누를 수 있게 선택지를 모두 펼쳐 둔다. */
+function Choice<T extends string>({ label, description, options, value, onChange, error, isRequired }: ChoiceProps<T>) {
+  const id = useId()
+  return (
+    <Field
+      label={label}
+      inputID={id}
+      isGroupLabel
+      description={description}
+      isRequired={isRequired}
+      status={error ? { type: 'error', message: error } : undefined}
+    >
+      <ToggleButtonGroup
+        label={label}
+        size="lg"
+        value={value}
+        onChange={(next) => typeof next === 'string' && onChange(next as T)}
+        style={{ flexWrap: 'wrap' }}
+      >
+        {options.map((option) => (
+          <ToggleButton key={option} label={option} value={option} />
+        ))}
+      </ToggleButtonGroup>
+    </Field>
+  )
+}
+
+export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubmit }: Props) {
+  // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
+  const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
+  const step = Math.max(0, stepKeys.indexOf(funnel.step))
+  // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial, ...funnel.context.draft }))
+  const navigate = useNavigate()
+  const destination = useRef<Destination>(null)
+  const [isLeaving, setIsLeaving] = useState(false)
+  const [attempted, setAttempted] = useState(-1)
+  const [isSaving, setIsSaving] = useState(false)
+  const update = (change: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...change }))
+  const isUnit = scope !== 'common'
+
+  const errors = [
+    { space: draft.space ? '' : isUnit ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '장소를 골라 주세요.' },
+    {
+      part: draft.part ? '' : '부위를 골라 주세요.',
+      symptom: draft.symptom ? '' : '증상을 골라 주세요.',
+      note: draft.symptom === '기타' && !draft.note.trim() ? "'기타'를 골랐으면 어떤 하자인지 적어 주세요." : '',
+      foundOn: draft.foundOn ? '' : '발견일을 골라 주세요.',
+    },
+    {},
+    {},
+  ] as Record<string, string>[]
+  const isBroken = (index: number) => Object.values(errors[index]).some(Boolean)
+  const errorOf = (index: number, field: string) => (attempted >= index ? errors[index][field] || undefined : undefined)
+
+  const moveTo = (next: number) => {
+    if (next === step) return
+    const visited = funnel.historySteps.slice(0, funnel.index).findLastIndex((entry) => entry.step === stepKeys[next])
+    if (next < step && visited !== -1) funnel.history.go(visited - funnel.index)
+    else void funnel.history.push(stepKeys[next], { draft })
+  }
+
+  const goTo = (next: number) => {
+    setAttempted((previous) => Math.max(previous, next - 1))
+    const firstBroken = steps.findIndex((_, index) => index < next && isBroken(index))
+    moveTo(firstBroken === -1 ? next : firstBroken)
+  }
+
+  const pickOnPlan = (point: Point) => {
+    const space = plan && roomAt(plan, point)
+    if (space) update({ space, pin: point })
+  }
+
+  const photoOf = (kind: PhotoKind) => draft.photos.find((photo) => photo.kind === kind)
+  const setPhoto = (kind: PhotoKind, photo: PhotoRef | undefined) => {
+    const others = draft.photos.filter((p) => p !== photoOf(kind))
+    const order: PhotoKind[] = ['far', 'near', 'done']
+    update({ photos: [...others, ...(photo ? [photo] : [])].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)) })
+  }
+
+  const submit = async () => {
+    const { part, symptom } = draft
+    if (!part || !symptom) return
+    setIsSaving(true)
+    destination.current = await onSubmit({ ...draft, part, symptom })
+    setIsSaving(false)
+    if (!destination.current) return
+    setIsLeaving(true)
+    if (funnel.index > 0) funnel.history.go(-funnel.index)
+  }
+
+  // 저장한 뒤 방문 기록에 폼이 남으면 뒤로 가서 같은 하자를 또 등록할 수 있다.
+  // 첫 단계로 되감고, 그 자리를 목록으로 바꾼 다음 결과 화면을 연다.
+  useEffect(() => {
+    const target = destination.current
+    if (!isLeaving || funnel.index > 0 || !target) return
+    destination.current = null
+    const leave = async () => {
+      if (target.below) await navigate(target.below, { replace: true })
+      await navigate(target.to, { replace: !target.below })
+    }
+    void leave()
+  }, [isLeaving, funnel.index, navigate])
+
+  if (isLeaving) return <PageLoading />
+
+  return (
+    <VStack gap={5}>
+      <Stepper activeStep={step} onStepClick={goTo} indicatorPosition="on-track" label="등록 단계">
+        {steps.map((label, index) => (
+          <Step key={label} step={index} label={label} status={attempted >= index && isBroken(index) ? 'error' : undefined} />
+        ))}
+      </Stepper>
+
+      {step === 0 && (
+        <FormLayout defaultOptionality="optional">
+          <Heading level={2}>{isUnit ? '어디에 있는 하자인가요?' : '공용부 어디인가요?'}</Heading>
+          {isUnit && plan && (
+            <VStack gap={2}>
+              <Text color="secondary">
+                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : '도면에서 하자가 있는 곳을 누르세요. 공간은 자동으로 선택됩니다.'}
+              </Text>
+              <Card padding={0}>
+                <FloorPlan
+                  plan={plan}
+                  mirrored={mirrored}
+                  label="하자 위치를 고르는 도면"
+                  selectedRoom={draft.space}
+                  isZoomed={draft.space !== ''}
+                  onPick={pickOnPlan}
+                  pins={draft.pin ? [{ id: 'new', no: 0, status: 'open', at: draft.pin, label: '새 하자' }] : []}
+                />
+              </Card>
+              {draft.space && (
+                <HStack>
+                  <Button label="전체 도면 보기" size="sm" onClick={() => update({ space: '', pin: null })} />
+                </HStack>
+              )}
+            </VStack>
+          )}
+          {isUnit ? (
+            <Selector
+              label="공간"
+              isRequired
+              size="lg"
+              presentation="adaptive"
+              placeholder="목록에서 고르기"
+              options={plan?.rooms.map((room) => room.name) ?? []}
+              value={draft.space || undefined}
+              onChange={(space) => update({ space: space ?? '', pin: null })}
+              status={errorOf(0, 'space') ? { type: 'error', message: errorOf(0, 'space') } : undefined}
+            />
+          ) : (
+            <>
+              <Choice
+                label="장소"
+                isRequired
+                options={COMMON_PLACES}
+                value={COMMON_PLACES.find((place) => place === draft.space) ?? null}
+                onChange={(space) => update({ space })}
+                error={errorOf(0, 'space')}
+              />
+              <TextInput
+                label="자세한 위치"
+                size="lg"
+                placeholder="예: 101동 3층 계단참"
+                value={draft.placeDetail}
+                onChange={(placeDetail) => update({ placeDetail: placeDetail.slice(0, 60) })}
+              />
+            </>
+          )}
+        </FormLayout>
+      )}
+
+      {step === 1 && (
+        <FormLayout defaultOptionality="optional">
+          <Heading level={2}>어떤 하자인가요?</Heading>
+          <Choice
+            label="부위"
+            isRequired
+            options={PARTS}
+            value={draft.part}
+            onChange={(part) => update({ part, trade: TRADES[part].includes(draft.trade) ? draft.trade : '' })}
+            error={errorOf(1, 'part')}
+          />
+          <Choice
+            label="증상"
+            isRequired
+            options={SYMPTOMS}
+            value={draft.symptom}
+            onChange={(symptom) => update({ symptom })}
+            error={errorOf(1, 'symptom')}
+          />
+          {draft.part && (
+            <Choice
+              label="공종"
+              description="어느 작업에서 생긴 하자인지입니다. 확실하지 않으면 '잘 모름'으로 두세요."
+              options={[...TRADES[draft.part], UNKNOWN_TRADE]}
+              value={draft.trade || UNKNOWN_TRADE}
+              onChange={(trade) => update({ trade: trade === UNKNOWN_TRADE ? '' : trade })}
+            />
+          )}
+          <TextArea
+            label="설명"
+            isRequired={draft.symptom === '기타'}
+            placeholder="예: 창가 쪽 벽지 이음매가 손바닥만큼 떠 있음"
+            rows={3}
+            value={draft.note}
+            onChange={(note) => update({ note: note.slice(0, MAX_NOTE) })}
+            status={errorOf(1, 'note') ? { type: 'error', message: errorOf(1, 'note') } : undefined}
+          />
+          <DateInput
+            label="발견일"
+            isRequired
+            size="lg"
+            max={todayInSeoul() as DateInputProps['max']}
+            value={draft.foundOn as DateInputProps['value']}
+            onChange={(foundOn) => update({ foundOn: foundOn ?? '' })}
+            status={errorOf(1, 'foundOn') ? { type: 'error', message: errorOf(1, 'foundOn') } : undefined}
+          />
+        </FormLayout>
+      )}
+
+      {step === 2 && (
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>{scope === 'type' ? '하자 사진을 골라 주세요' : '사진을 두 장 찍어 주세요'}</Heading>
+            <Text color="secondary">
+              {scope === 'type'
+                ? '이웃이 보는 사진입니다. 가족사진, 우편물, 동·호수가 보이지 않게 찍어 주세요. 사진 없이 올려도 됩니다.'
+                : '멀리서 한 장, 가까이서 한 장이면 관리센터가 위치와 상태를 모두 알 수 있습니다. 나중에 추가해도 됩니다.'}
+            </Text>
+          </VStack>
+          <Grid columns={{ minWidth: 260, max: 2 }} gap={4}>
+            <PhotoInput
+              kind="far"
+              label="멀리서"
+              description="방의 어디쯤인지 보이게"
+              value={photoOf('far')}
+              onChange={(photo) => setPhoto('far', photo)}
+            />
+            <PhotoInput
+              kind="near"
+              label="가까이"
+              description="하자가 또렷하게 보이게"
+              value={photoOf('near')}
+              onChange={(photo) => setPhoto('near', photo)}
+            />
+          </Grid>
+        </VStack>
+      )}
+
+      {step === 3 && draft.part && draft.symptom && (
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>{defectTitle({ space: draft.space, part: draft.part, symptom: draft.symptom })}</Heading>
+            {scope !== 'unit' && (
+              <Text color="secondary">
+                관리자가 승인하면 {scope === 'type' ? '같은 타입 입주민' : '모든 입주민'}에게 공개됩니다. 작성자는 '입주민'으로만 보입니다.
+              </Text>
+            )}
+          </VStack>
+          <MetadataList>
+            {!isUnit && <MetadataListItem label="자세한 위치">{draft.placeDetail || '-'}</MetadataListItem>}
+            <MetadataListItem label="공종">{draft.trade || UNKNOWN_TRADE}</MetadataListItem>
+            <MetadataListItem label="설명">{draft.note || '-'}</MetadataListItem>
+            <MetadataListItem label="발견일">{shortDate(draft.foundOn)}</MetadataListItem>
+            {isUnit && <MetadataListItem label="도면 표시">{draft.pin ? '있음' : '없음'}</MetadataListItem>}
+          </MetadataList>
+          {draft.photos.length > 0 ? (
+            <Grid columns={{ minWidth: 140, max: 3 }} gap={3}>
+              {draft.photos.map((photo) => (
+                <Photo key={photo.id} photo={photo} alt={photoKindLabel[photo.kind]} caption={photoKindLabel[photo.kind]} />
+              ))}
+            </Grid>
+          ) : (
+            <Text color="secondary">사진이 없습니다.</Text>
+          )}
+        </VStack>
+      )}
+
+      <HStack gap={3}>
+        {step > 0 && <Button label="이전" size="lg" onClick={() => moveTo(step - 1)} />}
+        <StackItem size="fill">
+          {step < steps.length - 1 ? (
+            <Button label="다음" size="lg" variant="primary" width="100%" onClick={() => goTo(step + 1)} />
+          ) : (
+            <Button label={submitLabel} size="lg" variant="primary" width="100%" isLoading={isSaving} onClick={submit} />
+          )}
+        </StackItem>
+      </HStack>
+    </VStack>
+  )
+}

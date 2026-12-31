@@ -2,17 +2,37 @@ import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import koKR from '@astryxdesign/core/locales/ko-KR.generated.js'
 import { Theme } from '@astryxdesign/core/theme'
-import { neutralTheme } from '@astryxdesign/theme-neutral/built'
-import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { ToastViewport } from '@astryxdesign/core/Toast'
+import { lazy, Suspense } from 'react'
+import { Link, Outlet } from 'react-router'
 import { SessionProvider } from '../auth/SessionProvider'
+import { PageLoading } from '../pages/PageLoading'
+import { aptTheme } from '../theme/apt'
 
-export function Providers({ children }: { children: ReactNode }) {
+// 가짜 데이터로 도는 초안은 `npm run build:demo`와, Firebase 설정이 없는 개발 서버에서만 쓴다.
+// 조건을 다른 파일로 빼면 운영 빌드에 가짜 데이터와 도면이 남는다(scripts/check-dist.mjs가 확인).
+const DemoRoot =
+  import.meta.env.MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_FIREBASE_API_KEY)
+    ? lazy(() => import('../demo/DemoRoot'))
+    : null
+
+export function Providers() {
   return (
     <InternationalizationProvider locale="ko-KR" messages={{ 'ko-KR': koKR }}>
-      <Theme theme={neutralTheme}>
+      {/* 도면과 사진이 흰 바탕이라 초안은 밝은 화면만 다룬다. */}
+      <Theme theme={aptTheme} mode="light">
         <LinkProvider component={Link}>
-          <SessionProvider>{children}</SessionProvider>
+          <ToastViewport>
+            {DemoRoot ? (
+              <Suspense fallback={<PageLoading />}>
+                <DemoRoot />
+              </Suspense>
+            ) : (
+              <SessionProvider>
+                <Outlet />
+              </SessionProvider>
+            )}
+          </ToastViewport>
         </LinkProvider>
       </Theme>
     </InternationalizationProvider>

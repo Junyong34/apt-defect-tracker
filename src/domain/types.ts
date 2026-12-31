@@ -1,0 +1,127 @@
+export const PLAN_TYPES = ['59A', '59B', '59C', '59D', '59E', '74A', '84A'] as const
+export type PlanType = (typeof PLAN_TYPES)[number]
+
+export const RELATIONS = ['소유자', '배우자', '가족', '세입자'] as const
+export type Relation = (typeof RELATIONS)[number]
+
+export const PARTS = ['벽', '바닥', '천장', '문', '창', '가구', '설비'] as const
+export type Part = (typeof PARTS)[number]
+
+export const SYMPTOMS = ['찍힘', '긁힘', '들뜸', '균열', '오염', '누수', '틈·단차', '작동 불량', '기타'] as const
+export type Symptom = (typeof SYMPTOMS)[number]
+
+/** 부위에 맞는 공종만 보여준다. 입주민이 모르면 비워 둔다. */
+export const TRADES: Record<Part, readonly string[]> = {
+  벽: ['도배', '도장', '타일', '줄눈', '코킹', '전기'],
+  바닥: ['마루', '타일', '줄눈', '코킹'],
+  천장: ['도배', '도장', '전기', '설비'],
+  문: ['문', '창호', '도장', '코킹'],
+  창: ['문', '창호', '도장', '코킹'],
+  가구: ['가구', '코킹'],
+  설비: ['설비', '전기', '코킹'],
+}
+
+export const COMMON_PLACES = ['주차장', '엘리베이터', '계단·복도', '외벽', '조경', '기타'] as const
+
+export type Status = 'open' | 'doing' | 'done'
+export type Review = 'pending' | 'approved' | 'rejected'
+/** unit: 세대 안, common: 아파트 시설, type: 같은 평면 타입끼리 나누는 세대 안 하자 */
+export type Scope = 'unit' | 'common' | 'type'
+
+/** 사진과 도면 위의 위치. 크기와 무관하게 0~1 비율로 저장한다. */
+export type Point = { x: number; y: number }
+export type PhotoKind = 'far' | 'near' | 'done'
+export type PhotoRef = { id: string; kind: PhotoKind; mark: Point | null }
+
+export type DefectInput = {
+  space: string
+  /** 공용부에서만 쓰는 동·층 설명 */
+  placeDetail: string
+  part: Part
+  symptom: Symptom
+  /** 빈 문자열이면 '잘 모름' */
+  trade: string
+  note: string
+  foundOn: string
+  pin: Point | null
+  photos: PhotoRef[]
+}
+
+export type Defect = DefectInput & {
+  id: string
+  scope: Scope
+  /** 호수마다(시설은 전체, 타입 글은 타입마다) 1번부터 붙고 바뀌지 않는다. */
+  no: number
+  /** 타입 글에서는 글쓴이의 호수. 같은 집을 두 번 세지 않는 데만 쓰고 화면에는 내려보내지 않는다. */
+  unitId: string | null
+  authorUid: string
+  /** 타입 글을 볼 수 있는 평면 타입. 나머지는 null */
+  planType: PlanType | null
+  /** 같은 하자가 있다고 표시한 호수. 화면에는 세대 수만 내려보낸다. */
+  sameUnitIds: string[]
+  status: Status
+  /** 시설과 타입 글만 승인이 필요하다. 세대 글은 null */
+  review: Review | null
+  reviewReason: string
+  version: number
+  createdOn: string
+  updatedOn: string
+  doneOn: string | null
+}
+
+export type UnitLabel = { dong: number; ho: number }
+export type Unit = UnitLabel & { id: string; planType: PlanType | null; mirrored: boolean; /** 거짓이면 방향은 배치도를 보고 한 추정이다. */ isOrientationChecked: boolean }
+
+/** 화면으로 내려가는 하자. 작성자 계정 정보는 담지 않는다. */
+export type DefectView = Omit<Defect, 'authorUid' | 'unitId' | 'sameUnitIds'> & {
+  unit: Unit | null
+  isMine: boolean
+  canEdit: boolean
+  canSetStatus: boolean
+  /** 같은 하자가 있는 세대 수(글쓴이 포함). 타입 글이 아니면 0 */
+  households: number
+  isMarkedSame: boolean
+  canMarkSame: boolean
+}
+
+export type Approval = 'pending' | 'approved' | 'rejected' | 'suspended'
+export type Role = 'resident' | 'admin'
+export type UnitRequest = UnitLabel & { planType: PlanType | null; mirrored: boolean | null }
+
+export type Member = {
+  uid: string
+  email: string
+  name: string
+  relation: Relation
+  role: Role
+  approval: Approval
+  emailVerified: boolean
+  unitId: string | null
+  unitRequest: UnitRequest | null
+  /** 반려나 정지 사유 */
+  reason: string
+  requestedOn: string
+}
+
+export type Room = { name: string; rects: [number, number, number, number][] }
+export type Floorplan = {
+  type: string
+  width: number
+  height: number
+  /** 여백과 치수선을 뺀 표시 범위 [x, y, 너비, 높이] */
+  view: [number, number, number, number]
+  rooms: Room[]
+  image: string | null
+  mirroredImage: string | null
+}
+
+export type LogEntry = {
+  id: string
+  at: string
+  actor: string
+  action: string
+  target: string
+  /** 회원에게 한 일이면 그 회원. 회원 화면에서 이력을 모아 보는 데 쓴다. */
+  targetUid: string | null
+  reason: string
+}
