@@ -1,6 +1,7 @@
 import { ApiError } from '../api/ApiError'
 import {
   COMMON_PLACES,
+  OLD_PARTS,
   PARTS,
   PLAN_TYPES,
   SYMPTOMS,
@@ -75,7 +76,7 @@ function photos(value: unknown): PhotoRef[] {
  */
 export function parseDefectInput(raw: unknown, scope: Scope, today: string): DefectInput {
   if (!isRecord(raw)) throw new ApiError('invalid', '입력 값이 올바르지 않습니다.')
-  const part = oneOf(PARTS, raw.part, '부위')
+  const part = oneOf([...PARTS, ...OLD_PARTS], raw.part, '부위')
   const symptom = oneOf(SYMPTOMS, raw.symptom, '증상')
   const note = text(raw.note, MAX_NOTE, '설명')
   if (symptom === '기타' && !note) throw new ApiError('invalid', "증상이 '기타'이면 설명을 적어 주세요.")

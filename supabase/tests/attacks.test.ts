@@ -9,7 +9,7 @@ import { code, memberRules, request } from '../../src/api/memberContract'
 import { photoRules } from '../../src/api/photoContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
-import { COMMON_PLACES, PARTS, SYMPTOMS, TRADES, UNIT_SPACES } from '../../src/domain/types'
+import { COMMON_PLACES, OLD_PARTS, PARTS, SYMPTOMS, TRADES, UNIT_SPACES } from '../../src/domain/types'
 import { PASSWORD, closeAll, createWorld, device, local, newAccount, secret, sql } from './local'
 
 /** 화면 코드를 거치지 않고 공개 키와 토큰만으로 직접 보내는 요청 */
@@ -382,7 +382,7 @@ describe('하자 글', () => {
     const accepts = async (scope: string, extra: object) =>
       sql`select private.parse_defect(${sql.json(input({ note: 'x', ...extra }) as never)}, ${scope})`.then(() => true, () => false)
     const trades = [...new Set(Object.values(TRADES).flat())]
-    for (const part of PARTS) for (const trade of trades) expect([part, trade, await accepts('unit', { part, trade })]).toEqual([part, trade, TRADES[part].includes(trade)])
+    for (const part of [...PARTS, ...OLD_PARTS]) for (const trade of trades) expect([part, trade, await accepts('unit', { part, trade })]).toEqual([part, trade, TRADES[part].includes(trade)])
     for (const symptom of SYMPTOMS) expect(await accepts('unit', { symptom })).toBe(true)
     for (const space of UNIT_SPACES) expect([space, await accepts('unit', { space }), await accepts('type', { space }), await accepts('common', { space })]).toEqual([space, true, true, false])
     for (const space of COMMON_PLACES) expect([space, await accepts('common', { space }), await accepts('unit', { space })]).toEqual([space, true, false])
