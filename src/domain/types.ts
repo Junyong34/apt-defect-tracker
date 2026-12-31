@@ -88,7 +88,8 @@ export type DefectView = Omit<Defect, 'authorUid' | 'unitId' | 'sameUnitIds'> & 
 }
 
 export type Approval = 'pending' | 'approved' | 'rejected' | 'suspended'
-export type Role = 'resident' | 'admin'
+/** resident: 일반, admin: 회원 승인과 공용부 관리, superAdmin: 모든 세대 하자 조회와 관리자 지정까지. admin과 superAdmin은 여러 명일 수 있다. */
+export type Role = 'resident' | 'admin' | 'superAdmin'
 export type UnitRequest = UnitLabel & { planType: PlanType | null; mirrored: boolean | null }
 
 export type Member = {

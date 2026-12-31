@@ -9,9 +9,12 @@ import { VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import type { ReactNode } from 'react'
 import { useQuery } from '../../api/context'
+import type { Stats } from '../../api/types'
 import { paths } from '../../app/paths'
+import { useCanOpen } from '../../auth/useCanOpen'
 import { Page, QueryView } from '../../components/Page'
 import { StatusTiles } from '../../components/StatusTiles'
+import type { LogEntry } from '../../domain/types'
 
 const GB = 1_000_000_000
 const FREE_BYTES = 10 * GB
@@ -41,65 +44,77 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function SuperSections({ stats, logs }: { stats: Stats; logs: LogEntry[] }) {
+  const most = Math.max(1, ...stats.openByTrade.map((row) => row.count))
+  return (
+    <>
+      <Section title="공종별 남은 하자">
+        {stats.openByTrade.length === 0 && <EmptyState isCompact title="남은 하자가 없습니다" />}
+        {stats.openByTrade.map(({ trade, count }) => (
+          <ProgressBar key={trade} label={trade || '공종 모름'} value={count} max={most} hasValueLabel formatValueLabel={(value) => `${value}건`} />
+        ))}
+      </Section>
+      <VStack gap={8}>
+        <Section title="최근 변경">
+          <List hasDividers density="compact">
+            {logs.map((log) => (
+              <ListItem key={log.id} label={`${log.action} · ${log.target}`} description={`${log.at} ${log.actor}`} />
+            ))}
+          </List>
+          <Text>
+            <Link href={paths.adminLogs}>변경 기록 모두 보기</Link>
+          </Text>
+        </Section>
+        <Section title="사진 저장 공간">
+          <ProgressBar
+            label="무료 10 GB 중 사용량"
+            value={stats.photoBytes}
+            max={FREE_BYTES}
+            hasValueLabel
+            formatValueLabel={(value) => `${(value / GB).toFixed(2)} GB`}
+            marks={[{ value: WARN_BYTES, label: '경고 기준 8 GB' }]}
+          />
+          {stats.photoBytes >= WARN_BYTES && (
+            <Banner status="warning" title="무료 한도에 가까워졌습니다" description="10 GB를 넘으면 멈추지 않고 요금이 나옵니다." />
+          )}
+        </Section>
+      </VStack>
+    </>
+  )
+}
+
 export function AdminHomePage() {
-  const query = useQuery('admin-home', async (api) => {
-    const [summary, logs] = await Promise.all([api.adminSummary(), api.adminLogs()])
-    return { summary, logs: logs.slice(0, RECENT) }
+  const isSuper = useCanOpen('superAdmin')
+  const query = useQuery(`admin-home-${isSuper}`, async (api) => {
+    const [summary, detail] = await Promise.all([api.adminSummary(), isSuper ? Promise.all([api.adminStats(), api.adminLogs()]) : null])
+    return { summary, detail: detail && { stats: detail[0], logs: detail[1].slice(0, RECENT) } }
   })
   return (
     <Page title="관리자 홈" width="full">
       <QueryView query={query}>
-        {({ summary, logs }) => {
-          const most = Math.max(1, ...summary.openByTrade.map((row) => row.count))
-          return (
-            <VStack gap={8}>
-              <Grid columns={{ minWidth: 240, max: 3 }} gap={4}>
-                <QueueCard title="회원 승인 대기" count={summary.waitingMembers} href={paths.adminMembers} hint="이름과 동·호수를 확인해 주세요" />
-                <QueueCard title="공용부 글 승인 대기" count={summary.waitingCommon} href={paths.adminCommon} hint="승인하기 전에는 글쓴이만 봅니다" />
-                <QueueCard title="도면 방향 미확인" count={summary.uncheckedUnits} unit="세대" href={`${paths.adminUnits}?only=unchecked`} hint="좌우 반전이 추정으로만 정해져 있습니다" />
-              </Grid>
-              <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
+        {({ summary, detail }) => (
+          <VStack gap={8}>
+            <Grid columns={{ minWidth: 240, max: 3 }} gap={4}>
+              <QueueCard title="회원 승인 대기" count={summary.waitingMembers} href={paths.adminMembers} hint="이름과 동·호수를 확인해 주세요" />
+              <QueueCard title="공용부 글 승인 대기" count={summary.waitingCommon} href={paths.adminCommon} hint="승인하기 전에는 글쓴이만 봅니다" />
+              <QueueCard title="도면 방향 미확인" count={summary.uncheckedUnits} unit="세대" href={`${paths.adminUnits}?only=unchecked`} hint="좌우 반전이 추정으로만 정해져 있습니다" />
+            </Grid>
+            <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
+              {detail && (
                 <Section title="세대 하자">
-                  <StatusTiles counts={summary.unit} hrefOf={(status) => `${paths.adminDefects}?status=${status}`} />
+                  <StatusTiles counts={detail.stats.unit} hrefOf={(status) => `${paths.adminDefects}?status=${status}`} />
+                  <Text>
+                    <Link href={paths.adminStats}>세대별 통계 보기</Link>
+                  </Text>
                 </Section>
-                <Section title="아파트 시설 하자">
-                  <StatusTiles counts={summary.common} hrefOf={(status) => `${paths.adminCommon}?status=${status}`} />
-                </Section>
-                <Section title="공종별 남은 하자">
-                  {summary.openByTrade.length === 0 && <EmptyState isCompact title="남은 하자가 없습니다" />}
-                  {summary.openByTrade.map(({ trade, count }) => (
-                    <ProgressBar key={trade} label={trade || '공종 모름'} value={count} max={most} hasValueLabel formatValueLabel={(value) => `${value}건`} />
-                  ))}
-                </Section>
-                <VStack gap={8}>
-                  <Section title="최근 변경">
-                    <List hasDividers density="compact">
-                      {logs.map((log) => (
-                        <ListItem key={log.id} label={`${log.action} · ${log.target}`} description={`${log.at} ${log.actor}`} />
-                      ))}
-                    </List>
-                    <Text>
-                      <Link href={paths.adminLogs}>변경 기록 모두 보기</Link>
-                    </Text>
-                  </Section>
-                  <Section title="사진 저장 공간">
-                    <ProgressBar
-                      label="무료 10 GB 중 사용량"
-                      value={summary.photoBytes}
-                      max={FREE_BYTES}
-                      hasValueLabel
-                      formatValueLabel={(value) => `${(value / GB).toFixed(2)} GB`}
-                      marks={[{ value: WARN_BYTES, label: '경고 기준 8 GB' }]}
-                    />
-                    {summary.photoBytes >= WARN_BYTES && (
-                      <Banner status="warning" title="무료 한도에 가까워졌습니다" description="10 GB를 넘으면 멈추지 않고 요금이 나옵니다." />
-                    )}
-                  </Section>
-                </VStack>
-              </Grid>
-            </VStack>
-          )
-        }}
+              )}
+              <Section title="아파트 시설 하자">
+                <StatusTiles counts={summary.common} hrefOf={(status) => `${paths.adminCommon}?status=${status}`} />
+              </Section>
+              {detail && <SuperSections {...detail} />}
+            </Grid>
+          </VStack>
+        )}
       </QueryView>
     </Page>
   )

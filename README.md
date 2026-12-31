@@ -12,7 +12,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Firebase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 초안을 띄운다. 화면의 "초안 메뉴"에서 입주민, 승인 대기, 관리자로 바꿔 볼 수 있다. `.env.local`의 `VITE_DEV_SESSION`(`signedOut`, `pending`, `resident`, `admin`)으로 처음 볼 사람을 고른다.
+Supabase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 초안을 띄운다. 화면의 "초안 메뉴"에서 입주민, 승인 대기, 관리자, 최고 관리자로 바꿔 볼 수 있다. `.env.local`의 `VITE_DEV_SESSION`(`signedOut`, `pending`, `resident`, `admin`, `superAdmin`)으로 처음 볼 사람을 고른다.
 
 도면은 저장소에 올리지 않는다. `private/floorplans/`에 `74A.png`, `74A-mirrored.png`, `74A.json`을 두면 초안에 나오고, 없으면 지어낸 예시 도면이 나온다.
 
@@ -38,7 +38,8 @@ Supabase를 연결하려면 프로젝트를 만들고 Authentication에서 이�
 | --- | --- |
 | `src/app/paths.ts` | 화면 주소 |
 | `src/app/routes.tsx` | 입주민과 공통 라우트 |
-| `src/app/AdminApp.tsx` | `/admin` 라우트. 관리자 화면을 열 때만 내려받는다 |
+| `src/app/AdminApp.tsx`, `adminRoutes.tsx` | `/admin` 라우트. 관리자 화면을 열 때만 내려받는다 |
+| `src/help` | 화면마다 "사용법" 버튼에 나오는 설명. 새 주소를 추가하면 여기에도 적어야 시험이 통과한다 |
 | `src/auth/access.ts` | 권한별 화면 접근 판단 |
 | `src/domain/` | 권한 규칙과 입력 검사. 앞으로 만들 Worker도 같은 파일을 쓴다 |
 | `src/api/types.ts` | 화면이 데이터를 받는 유일한 통로 |

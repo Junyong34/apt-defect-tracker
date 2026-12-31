@@ -10,7 +10,7 @@ import { use, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { paths } from '../app/paths'
-import { approvalLabel } from '../domain/format'
+import { approvalLabel, roleLabel } from '../domain/format'
 import { DemoContext } from './DemoContext'
 import { demoUids } from './fixtures'
 
@@ -25,6 +25,7 @@ const resident = [
   ['홈', paths.home],
   ['우리 집 하자 목록', paths.defects],
   ['하자 등록', paths.defectNew],
+  ['사진으로 나눠 등록', paths.defectPhotos],
   ['하자 상세', paths.defect('unit-1-2')],
   ['지운 글', paths.defectsDeleted],
   ['우리 집 도면', paths.floorplan],
@@ -40,8 +41,13 @@ const admin = [
   ['관리자 홈', paths.admin],
   ['회원 승인·관리', paths.adminMembers],
   ['공용부 하자 승인', paths.adminCommon],
-  ['전체 세대 하자', paths.adminDefects],
   ['동·호수 관리', paths.adminUnits],
+]
+const superAdmin = [
+  ['관리자 홈', paths.admin],
+  ['세대별 하자 통계', paths.adminStats],
+  ['전체 세대 하자', paths.adminDefects],
+  ['회원과 역할 지정', paths.adminMembers],
   ['도면 관리', paths.adminFloorplans],
   ['제출용 리포트', paths.adminReports],
   ['변경 기록', paths.adminLogs],
@@ -52,6 +58,7 @@ const groups: [title: string, viewer: string | null, screens: string[][]][] = [
   ['승인 대기', demoUids.pending, [['승인 대기 안내', paths.pending]]],
   ['입주민', demoUids.residentA, resident],
   ['관리자', demoUids.admin, admin],
+  ['최고 관리자', demoUids.superAdmin, superAdmin],
 ]
 
 /** 초안을 보는 사람이 역할과 화면을 바꾸는 창. 운영 빌드에는 들어가지 않는다. */
@@ -60,8 +67,6 @@ export function DemoPanel() {
   const [isOpen, setIsOpen] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
-
-  const isAdmin = members.some((m) => m.uid === uid && m.role === 'admin')
 
   const go = (viewer: string | null, path: string) => {
     // 사람을 먼저 바꿔 접근 검사가 보내는 이동을 끝낸 다음, 고른 화면으로 간다.
@@ -73,12 +78,6 @@ export function DemoPanel() {
   return (
     <>
       <HStack gap={2} vAlign="center" hAlign="center" className="demo-launcher no-print">
-        <Button
-          label={isAdmin ? '입주민으로 체험' : '관리자로 체험'}
-          variant="permission"
-          size="sm"
-          onClick={() => (isAdmin ? go(demoUids.residentA, paths.home) : go(demoUids.admin, paths.admin))}
-        />
         <Button label="초안 메뉴" variant="primary" size="sm" onClick={() => setIsOpen(true)} />
       </HStack>
       <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440}>
@@ -97,7 +96,7 @@ export function DemoPanel() {
                     { value: GUEST, label: '로그인하지 않은 사람' },
                     ...members.map((m) => ({
                       value: m.uid,
-                      label: `${m.name} · ${m.role === 'admin' ? '관리자' : '입주민'} · ${approvalLabel[m.approval]}`,
+                      label: `${m.name} · ${roleLabel[m.role]} · ${approvalLabel[m.approval]}`,
                     })),
                   ]}
                 />
@@ -111,7 +110,7 @@ export function DemoPanel() {
                           key={path}
                           label={label}
                           endContent={<Text type="supporting">{path}</Text>}
-                          isSelected={pathname === path}
+                          isSelected={pathname === path && uid === viewer}
                           onClick={() => go(viewer, path)}
                         />
                       ))}

@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createMemoryRouter, Link } from 'react-router'
+import { createMemoryRouter, Link, matchPath, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { ToastViewport } from '@astryxdesign/core/Toast'
 import { DemoProvider } from '../demo/DemoProvider'
 import { createDemoDb, demoUids, type DemoDb } from '../demo/fixtures'
+import { adminGuides } from '../help/adminGuides'
+import { guides, type GuideEntry } from '../help/guides'
+import { adminRoutes } from './adminRoutes'
 import { paths } from './paths'
 import { routes } from './routes'
 
@@ -32,13 +35,11 @@ function open(path: string, viewer: string | null, db: DemoDb = createDemoDb()) 
 const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name }, { timeout: 5000 })
 
 const residentPaths = [
-  paths.home, paths.defects, paths.defectNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
+  paths.home, paths.defects, paths.defectNew, paths.defectPhotos, paths.defectPhotosNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
   paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
 ]
-const adminPaths = [
-  paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminDefects, paths.adminDefect('unit-1-1'),
-  paths.adminUnits, paths.adminFloorplans, paths.adminReports, paths.adminLogs, '/admin/unknown',
-]
+const superPaths = [paths.adminStats, paths.adminDefects, paths.adminDefect('unit-1-1'), paths.adminFloorplans, paths.adminReports, paths.adminLogs]
+const adminPaths = [paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminUnits, '/admin/unknown', ...superPaths]
 
 describe('권한이 없는 사람은 자기 자리로 돌아간다', () => {
   const db = createDemoDb()
@@ -77,6 +78,12 @@ it.each([paths.defect('unit-2-1'), paths.defectEdit('unit-2-1'), paths.commonDef
   },
 )
 
+it.each(superPaths)('관리자가 최고 관리자 화면 %s을(를) 열면 없는 주소로 보인다', async (path) => {
+  open(path, demoUids.admin)
+  expect(await title('페이지를 찾을 수 없습니다')).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/1203호|긁힘/)
+})
+
 it('승인된 사람은 화면을 볼 수 있다', async () => {
   open(paths.home, demoUids.residentA)
   expect(await title('101동 1203호')).toBeTruthy()
@@ -114,8 +121,8 @@ describe('권한에 따라 표시하는 작업', () => {
     expect(undo.getAttribute('data-variant')).toBe('permission')
   })
 
-  it('관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {
-    open(paths.adminDefect('unit-1-1'), demoUids.admin)
+  it('최고 관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {
+    open(paths.adminDefect('unit-1-1'), demoUids.superAdmin)
     await title(/현관 벽 긁힘/)
     expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
     expect(screen.queryByRole('button', { name: '완료 처리' })).toBeNull()
@@ -156,6 +163,12 @@ describe('휴대폰의 관리자 화면은 표 대신 목록에 작업 버튼을
     fireEvent.click(change)
     expect(await screen.findByRole('heading', { name: /평면$/ })).toBeTruthy()
   })
+})
+
+it('리포트는 사진이 더 있는 하자에만 남은 장수를 적고, 완료 사진은 세지 않는다', async () => {
+  open(paths.report, demoUids.residentA)
+  expect(await screen.findAllByText(/더 있음/)).toHaveLength(1)
+  expect(screen.getByText('사진 2장 더 있음')).toBeTruthy()
 })
 
 it.each([paths.defect('unit-1-1'), paths.defects, paths.report])('%s: 설명에 넣은 태그를 글자로만 보여준다', async (path) => {
@@ -209,6 +222,85 @@ describe('하자 등록 단계', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonType))
     await router.navigate(-1)
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.defects))
+  })
+})
+
+describe('사용법', () => {
+  const flat = (list: RouteObject[], parent = ''): string[] =>
+    list.flatMap((route) => [...(route.path && route.path !== '*' && !route.path.endsWith('/*') ? [`${parent}${route.path}`] : []), ...flat(route.children ?? [], parent)])
+
+  it('모든 주소에 설명이 있고, 정해진 주소가 :id 주소에 가려지지 않는다', () => {
+    const find = (list: GuideEntry[], path: string) => list.find(([pattern]) => matchPath(pattern, path))?.[0]
+    const residents = flat(routes)
+    expect(residents.length).toBeGreaterThan(20)
+    for (const path of residents) expect(find(guides, path)).toBe(path)
+    const admins = flat(adminRoutes).map((path) => `${paths.admin}/${path}`)
+    expect(admins.length).toBeGreaterThan(8)
+    for (const path of [paths.admin, ...admins]) expect(find(adminGuides, path)).toBe(path)
+  })
+
+  it.each([
+    [paths.login, null],
+    [paths.pending, demoUids.pending],
+    [paths.defectPhotos, demoUids.residentA],
+    [paths.defect('unit-1-1'), demoUids.residentA],
+    [paths.report, demoUids.residentA],
+    [paths.adminMembers, demoUids.admin],
+    [paths.adminReports, demoUids.superAdmin],
+  ])('%s에서 버튼을 누르면 그 화면의 설명이 열린다', async (path, uid) => {
+    open(path, uid)
+    const guide = [...guides, ...adminGuides].find(([pattern]) => matchPath(pattern, path))![1]
+    fireEvent.click(await screen.findByRole('button', { name: '사용법' }, { timeout: 5000 }))
+    expect(await screen.findByText(guide.about)).toBeTruthy()
+    expect(screen.getByText(guide.steps[0])).toBeTruthy()
+  })
+})
+
+describe('사진으로 나눠 등록', () => {
+  const step = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name }, { timeout: 4000 })
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const pick = async (name: string) => fireEvent.click(await screen.findByRole('checkbox', { name }, { timeout: 4000 }))
+
+  it('고른 사진으로 등록하면 목록으로 돌아오고, 쓴 사진은 빠지고, 다시 앞으로 가도 또 등록되지 않는다', async () => {
+    const db = createDemoDb()
+    const before = db.defects.length
+    const { router } = open(paths.defects, demoUids.residentA, db)
+    await title('우리 집 하자')
+    fireEvent.click(await screen.findByRole('link', { name: '사진으로 등록 (7장)' }))
+    await screen.findByText('남은 사진 7장')
+    for (const name of ['사진 2', '사진 1', '사진 4']) await pick(name)
+    press('3장으로 하자 등록')
+    await step('어디에 있는 하자인가요?')
+    expect(screen.getAllByRole('img', { name: '고른 사진' })).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByText(/공간을 골라 주세요/)).toBeTruthy()
+    // jsdom에서는 도면을 누른 좌표를 얻을 수 없어 목록에서 고른다.
+    fireEvent.click(screen.getByRole('combobox', { name: /공간/ }))
+    fireEvent.click(await screen.findByRole('option', { name: '거실' }))
+    press('다음')
+    await step('어떤 하자인가요?')
+    fireEvent.click(screen.getByRole('button', { name: '벽' }))
+    fireEvent.click(screen.getByRole('button', { name: '균열' }))
+    press('다음')
+    await step('고른 사진을 확인해 주세요')
+    expect(screen.getAllByRole('button', { name: '빼기' })).toHaveLength(3)
+    press('다음')
+    await step('거실 벽 균열')
+    press('등록하고 사진 목록으로')
+    await screen.findByText('남은 사진 4장', {}, { timeout: 4000 })
+    expect(router.state.location.pathname).toBe(paths.defectPhotos)
+    expect(db.defects).toHaveLength(before + 1)
+    expect(db.defects.at(-1)!.photos.map((photo) => [photo.id, photo.kind])).toEqual([['waiting-2', 'far'], ['waiting-1', 'near'], ['waiting-4', 'near']])
+    await router.navigate(1)
+    await step('등록할 사진이 없습니다')
+    await router.navigate(-2)
+    await title('우리 집 하자')
+  })
+
+  it('이미 쓴 사진으로 폼을 열면 등록할 수 없다', async () => {
+    open(`${paths.defectPhotosNew}?ids=photo-unit-1-1-far,photo-unit-2-1-far,nope`, demoUids.residentA)
+    await step('등록할 사진이 없습니다')
+    expect(screen.queryByRole('button', { name: '다음' })).toBeNull()
   })
 })
 
@@ -268,7 +360,7 @@ describe('관리자 화면', () => {
 
   it('회원을 찾아 사유를 적고 관리자로 지정한다', async () => {
     const db = createDemoDb()
-    open(paths.adminMembers, demoUids.admin, db)
+    open(paths.adminMembers, demoUids.superAdmin, db)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
     press('자세히')
@@ -280,7 +372,34 @@ describe('관리자 화면', () => {
     fireEvent.change(reason, { target: { value: '동대표' } })
     press('관리자로 지정')
     await waitFor(() => expect(target.role).toBe('admin'))
-    expect(db.logs[0]).toMatchObject({ action: '관리자 지정', reason: '동대표', targetUid: demoUids.residentB })
+    expect(db.logs[0]).toMatchObject({ action: '역할 변경: 일반 → 관리자', reason: '동대표', targetUid: demoUids.residentB })
+  })
+
+  it('관리자에게는 역할 지정, 통계, 세대 하자 메뉴가 보이지 않는다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
+    press('자세히')
+    expect(await screen.findByRole('button', { name: '일시 정지' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /지정/ })).toBeNull()
+    for (const name of ['세대별 통계', '세대 하자', '리포트', '도면', '변경 기록']) expect(screen.queryByRole('link', { name })).toBeNull()
+  })
+
+  it('관리자가 최고 관리자를 열면 바꾸는 버튼이 없다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '배시우' } })
+    press('자세히')
+    expect(await screen.findByText(/최고 관리자만 바꿉니다/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /정지|이사|지정|변경/ })).toBeNull()
+  })
+
+  it('최고 관리자는 세대별 통계를 본다', async () => {
+    open(paths.adminStats, demoUids.superAdmin)
+    await title('세대별 하자 통계')
+    const link = await screen.findByRole('link', { name: '101동 1203호' })
+    expect(link.getAttribute('href')).toContain(paths.adminDefects)
+    expect(screen.getByRole('link', { name: '세대별 통계' })).toBeTruthy()
   })
 
   it('홈에서 처리 상태를 누르면 그 상태의 시설 하자만 나온다', async () => {

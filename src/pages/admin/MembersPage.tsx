@@ -18,7 +18,7 @@ import { ApprovalBadge } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { useAction } from '../../components/useAction'
-import { approvalLabel, orientationLabel, shortDate, unitName } from '../../domain/format'
+import { approvalLabel, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
 import { MemberDialog, type MemberAction } from './MemberDialog'
 
 type Pending = { kind: 'approve' | 'reject' | 'detail' | Exclude<MemberAction, 'restore'>; member: MemberRow }
@@ -27,11 +27,13 @@ const reasonTexts = {
   reject: { title: '신청 반려', description: '신청한 사람에게 그대로 보입니다.', actionLabel: '반려' },
   suspend: { title: '일시 정지', description: '다음 요청부터 바로 막힙니다. 해제하면 되돌아옵니다.', actionLabel: '정지' },
   moveOut: { title: '이사 처리', description: '호수 연결을 끊습니다. 하자 글은 호수에 남고, 다시 들어오려면 새로 신청해야 합니다.', actionLabel: '이사 처리' },
-  grantAdmin: { title: '관리자 지정', description: '모든 세대의 하자와 사진을 보고, 회원 승인과 정지까지 할 수 있게 됩니다. 꼭 필요한 사람만 지정해 주세요.', actionLabel: '관리자로 지정' },
-  revokeAdmin: { title: '관리자 해제', description: '다음 요청부터 관리자 화면이 막힙니다. 입주민 권한은 그대로입니다.', actionLabel: '관리자 해제' },
+  grantSuper: { title: '최고 관리자 지정', description: '모든 세대의 하자와 사진을 보고, 관리자를 지정하거나 해제할 수 있게 됩니다. 꼭 필요한 사람만 지정해 주세요.', actionLabel: '최고 관리자로 지정' },
+  grantAdmin: { title: '관리자 지정', description: '회원 신청과 공용부 글을 승인합니다. 다른 집의 하자와 통계는 보지 못합니다.', actionLabel: '관리자로 지정' },
+  revokeAdmin: { title: '일반 권한으로 변경', description: '다음 요청부터 관리자 화면이 막힙니다. 우리 집 하자는 그대로 볼 수 있습니다.', actionLabel: '일반으로 변경' },
 }
 
 const FILTERS = [
+  { value: 'superAdmin', label: '최고 관리자' },
   { value: 'admin', label: '관리자' },
   ...(['approved', 'pending', 'rejected', 'suspended'] as const).map((value) => ({ value, label: approvalLabel[value] })),
 ]
@@ -74,7 +76,7 @@ function MemberStatus({ member: m }: { member: MemberRow }) {
     <VStack gap={1} hAlign="start">
       <HStack gap={2} vAlign="center">
         <ApprovalBadge approval={m.approval} />
-        {m.role === 'admin' && <Text>관리자</Text>}
+        {m.role !== 'resident' && <Text>{roleLabel[m.role]}</Text>}
       </HStack>
       {m.reason && <Text type="supporting">{m.reason}</Text>}
     </VStack>
@@ -124,7 +126,9 @@ export function MembersPage() {
     renderCell: (m) => (m.sameUnitNames.length ? m.sameUnitNames.join(', ') : <Text color="secondary">없음</Text>),
   }
 
-  const decide = (member: MemberRow, size: 'sm' | 'md') => (
+  const decide = (member: MemberRow, size: 'sm' | 'md') => !member.canDecide ? (
+    <Text type="supporting">본인 신청은 다른 관리자가 처리합니다</Text>
+  ) : (
     <HStack gap={2} hAlign="end">
       <Button label="반려" size={size} variant="permission" onClick={() => setPending({ kind: 'reject', member })} />
       <Button label="승인" size={size} variant="permission-primary" onClick={() => setPending({ kind: 'approve', member })} />
@@ -175,7 +179,7 @@ export function MembersPage() {
           const waiting = members.filter(isWaiting)
           const shown = members.filter((m) => {
             const text = [m.name, m.email, m.unit && unitName(m.unit)].join(' ')
-            const isShown = !filter || (filter === 'admin' ? m.role === 'admin' : m.approval === filter)
+            const isShown = !filter || m.role === filter || m.approval === filter
             return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
           })
           const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="이메일 인증을 마친 신청만 여기에 올라옵니다." />
@@ -275,7 +279,7 @@ export function MembersPage() {
       {pending && pending.kind !== 'approve' && pending.kind !== 'detail' && (
         <ReasonDialog
           {...reasonTexts[pending.kind]}
-          actionVariant={pending.kind === 'grantAdmin' ? 'permission-primary' : 'destructive'}
+          actionVariant={pending.kind === 'grantAdmin' || pending.kind === 'grantSuper' ? 'permission-primary' : 'destructive'}
           title={`${pending.member.name} 님 ${reasonTexts[pending.kind].title}`}
           onClose={() => setPending(null)}
           onSubmit={(reason) => {
@@ -284,6 +288,7 @@ export function MembersPage() {
               reject: () => api.adminRejectMember(uid, reason),
               suspend: () => api.adminSuspendMember(uid, reason),
               moveOut: () => api.adminMoveOutMember(uid, reason),
+              grantSuper: () => api.adminSetRole(uid, 'superAdmin', reason),
               grantAdmin: () => api.adminSetRole(uid, 'admin', reason),
               revokeAdmin: () => api.adminSetRole(uid, 'resident', reason),
             }

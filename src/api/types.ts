@@ -18,15 +18,26 @@ export type MemberRow = Me & {
   sameUnitNames: string[]
   /** 신청한 호수에 원래 저장된 값. 신청 내용과 다르면 관리자에게 알린다. */
   requestedUnit: Unit | null
+  /** 보는 사람이 이 신청을 승인하거나 반려할 수 있는지 */
+  canDecide: boolean
+  /** 보는 사람이 이 회원을 정지하거나 이사 처리할 수 있는지 */
+  canManage: boolean
 }
 export type Summary = {
   waitingMembers: number
   waitingCommon: number
-  unit: Record<Status, number>
   common: Record<Status, number>
-  photoBytes: number
   /** 방향이 추정으로만 정해진 호수 */
   uncheckedUnits: number
+}
+export type UnitStat = { unit: Unit; counts: Record<Status, number>; lastCreatedOn: string }
+/** 최고 관리자만 보는 통계 */
+export type Stats = {
+  unitCount: number
+  unit: Record<Status, number>
+  /** 하자가 한 건이라도 있는 세대 */
+  units: UnitStat[]
+  photoBytes: number
   /** 완료되지 않은 세대 하자와 시설 하자를 공종별로 센 값. 많은 순 */
   openByTrade: { trade: string; count: number }[]
 }
@@ -63,7 +74,12 @@ export type Api = {
   listDeleted(): Promise<DefectView[]>
   restoreDefect(id: string): Promise<void>
   setDefectStatus(id: string, status: Status, donePhotoId?: string): Promise<void>
-  uploadPhoto(file: Blob): Promise<string>
+  /** isWaiting이면 아직 하자를 정하지 않은 사진으로 모아 둔다. */
+  uploadPhoto(file: Blob, isWaiting?: boolean): Promise<string>
+  /** 내가 미리 올렸고 아직 하자에 붙이지 않은 사진 id. 올린 순서. 가족에게도 보이지 않는다. */
+  listWaitingPhotos(): Promise<string[]>
+  /** 목록에서만 뺀다. 파일은 지우지 않는다. */
+  dropWaitingPhotos(ids: string[]): Promise<void>
   photoUrl(id: string): Promise<string>
 
   adminSummary(): Promise<Summary>
@@ -73,7 +89,11 @@ export type Api = {
   adminSuspendMember(uid: string, reason: string): Promise<void>
   adminRestoreMember(uid: string): Promise<void>
   adminMoveOutMember(uid: string, reason: string): Promise<void>
+  /** 최고 관리자만 */
   adminSetRole(uid: string, role: Role, reason: string): Promise<void>
+  /** 최고 관리자만 */
+  adminStats(): Promise<Stats>
+  /** 최고 관리자만 */
   adminDefects(): Promise<DefectView[]>
   /** 시설 글과 타입 글 */
   adminCommon(): Promise<DefectView[]>
@@ -82,8 +102,9 @@ export type Api = {
   /** isWholeLine이면 같은 동 같은 라인의 모든 층에 적용한다. */
   adminSetUnitPlan(unitId: string, planType: PlanType, mirrored: boolean, isWholeLine: boolean): Promise<void>
   adminFloorplans(): Promise<FloorplanRow[]>
-  /** 기본 방향과 좌우 반전 그림(JPEG)을 함께 바꾼다. */
+  /** 최고 관리자만. 기본 방향과 좌우 반전 그림(JPEG)을 함께 바꾼다. */
   adminSetFloorplan(type: PlanType, image: Blob, mirroredImage: Blob): Promise<void>
+  /** 최고 관리자만 */
   adminLogs(): Promise<LogEntry[]>
 }
 

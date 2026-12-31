@@ -17,6 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
+import { PickedPhoto } from '../../components/PickedPhoto'
 import { PhotoInput } from '../../components/PhotoInput'
 import { roomAt } from '../../components/plan'
 import { defectTitle, photoKindLabel, shortDate, todayInSeoul } from '../../domain/format'
@@ -39,14 +40,17 @@ import { PageLoading } from '../PageLoading'
 
 type Draft = Omit<DefectInput, 'part' | 'symptom'> & { part: Part | null; symptom: Symptom | null }
 
-/** below는 새 화면에서 뒤로 갔을 때 나올 화면이다. 없으면 폼 자리에 바로 to가 들어간다. */
-export type Destination = { to: string; below?: string }
+/** isBack이면 폼을 열기 전 화면으로 되돌아간다. below는 새 화면에서 뒤로 갔을 때 나올 화면이다. 없으면 폼 자리에 바로 to가 들어간다. */
+export type Destination = { to: string; below?: string; isBack?: boolean }
 
 type Props = {
   scope: Scope
   plan: Floorplan | null
   mirrored: boolean
   initial?: DefectInput
+  initialPhotos?: PhotoRef[]
+  /** 사진을 먼저 고르고 들어왔는지. 위치와 내용을 적는 동안 그 사진을 보여준다. */
+  isPhotoFirst?: boolean
   submitLabel: string
   /** 저장에 성공하면 옮겨 갈 화면을, 실패하면 null을 돌려준다. */
   onSubmit: (input: DefectInput) => Promise<Destination | null>
@@ -107,12 +111,12 @@ function Choice<T extends string>({ label, description, options, value, onChange
   )
 }
 
-export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubmit }: Props) {
+export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
   // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
-  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial, ...funnel.context.draft }))
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), photos: initialPhotos, ...initial, ...funnel.context.draft }))
   const navigate = useNavigate()
   const destination = useRef<Destination>(null)
   const [isLeaving, setIsLeaving] = useState(false)
@@ -154,11 +158,17 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
   }
 
   const photoOf = (kind: PhotoKind) => draft.photos.find((photo) => photo.kind === kind)
-  const setPhoto = (kind: PhotoKind, photo: PhotoRef | undefined) => {
-    const others = draft.photos.filter((p) => p !== photoOf(kind))
+  // 리포트는 앞의 두 장을 쓰므로 멀리서 찍은 사진을 앞에 둔다.
+  const setPhotos = (photos: PhotoRef[]) => {
     const order: PhotoKind[] = ['far', 'near', 'done']
-    update({ photos: [...others, ...(photo ? [photo] : [])].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)) })
+    update({ photos: photos.toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)) })
   }
+  const setPhoto = (kind: PhotoKind, photo: PhotoRef | undefined) => {
+    setPhotos([...draft.photos.filter((p) => p !== photoOf(kind)), ...(photo ? [photo] : [])])
+  }
+  const picked = draft.photos.filter((photo) => photo.kind !== 'done')
+  // 칸이 두 개뿐인 화면에서는 같은 종류의 둘째 사진부터 보이지 않으므로 모두 펼쳐 보여준다.
+  const isSpread = picked.length > 0 && (isPhotoFirst || new Set(picked.map((photo) => photo.kind)).size < picked.length)
 
   const submit = async () => {
     const { part, symptom } = draft
@@ -178,6 +188,7 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
     if (!isLeaving || funnel.index > 0 || !target) return
     destination.current = null
     const leave = async () => {
+      if (target.isBack) return navigate(-1)
       if (target.below) await navigate(target.below, { replace: true })
       await navigate(target.to, { replace: !target.below })
     }
@@ -193,6 +204,14 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
           <Step key={label} step={index} label={label} status={attempted >= index && isBroken(index) ? 'error' : undefined} />
         ))}
       </Stepper>
+
+      {isPhotoFirst && step < 2 && (
+        <Grid columns={4} gap={2}>
+          {picked.map((photo) => (
+            <Photo key={photo.id} photo={photo} alt="고른 사진" />
+          ))}
+        </Grid>
+      )}
 
       {step === 0 && (
         <FormLayout defaultOptionality="optional">
@@ -303,7 +322,29 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
         </FormLayout>
       )}
 
-      {step === 2 && (
+      {step === 2 && isSpread && (
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>고른 사진을 확인해 주세요</Heading>
+            <Text color="secondary">
+              하자가 있는 곳을 누르면 빨간 동그라미가 생깁니다.
+              {picked.length > 2 && ' 리포트에는 앞의 두 장만 들어가고, 나머지는 하자 상세에서 볼 수 있습니다.'}
+            </Text>
+          </VStack>
+          <Grid columns={{ minWidth: 260, max: 2 }} gap={4}>
+            {picked.map((photo, index) => (
+              <PickedPhoto
+                key={photo.id}
+                label={`사진 ${index + 1}`}
+                photo={photo}
+                onChange={(next) => setPhotos(draft.photos.flatMap((p) => (p.id !== photo.id ? [p] : next ? [next] : [])))}
+              />
+            ))}
+          </Grid>
+        </VStack>
+      )}
+
+      {step === 2 && !isSpread && (
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={2}>{scope === 'type' ? '하자 사진을 골라 주세요' : '사진을 두 장 찍어 주세요'}</Heading>

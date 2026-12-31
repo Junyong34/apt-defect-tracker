@@ -5,6 +5,7 @@ import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import type { ReactNode } from 'react'
 import type { QueryState } from '../api/context'
+import { HelpButton } from '../help/HelpButton'
 import { PageLoading } from '../pages/PageLoading'
 
 type PageProps = {
@@ -32,7 +33,10 @@ export function Page({ title, description, back, actions, width = 'wide', childr
           <HStack gap={3} vAlign="center" wrap="wrap">
             <StackItem size="fill">
               <VStack gap={1}>
-                <Heading level={1}>{title}</Heading>
+                <HStack gap={3} vAlign="center">
+                  <Heading level={1}>{title}</Heading>
+                  <HelpButton title={title} />
+                </HStack>
                 {description && <Text color="secondary">{description}</Text>}
               </VStack>
             </StackItem>

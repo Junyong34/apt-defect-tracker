@@ -9,13 +9,15 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { useQuery } from '../../api/context'
 import type { MemberRow } from '../../api/types'
 import { paths } from '../../app/paths'
+import { useCanOpen } from '../../auth/useCanOpen'
 import { approvalLabel, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
 
-export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantAdmin' | 'revokeAdmin'
+export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantSuper' | 'grantAdmin' | 'revokeAdmin'
 
 /** 회원 한 명의 상태와 이력을 보고 권한을 바꾸는 창 */
 export function MemberDialog({ member, onAction, onClose }: { member: MemberRow; onAction: (action: MemberAction) => void; onClose: () => void }) {
-  const logs = useQuery(`member-logs-${member.uid}`, async (api) => (await api.adminLogs()).filter((log) => log.targetUid === member.uid))
+  const isSuper = useCanOpen('superAdmin')
+  const logs = useQuery(`member-logs-${member.uid}`, async (api) => (isSuper ? (await api.adminLogs()).filter((log) => log.targetUid === member.uid) : []))
   const isApproved = member.approval === 'approved'
   return (
     <Dialog isOpen onOpenChange={onClose} width={560}>
@@ -29,7 +31,9 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
                 <MetadataListItem label="상태">{`${approvalLabel[member.approval]} · ${roleLabel[member.role]}`}</MetadataListItem>
                 {member.reason && <MetadataListItem label="남긴 사유">{member.reason}</MetadataListItem>}
                 <MetadataListItem label="동·호수">
-                  {member.unit ? (
+                  {member.unit && !isSuper ? (
+                    unitName(member.unit)
+                  ) : member.unit ? (
                     <Link href={`${paths.adminDefects}?q=${encodeURIComponent(unitName(member.unit))}`}>{`${unitName(member.unit)} 하자 보기`}</Link>
                   ) : (
                     '없음'
@@ -41,7 +45,8 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
                 <MetadataListItem label="같은 호수 사람">{member.sameUnitNames.join(', ') || '없음'}</MetadataListItem>
                 <MetadataListItem label="마지막 신청일">{shortDate(member.requestedOn)}</MetadataListItem>
               </MetadataList>
-              <VStack gap={2}>
+              {!member.canManage && <Text color="secondary">관리자와 최고 관리자의 권한은 최고 관리자만 바꿉니다.</Text>}
+              {isSuper && <VStack gap={2}>
                 <Heading level={3}>이력</Heading>
                 {logs.data?.length === 0 && <Text color="secondary">남은 기록이 없습니다.</Text>}
                 <List hasDividers density="compact">
@@ -49,16 +54,17 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
                     <ListItem key={log.id} label={log.action} description={[`${log.at} ${log.actor}`, log.reason].filter(Boolean).join(' · ')} />
                   ))}
                 </List>
-              </VStack>
+              </VStack>}
             </VStack>
           </LayoutContent>
         }
         footer={
-          (isApproved || member.approval === 'suspended') && (
+          member.canManage && (isApproved || member.approval === 'suspended') && (
             <LayoutFooter>
               <HStack gap={2} hAlign="end" wrap="wrap">
-                {isApproved && member.role === 'resident' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
-                {isApproved && member.role === 'admin' && <Button label="관리자 해제" variant="permission" onClick={() => onAction('revokeAdmin')} />}
+                {isSuper && isApproved && member.role !== 'superAdmin' && <Button label="최고 관리자로 지정" variant="permission" onClick={() => onAction('grantSuper')} />}
+                {isSuper && isApproved && member.role !== 'admin' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
+                {isSuper && isApproved && member.role !== 'resident' && <Button label="일반으로 변경" variant="permission" onClick={() => onAction('revokeAdmin')} />}
                 {member.unit && <Button label="이사 처리" variant="permission" onClick={() => onAction('moveOut')} />}
                 {isApproved ? (
                   <Button label="일시 정지" variant="permission" onClick={() => onAction('suspend')} />

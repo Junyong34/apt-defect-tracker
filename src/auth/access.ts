@@ -8,14 +8,18 @@ export type Session =
   | { status: 'signedOut' }
   | { status: 'signedIn'; email: string | null; emailVerified: boolean; account: Account }
 
-export type Area = 'guest' | 'verify' | 'pending' | 'resident' | 'admin'
+export type Area = 'guest' | 'verify' | 'pending' | 'resident' | 'admin' | 'superAdmin'
 
 export type Access = { kind: 'loading' } | { kind: 'allow' } | { kind: 'notFound' } | { kind: 'redirect'; to: string }
+
+/** 낮은 단계부터 */
+const approvedAreas: Area[] = ['resident', 'admin', 'superAdmin']
 
 function homeOf(session: Exclude<Session, { status: 'loading' }>): { area: Area; path: string } {
   if (session.status === 'signedOut') return { area: 'guest', path: paths.login }
   if (!session.emailVerified) return { area: 'verify', path: paths.verifyEmail }
   if (session.account.approval !== 'approved') return { area: 'pending', path: paths.pending }
+  if (session.account.role === 'superAdmin') return { area: 'superAdmin', path: paths.admin }
   if (session.account.role === 'admin') return { area: 'admin', path: paths.admin }
   return { area: 'resident', path: paths.home }
 }
@@ -28,9 +32,8 @@ export function resolveAccess(session: Session, area: Area): Access {
   if (session.status === 'loading') return { kind: 'loading' }
   const home = homeOf(session)
   if (home.area === area) return { kind: 'allow' }
-  // 관리자는 입주민 화면도 볼 수 있다.
-  if (home.area === 'admin' && area === 'resident') return { kind: 'allow' }
-  // 입주민에게는 관리자 화면이 있다는 사실도 알리지 않는다.
-  if (home.area === 'resident' && area === 'admin') return { kind: 'notFound' }
+  // 승인된 사람은 자기보다 낮은 단계의 화면도 본다. 높은 단계의 화면은 있다는 사실도 알리지 않는다.
+  const [own, wanted] = [approvedAreas.indexOf(home.area), approvedAreas.indexOf(area)]
+  if (own >= 0 && wanted >= 0) return { kind: own > wanted ? 'allow' : 'notFound' }
   return { kind: 'redirect', to: home.path }
 }
