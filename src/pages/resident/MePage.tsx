@@ -1,12 +1,14 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
+import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useAuth, useQuery } from '../../api/context'
+import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import { unitName } from '../../domain/format'
@@ -68,6 +70,7 @@ export function MePage() {
                 <Button label="로그아웃" onClick={() => act(signOut)} />
               </HStack>
             )}
+            <Link href={paths.privacy}>개인정보 안내</Link>
           </VStack>
         )}
       </QueryView>
