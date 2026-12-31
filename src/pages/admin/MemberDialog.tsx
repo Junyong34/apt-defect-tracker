@@ -23,7 +23,6 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
   return (
     <Dialog isOpen onOpenChange={onClose} width={560}>
       <Layout
-        height="auto"
         header={<DialogHeader title={`${member.name} (${member.relation})`} subtitle={contactOf(member)} onOpenChange={onClose} />}
         content={
           <LayoutContent>

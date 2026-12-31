@@ -23,7 +23,6 @@ export function TermsButton() {
       {isOpen && (
         <Dialog isOpen onOpenChange={setIsOpen} width={480}>
           <Layout
-            height="auto"
             header={<DialogHeader title="용어 설명" subtitle="정확히 몰라도 괜찮습니다. 가장 가까운 것을 고르세요." onOpenChange={setIsOpen} />}
             content={
               <LayoutContent>

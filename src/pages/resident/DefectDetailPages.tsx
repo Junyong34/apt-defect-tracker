@@ -23,7 +23,6 @@ function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; on
   return (
     <Dialog isOpen onOpenChange={onClose} purpose="form" width={440}>
       <Layout
-        height="auto"
         header={<DialogHeader title="수리가 끝났나요?" subtitle="완료일은 오늘로 기록됩니다." onOpenChange={onClose} />}
         content={
           <LayoutContent>
