@@ -1,4 +1,4 @@
-import type { Defect, DefectInput, Floorplan, LogEntry, Member, Part, PhotoKind, PlanType, Symptom, Unit } from '../domain/types'
+import { QUICK_RELATION, type Defect, type DefectInput, type Floorplan, type LogEntry, type Member, type Part, type PhotoKind, type PlanType, type Symptom, type Unit } from '../domain/types'
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
 
@@ -20,6 +20,7 @@ export const demoUids = {
   residentB: 'u-b',
   pending: 'u-pending',
   newcomer: 'u-new',
+  quick: 'u-quick',
   rejected: 'u-rejected',
   suspended: 'u-suspended',
   otherType: 'u-d',
@@ -44,6 +45,7 @@ export function createDemoDb(): DemoDb {
     uid,
     name,
     email: `${uid.slice(2)}@example.com`,
+    quickCode: null,
     relation: '소유자',
     role: 'resident',
     approval: 'approved',
@@ -75,6 +77,14 @@ export function createDemoDb(): DemoDb {
       relation: '가족',
       requestedOn: '2026-12-30',
       unitRequest: { dong: 101, ho: 1203, planType: '59A', mirrored: null },
+    }),
+    member(demoUids.quick, '별빛맘', {
+      approval: 'pending',
+      email: null,
+      quickCode: '4827',
+      relation: QUICK_RELATION,
+      requestedOn: '2026-12-31',
+      unitRequest: { dong: 102, ho: 705, planType: '74A', mirrored: null },
     }),
     member(demoUids.rejected, '정우진', {
       approval: 'rejected',

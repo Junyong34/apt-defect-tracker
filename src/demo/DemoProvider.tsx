@@ -5,6 +5,7 @@ import { ApiError } from '../api/ApiError'
 import type { Session } from '../auth/access'
 import { SessionContext } from '../auth/SessionContext'
 import { todayInSeoul } from '../domain/format'
+import { QUICK_RELATION } from '../domain/types'
 import { parseUnitRequest } from '../domain/validate'
 import { createDemoApi } from './demoApi'
 import { DemoContext } from './DemoContext'
@@ -16,8 +17,8 @@ const newUids = new Set<string | null>()
 function sessionOf(db: DemoDb, uid: string | null): Session {
   const member = db.members.find((m) => m.uid === uid)
   if (!member) return { status: 'signedOut' }
-  const { email, emailVerified, approval, role } = member
-  return { status: 'signedIn', email, emailVerified, needsPassword: newUids.has(uid), account: { approval, role } }
+  const { email, emailVerified, quickCode, approval, role } = member
+  return { status: 'signedIn', email, emailVerified, needsPassword: newUids.has(uid), isQuick: quickCode !== null, account: { approval, role } }
 }
 
 export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?: string | null; db?: DemoDb; children: ReactNode }) {
@@ -46,6 +47,7 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
         db.members.push({
           uid: newUid,
           email,
+          quickCode: null,
           name,
           relation,
           role: 'resident',
@@ -58,6 +60,33 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
         })
         newUids.add(newUid)
         viewAs(newUid)
+      },
+      quickSignUp: async ({ dong, ho, nickname }) => {
+        const unit = db.units.find((u) => u.dong === dong && u.ho === ho)
+        if (!unit) throw new ApiError('invalid', '단지에 없는 동·호수입니다.')
+        const newUid = crypto.randomUUID()
+        db.members.push({
+          uid: newUid,
+          email: null,
+          quickCode: String(1000 + Math.floor(Math.random() * 9000)),
+          name: nickname,
+          relation: QUICK_RELATION,
+          role: 'resident',
+          approval: 'pending',
+          emailVerified: true,
+          unitId: null,
+          unitRequest: { dong, ho, planType: unit.planType, mirrored: null },
+          reason: '',
+          requestedOn: todayInSeoul(),
+        })
+        viewAs(newUid)
+      },
+      // 초안에서는 간편번호를 저장하지 않으므로 확인하지 않는다.
+      quickSignIn: async ({ dong, ho, nickname }) => {
+        const unit = db.units.find((u) => u.dong === dong && u.ho === ho)
+        const member = db.members.find((m) => m.quickCode && unit && m.unitId === unit.id && m.name === nickname)
+        if (!member) throw new ApiError('invalid', '적은 내용이 맞지 않거나 아직 승인되지 않았습니다.')
+        viewAs(member.uid)
       },
       resetPassword: async () => {},
       resendEmail: async () => {},

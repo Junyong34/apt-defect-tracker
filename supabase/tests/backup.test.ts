@@ -7,9 +7,12 @@ import { createSupabaseApi } from '../../src/api/supabaseApi'
 import { dump, restore } from '../../scripts/backup/database'
 import { parseTarget } from '../../scripts/backup/mac'
 import { expired, fileName, interval, isDue, isOverdue } from '../../scripts/backup/schedule'
+import { approve } from '../../src/api/memberContract'
+import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { createWorld, device, newAccount, PASSWORD, send, sql } from './local'
 
-const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos'].map((name) => `private.${name}`)
+const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'quick_accounts', 'quick_devices'].map((name) => `private.${name}`)
+const EMPTIED = [...APP_TABLES, 'private.quick_tries']
 const TABLES = ['auth.users', 'auth.identities', ...APP_TABLES]
 const TRICKY = '따옴표 \' " 역슬래시 \\. \\N 탭\t줄\r\n바꿈 \u2028 😀'
 
@@ -17,7 +20,7 @@ const contents = async () =>
   Object.fromEntries(await Promise.all(TABLES.map(async (table) => [table, (await sql`select t::text as row from ${sql(table)} t order by 1`).map(({ row }) => row)] as const)))
 const wipe = () =>
   sql.begin(async (tx) => {
-    await tx`truncate ${tx(APP_TABLES)}`
+    await tx`truncate ${tx(EMPTIED)}`
     await tx`delete from auth.users`
   })
 
@@ -35,6 +38,10 @@ describe('백업과 복구', () => {
     await newAccount(TRICKY)
     const [{ email }] = await sql`select email from auth.users where id = ${world.uid.residentA}`
     await sql`update private.defects set note = ${TRICKY} where id = ${world.ids.defectA}`
+    const quick = { dong: 101, ho: 1203, nickname: '별빛맘', pin: '730518' }
+    const phone = device()
+    await createSupabaseAuth(phone, 'http://localhost:5173').quickSignUp(quick)
+    await approve(world.as('admin'), (await createSupabaseApi(phone).me()).uid)
     const before = await contents()
     for (const table of TABLES.filter((name) => name !== 'private.logs')) expect(before[table], table).not.toHaveLength(0)
 
@@ -50,6 +57,10 @@ describe('백업과 복구', () => {
     const client = device()
     expect((await client.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull()
     expect((await createSupabaseApi(client, { send }).getDefect(world.ids.defectA)).note).toBe(TRICKY)
+
+    const again = device()
+    await createSupabaseAuth(again, 'http://localhost:5173').quickSignIn(quick)
+    await expect(createSupabaseApi(again).me()).resolves.toMatchObject({ name: '별빛맘', approval: 'approved' })
 
     // 복구한 뒤에도 새 기록의 번호가 겹치지 않고, 꺼 두었던 트리거가 다시 돈다.
     await sql`update private.defects set note = '복구 뒤' where id = ${world.ids.defectA}`

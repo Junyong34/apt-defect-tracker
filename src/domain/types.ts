@@ -3,6 +3,8 @@ export type PlanType = (typeof PLAN_TYPES)[number]
 
 export const RELATIONS = ['소유자', '배우자', '가족', '세입자'] as const
 export type Relation = (typeof RELATIONS)[number]
+/** 빠른 가입은 관계를 묻지 않는다. 이름 칸에 있는 것이 카페 닉네임임을 관리자와 가족이 알 수 있게 이 자리에 적는다. */
+export const QUICK_RELATION = '카페 닉네임'
 
 export const PARTS = ['벽', '바닥', '천장', '문', '창', '가구', '설비'] as const
 export type Part = (typeof PARTS)[number]
@@ -98,11 +100,17 @@ export type Approval = 'pending' | 'approved' | 'rejected' | 'suspended'
 export type Role = 'resident' | 'admin' | 'superAdmin'
 export type UnitRequest = UnitLabel & { planType: PlanType | null; mirrored: boolean | null }
 
+/** 빠른 가입에서 적는 것 전부. 신청과 로그인이 같다. */
+export type QuickInput = UnitLabel & { nickname: string; pin: string }
+
 export type Member = {
   uid: string
-  email: string
+  /** 빠른 가입은 이메일을 받지 않는다. */
+  email: string | null
+  /** 빠른 가입의 신청번호. 이메일로 가입했으면 null */
+  quickCode: string | null
   name: string
-  relation: Relation
+  relation: Relation | typeof QUICK_RELATION
   role: Role
   approval: Approval
   emailVerified: boolean

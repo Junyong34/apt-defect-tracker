@@ -18,7 +18,7 @@ import { ApprovalBadge } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { useAction } from '../../components/useAction'
-import { approvalLabel, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
+import { approvalLabel, contactOf, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
 import { MemberDialog, type MemberAction } from './MemberDialog'
 
 type Pending = { kind: 'approve' | 'reject' | 'detail' | Exclude<MemberAction, 'restore'>; member: MemberRow }
@@ -61,6 +61,12 @@ function RequestedUnit({ member: m }: { member: MemberRow }) {
         {m.unitRequest.planType ?? '타입 모름'} · {orientationLabel(m.unitRequest.mirrored)}
         {m.unit ? ` · 지금은 ${unitName(m.unit)}` : ''}
       </Text>
+      {m.resetsPin && (
+        <HStack gap={1.5} vAlign="center">
+          <StatusDot variant="warning" label="확인 필요" />
+          <Text type="supporting">간편번호 바꾸기 신청</Text>
+        </HStack>
+      )}
       {mismatchOf(m).map((text) => (
         <HStack key={text} gap={1.5} vAlign="center">
           <StatusDot variant="warning" label="확인 필요" />
@@ -115,7 +121,7 @@ export function MembersPage() {
     renderCell: (m) => (
       <VStack>
         {memberName(m)}
-        <Text type="supporting">{m.email}</Text>
+        <Text type="supporting">{contactOf(m)}</Text>
       </VStack>
     ),
   }
@@ -178,11 +184,11 @@ export function MembersPage() {
         {(members) => {
           const waiting = members.filter(isWaiting)
           const shown = members.filter((m) => {
-            const text = [m.name, m.email, m.unit && unitName(m.unit)].join(' ')
+            const text = [m.name, contactOf(m), m.unit && unitName(m.unit)].join(' ')
             const isShown = !filter || m.role === filter || m.approval === filter
             return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
           })
-          const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="이메일 인증을 마친 신청만 여기에 올라옵니다." />
+          const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="빠른 가입 신청과, 이메일 인증을 마친 신청이 여기에 올라옵니다." />
           const noMatch = <EmptyState isCompact title="조건에 맞는 회원이 없습니다" />
           return (
             <VStack gap={4}>
@@ -203,7 +209,7 @@ export function MembersPage() {
                         label={memberName(m)}
                         description={
                           <VStack gap={2}>
-                            <Text type="supporting">{`${m.email} · ${shortDate(m.requestedOn)} 신청`}</Text>
+                            <Text type="supporting">{`${contactOf(m)} · ${shortDate(m.requestedOn)} 신청`}</Text>
                             <RequestedUnit member={m} />
                             <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ') || '없음'}`}</Text>
                             {decide(m, 'md')}
@@ -216,7 +222,7 @@ export function MembersPage() {
               ) : (
                 <>
                   <HStack gap={3} wrap="wrap">
-                    <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="이름, 이메일, 동·호수" hasClear width={260} value={words} onChange={setWords} />
+                    <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="이름, 이메일, 신청번호, 동·호수" hasClear width={260} value={words} onChange={setWords} />
                     <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={filter} onChange={setFilter} />
                   </HStack>
                   {!isNarrow ? (
@@ -232,7 +238,7 @@ export function MembersPage() {
                           label={memberName(m)}
                           description={
                             <VStack gap={1}>
-                              <Text type="supporting">{m.email}</Text>
+                              <Text type="supporting">{contactOf(m)}</Text>
                               <Text>{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
                               <MemberStatus member={m} />
                             </VStack>
@@ -252,9 +258,11 @@ export function MembersPage() {
         <AlertDialog
           isOpen
           onOpenChange={() => setPending(null)}
-          title={`${pending.member.name} 님을 승인할까요?`}
-          description={`${unitName(pending.member.unitRequest)}의 하자와 사진을 모두 볼 수 있게 됩니다.${
-            pending.member.sameUnitNames.length ? ` 이 호수에는 이미 ${pending.member.sameUnitNames.join(', ')} 님이 있습니다. 가족이 맞는지 확인해 주세요.` : ''
+          title={pending.member.resetsPin ? `${pending.member.name} 님의 간편번호를 바꿀까요?` : `${pending.member.name} 님을 승인할까요?`}
+          description={`${
+            pending.member.quickCode ? `카페에서 '${pending.member.name}' 님이 쓴 댓글에 신청번호 ${pending.member.quickCode}이(가) 있는지, 그 집에 사는 분이 맞는지 확인해 주세요. ` : ''
+          }${pending.member.resetsPin ? '이미 승인된 같은 닉네임의 회원이 있습니다. 승인하면 이번 신청의 번호로 바뀌고, 그 회원이 쓰던 기기는 모두 로그아웃됩니다. ' : ''}${unitName(pending.member.unitRequest)}의 하자와 사진을 모두 볼 수 있게 됩니다.${
+            pending.member.sameUnitNames.length && !pending.member.resetsPin ? ` 이 호수에는 이미 ${pending.member.sameUnitNames.join(', ')} 님이 있습니다. 가족이 맞는지 확인해 주세요.` : ''
           }${
             pending.member.requestedUnit?.planType && pending.member.requestedUnit.planType !== pending.member.unitRequest.planType
               ? ` 평면 타입은 신청한 값이 아니라 표의 ${pending.member.requestedUnit.planType}를 씁니다. 표가 틀렸다면 '동·호수'에서 고쳐 주세요.`

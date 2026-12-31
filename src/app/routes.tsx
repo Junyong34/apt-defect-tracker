@@ -6,6 +6,8 @@ import { LoginPage } from '../pages/auth/LoginPage'
 import { NewPasswordPage } from '../pages/auth/NewPasswordPage'
 import { PendingPage } from '../pages/auth/PendingPage'
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
+import { QuickSignupPage } from '../pages/auth/QuickSignupPage'
+import { SignupMethodPage } from '../pages/auth/SignupMethodPage'
 import { SignupPage } from '../pages/auth/SignupPage'
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -29,7 +31,9 @@ export const routes: RouteObject[] = [
     element: <RequireArea area="guest" />,
     children: [
       { path: paths.login, Component: LoginPage },
-      { path: paths.signup, Component: SignupPage },
+      { path: paths.signup, Component: SignupMethodPage },
+      { path: paths.signupQuick, Component: QuickSignupPage },
+      { path: paths.signupEmail, Component: SignupPage },
       { path: paths.resetPassword, Component: ResetPasswordPage },
     ],
   },

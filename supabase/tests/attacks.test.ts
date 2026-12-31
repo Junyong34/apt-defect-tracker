@@ -36,7 +36,7 @@ describe('밖에서 부를 수 있는 것', () => {
     // 사진을 올리고 여는 두 기능은 Worker를 거치며 함수 셋으로 나뉜다.
     const { uploadPhoto: _upload, photoUrl: _open, ...waitingRules } = photoRules
     const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules }).map(snake)
-    expect(await callable('authenticated')).toEqual([...names, 'begin_photo', 'finish_photo', 'open_photo'].sort())
+    expect(await callable('authenticated')).toEqual([...names, 'begin_photo', 'finish_photo', 'open_photo', 'quick_login', 'quick_request'].sort())
     expect(await callable('anon')).toEqual(['lookup_unit'])
     expect(await callable('service_role')).toEqual([])
   })
@@ -67,17 +67,17 @@ describe('밖에서 부를 수 있는 것', () => {
   it('회원, 글, 기록을 지우는 문장이 없다', () => {
     const dir = join(import.meta.dirname, '../migrations')
     const text = readdirSync(dir).map((file) => readFileSync(join(dir, file), 'utf8')).join('\n')
-    expect(text.match(/\b(delete\s+from|truncate)\s+\S+/gi)).toEqual(['delete from private.lookup_hits'])
+    expect(text.match(/\b(delete\s+from|truncate)\s+\S+/gi)).toEqual(['delete from private.lookup_hits', 'delete from private.quick_tries', 'delete from private.quick_tries', 'delete from private.quick_tries'])
   })
   it('표와 내부 함수를 직접 부르면 최고 관리자와 비밀 키도 거절된다', async () => {
     for (const client of [device(), world.client('residentA'), world.client('superAdmin'), secret]) {
-      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos']) {
+      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos', 'quick_accounts', 'quick_devices', 'quick_tries']) {
         expect((await client.from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).insert({})).error).toBeTruthy()
       }
       expect((await client.schema('auth').from('users').select()).data).toBeNull()
-      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos']) {
+      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos', 'linked_uid', 'quick_device', 'is_weak_pin']) {
         expect((await client.rpc(name, {})).error).toBeTruthy()
         expect((await client.schema('private').rpc(name, {})).error).toBeTruthy()
       }
@@ -152,7 +152,7 @@ describe('가입', () => {
     if (hash.has('access_token')) await client.auth.setSession({ access_token: hash.get('access_token')!, refresh_token: hash.get('refresh_token')! })
     return { client, target, hash }
   }
-  const authOf = (client = device()) => createSupabaseAuth(client, 'http://localhost:5173', () => {})
+  const authOf = (client = device()) => createSupabaseAuth(client, 'http://localhost:5173')
   const newEmail = () => `${crypto.randomUUID()}@example.com`
   const signUpInput = (email: string) => ({ email, name: '새사람', relation: '배우자' as const, unit: { ...request, mirrored: null } })
   const countMembers = async () => (await sql`select from private.members`).length

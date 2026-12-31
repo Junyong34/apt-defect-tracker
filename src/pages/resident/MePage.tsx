@@ -24,13 +24,14 @@ export function MePage() {
         {({ me, household }) => (
           <VStack gap={5}>
             <MetadataList>
-              <MetadataListItem label="이름">{me.name}</MetadataListItem>
-              <MetadataListItem label="이메일">{me.email}</MetadataListItem>
+              <MetadataListItem label={me.quickCode ? '카페 닉네임' : '이름'}>{me.name}</MetadataListItem>
+              {!me.quickCode && <MetadataListItem label="이메일">{me.email}</MetadataListItem>}
               <MetadataListItem label="동·호수">{me.unit ? unitName(me.unit) : '없음'}</MetadataListItem>
               <MetadataListItem label="평면 타입">
                 {me.unit?.planType ? `${me.unit.planType}${me.unit.mirrored ? ' (좌우 반전)' : ''}` : '미정'}
               </MetadataListItem>
             </MetadataList>
+            {me.quickCode && <Text color="secondary">다른 기기에서는 로그인 화면에 동·호수, 카페 닉네임, 간편번호를 넣으면 됩니다. 간편번호를 바꾸려면 로그아웃한 뒤 같은 닉네임으로 빠른 가입을 다시 신청해 주세요.</Text>}
             {me.unit && (
               <>
                 <Divider />

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, Link, matchPath, type RouteObject } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -339,7 +339,7 @@ describe('동·호수 확인', () => {
 
   it('가입: 없는 호수는 막고, 타입을 확인한 뒤 계정을 만들고, 인증한 다음 도면을 고른다', async () => {
     const db = createDemoDb()
-    const { router } = open(paths.signup, null, db)
+    const { router } = open(paths.signupEmail, null, db)
     const visited: string[] = []
     router.subscribe((state) => void visited.push(JSON.stringify(state.location)))
     await step('몇 동 몇 호인가요?')
@@ -376,6 +376,55 @@ describe('동·호수 확인', () => {
     await title('관리자 승인을 기다리는 중입니다')
     expect(db.members.at(-1)?.unitRequest).toEqual({ dong: 101, ho: 1301, planType: '74A', mirrored: true })
     for (const secret of ['long-enough-password', 'first-visit@example.com', '새사람']) expect(visited.join()).not.toContain(secret)
+  })
+})
+
+describe('빠른 가입', () => {
+  const type = (name: string | RegExp, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('쉬운 번호는 막고, 신청하면 카페에 남길 신청번호가 나온다. 승인되면 다른 기기에서 로그인한다', async () => {
+    const db = createDemoDb()
+    open(paths.signupQuick, null, db)
+    await title('빠른 가입')
+    type(/^동/, '101')
+    type(/^호/, '1203')
+    type(/카페 닉네임/, '바다맘')
+    type(/간편번호/, '123456')
+    fireEvent.click(screen.getByRole('checkbox'))
+    press('신청하기')
+    expect((await screen.findAllByText(/맞히기 쉬운 번호/)).length).toBeGreaterThan(0)
+    expect(db.members.some((m) => m.name === '바다맘')).toBe(false)
+    type(/간편번호/, '730518')
+    press('신청하기')
+    await title('관리자 승인을 기다리는 중입니다')
+    const member = db.members.find((m) => m.name === '바다맘')!
+    expect(await screen.findByRole('heading', { name: member.quickCode! })).toBeTruthy()
+    expect(document.body.textContent).toContain('간편번호 6자리와 동·호수는 카페에 쓰지 마세요')
+    expect(document.body.textContent).not.toContain('730518')
+    cleanup()
+
+    Object.assign(member, { approval: 'approved', unitId: 'unit-1', unitRequest: null })
+    open(paths.login, null, db)
+    await title('로그인')
+    type(/^동/, '101')
+    type(/^호/, '1203')
+    type(/카페 닉네임/, '바다맘')
+    fireEvent.change(screen.getByLabelText(/간편번호/), { target: { value: '730518' } })
+    press('로그인')
+    expect(await title('101동 1203호')).toBeTruthy()
+  })
+
+  it('관리자는 승인할 때 카페 댓글의 신청번호와 맞춰 보고, 관리자로 지정하는 버튼은 보지 못한다', async () => {
+    const db = createDemoDb()
+    open(paths.adminMembers, demoUids.superAdmin, db)
+    await title(/회원/)
+    const row = (await screen.findByText(/신청번호 4827/)).closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: '승인' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('신청번호 4827')
+    fireEvent.click(within(dialog).getByRole('button', { name: '승인' }))
+    await waitFor(() => expect(db.members.find((m) => m.uid === demoUids.quick)?.approval).toBe('approved'))
   })
 })
 

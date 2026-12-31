@@ -16,6 +16,8 @@ const sessions: Record<string, { session: Session; allowed: Area[]; home: string
   '승인 대기 관리자': { session: signedIn('pending', 'admin'), allowed: ['password', 'pending'], home: '/pending' },
   '정지된 입주민': { session: signedIn('suspended', 'resident'), allowed: ['password', 'pending'], home: '/pending' },
   '정지된 관리자': { session: signedIn('suspended', 'admin'), allowed: ['password', 'pending'], home: '/pending' },
+  '빠른 가입 승인 대기': { session: { ...signedIn('pending', 'resident'), isQuick: true } as Session, allowed: ['pending'], home: '/pending' },
+  '승인된 빠른 가입': { session: { ...signedIn('approved', 'resident'), isQuick: true } as Session, allowed: ['resident'], home: '/' },
   '이메일 미인증': { session: signedIn('approved', 'admin', false), allowed: ['verify'], home: '/verify-email' },
   '비밀번호를 정하기 전': { session: signedIn('pending', 'resident', true, true), allowed: ['password'], home: '/new-password' },
   '비밀번호를 정하기 전의 승인된 사람': { session: signedIn('approved', 'superAdmin', true, true), allowed: ['password'], home: '/new-password' },
@@ -31,7 +33,7 @@ describe('resolveAccess', () => {
   for (const [name, { session, allowed, home }] of Object.entries(sessions)) {
     it.each(areas)(`${name} → %s`, (area) => {
       // 자기보다 높은 단계의 화면은 있다는 사실도 알리지 않는다.
-      const isHidden = (name === '승인된 입주민' && ['admin', 'superAdmin'].includes(area)) || (name === '승인된 관리자' && area === 'superAdmin')
+      const isHidden = (['승인된 입주민', '승인된 빠른 가입'].includes(name) && ['admin', 'superAdmin'].includes(area)) || (name === '승인된 관리자' && area === 'superAdmin')
       const denied = isHidden ? { kind: 'notFound' } : { kind: 'redirect', to: home }
       expect(resolveAccess(session, area)).toEqual(allowed.includes(area) ? { kind: 'allow' } : denied)
     })

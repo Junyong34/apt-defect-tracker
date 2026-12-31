@@ -85,7 +85,7 @@ async function createAccounts() {
 export async function createWorld(): Promise<PhotoWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
   const all = await (accounts ??= createAccounts())
   const ids = await sql.begin(async (tx) => {
-    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans, private.photos`
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans, private.photos, private.quick_accounts, private.quick_devices, private.quick_tries`
     await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
       (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
       (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`

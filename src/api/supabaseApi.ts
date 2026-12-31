@@ -19,7 +19,8 @@ const ownCodes: Record<string, ApiErrorCode> = {
 /** 로그인하지 않았거나(42501) 토큰이 만료, 위조된 경우(PGRST30x) */
 const signedOutCodes = ['42501', 'PGRST301', 'PGRST302', 'PGRST303']
 
-function toApiError({ code, message }: { code: string; message: string }): ApiError {
+/** DB까지 가지 못하고 중간에서 끊긴 답에는 code가 없다. */
+export function toApiError({ code = '', message }: { code?: string; message: string }): ApiError {
   if (Object.hasOwn(ownCodes, code)) return new ApiError(ownCodes[code], message)
   if (signedOutCodes.includes(code)) return new ApiError('unauthenticated', '다시 로그인해 주세요.')
   if (code.startsWith('22')) return new ApiError('invalid', '입력 값이 올바르지 않습니다.')
