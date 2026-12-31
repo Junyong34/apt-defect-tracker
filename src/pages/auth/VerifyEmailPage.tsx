@@ -11,7 +11,7 @@ export function VerifyEmailPage() {
   const act = useAction()
   const email = session.status === 'signedIn' ? session.email : ''
   return (
-    <AuthCard title="이메일을 인증해 주세요" description={`${email}로 보낸 메일의 링크를 눌러 주세요. 인증을 마쳐야 관리자에게 신청이 전달됩니다.`}>
+    <AuthCard title="이메일을 인증해 주세요" description={`${email}로 보낸 메일의 링크를 눌러 주세요. 인증을 마치면 우리 집 도면을 고릅니다.`}>
       <VStack gap={2}>
         <Button label="인증했어요" variant="primary" size="lg" width="100%" onClick={() => act(confirmEmail)} />
         <Button label="로그아웃" variant="ghost" size="lg" width="100%" onClick={() => act(signOut)} />

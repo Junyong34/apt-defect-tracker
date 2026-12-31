@@ -70,7 +70,7 @@ export type Defect = DefectInput & {
 }
 
 export type UnitLabel = { dong: number; ho: number }
-export type Unit = UnitLabel & { id: string; planType: PlanType | null; mirrored: boolean }
+export type Unit = UnitLabel & { id: string; planType: PlanType | null; mirrored: boolean; /** 거짓이면 방향은 배치도를 보고 한 추정이다. */ isOrientationChecked: boolean }
 
 /** 화면으로 내려가는 하자. 작성자 계정 정보는 담지 않는다. */
 export type DefectView = Omit<Defect, 'authorUid' | 'unitId' | 'sameUnitIds'> & {

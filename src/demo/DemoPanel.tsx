@@ -7,6 +7,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { use, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { paths } from '../app/paths'
 import { approvalLabel } from '../domain/format'
@@ -46,6 +47,7 @@ const admin = [
 ]
 const groups: [title: string, viewer: string | null, screens: string[][]][] = [
   ['로그인 전', null, guest],
+  ['이메일 인증 직후', demoUids.newcomer, [['우리 집 도면 고르기', paths.pending]]],
   ['승인 대기', demoUids.pending, [['승인 대기 안내', paths.pending]]],
   ['입주민', demoUids.residentA, resident],
   ['관리자', demoUids.admin, admin],
@@ -59,7 +61,8 @@ export function DemoPanel() {
   const { pathname } = useLocation()
 
   const go = (viewer: string | null, path: string) => {
-    viewAs(viewer)
+    // 사람을 먼저 바꿔 접근 검사가 보내는 이동을 끝낸 다음, 고른 화면으로 간다.
+    flushSync(() => viewAs(viewer))
     navigate(path)
     setIsOpen(false)
   }

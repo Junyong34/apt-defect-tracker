@@ -2,7 +2,7 @@ import { ApiError } from '../api/ApiError'
 import type { Api, Me, MemberRow } from '../api/types'
 import { todayInSeoul, unitName } from '../domain/format'
 import { canEdit, canMarkSame, canRead, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
-import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status } from '../domain/types'
+import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, parseDefectInput, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
 import { demoFloorplan } from './floorplans'
@@ -20,6 +20,7 @@ const newId = () => crypto.randomUUID()
  */
 export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => void = () => {}): Api {
   const unitOf = (unitId: string | null) => db.units.find((unit) => unit.id === unitId) ?? null
+  const findUnit = ({ dong, ho }: UnitLabel) => db.units.find((unit) => unit.dong === dong && unit.ho === ho) ?? null
   const memberName = (member: Member) => {
     const unit = unitOf(member.unitId) ?? member.unitRequest
     return unit ? `${member.name} (${unitName(unit)})` : member.name
@@ -126,12 +127,12 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
 
   const endpoints: Endpoints = {
     me: { needs: 'member', run: async (actor) => toMe(actor) },
-    setMyPlan: {
-      needs: 'member',
-      run: async (actor, choice) => {
-        if (!actor.unitRequest) throw new ApiError('forbidden', '신청 중인 호수가 없습니다.')
-        const { planType, mirrored } = parseUnitRequest({ ...actor.unitRequest, ...choice })
-        actor.unitRequest = { ...actor.unitRequest, planType, mirrored }
+    lookupUnit: {
+      needs: 'public',
+      run: async (_actor, { dong, ho }) => {
+        const unit = findUnit({ dong, ho })
+        if (!unit) throw new ApiError('not_found', '단지에 없는 동·호수입니다.')
+        return { planType: unit.planType }
       },
     },
     floorplan: { needs: 'member', run: async (_actor, type) => demoFloorplan(type) },
@@ -147,7 +148,9 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'member',
       run: async (actor, request) => {
         if (actor.approval === 'suspended') throw new ApiError('forbidden', '정지된 계정은 신청할 수 없습니다.')
-        actor.unitRequest = parseUnitRequest(request)
+        const parsed = parseUnitRequest(request)
+        if (!findUnit(parsed)) throw new ApiError('invalid', '단지에 없는 동·호수입니다.')
+        actor.unitRequest = parsed
         // 승인된 회원은 새 호수가 승인될 때까지 기존 호수만 쓴다.
         if (actor.approval === 'rejected') Object.assign(actor, { approval: 'pending', reason: '' })
         actor.requestedOn = todayInSeoul()
@@ -241,7 +244,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     adminSummary: {
       needs: 'admin',
       run: async () => ({
-        waitingMembers: db.members.filter((m) => m.emailVerified && (m.approval === 'pending' || (m.approval === 'approved' && m.unitRequest))).length,
+        waitingMembers: db.members.filter((m) => m.emailVerified && m.unitRequest && (m.approval === 'pending' || m.approval === 'approved')).length,
         waitingCommon: db.defects.filter((d) => d.review === 'pending').length,
         unit: countByStatus('unit'),
         common: countByStatus('common'),
@@ -259,7 +262,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
               const unit = unitOf(other.unitId)
               return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
             })
-            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`) }
+            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest) }
           }),
     },
     adminApproveMember: {
@@ -268,11 +271,11 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const member = findMember(memberUid)
         const request = member.unitRequest
         if (!member.emailVerified || !request || member.approval === 'suspended') throw new ApiError('conflict', '승인할 신청이 없습니다.')
-        let unit = db.units.find((u) => u.dong === request.dong && u.ho === request.ho)
-        if (!unit) {
-          unit = { id: newId(), dong: request.dong, ho: request.ho, planType: request.planType, mirrored: request.mirrored ?? false }
-          db.units.push(unit)
-        }
+        const unit = findUnit(request)
+        if (!unit) throw new ApiError('conflict', '단지에 없는 동·호수입니다.')
+        // 신청한 사람이 고른 값으로 이미 확인된 평면을 바꾸지 않는다. 비어 있는 값만 채운다.
+        unit.planType ??= request.planType
+        if (!unit.isOrientationChecked && request.mirrored !== null) Object.assign(unit, { mirrored: request.mirrored, isOrientationChecked: true })
         Object.assign(member, { approval: 'approved', unitId: unit.id, unitRequest: null, reason: '' })
         log(actor, '가입 승인', memberName(member))
       },
@@ -341,7 +344,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async (actor, unitId, planType, mirrored) => {
         const unit = unitOf(unitId)
         if (!unit || !PLAN_TYPES.includes(planType)) throw new ApiError('invalid', '호수나 평면 타입이 올바르지 않습니다.')
-        Object.assign(unit, { planType, mirrored: mirrored === true })
+        Object.assign(unit, { planType, mirrored: mirrored === true, isOrientationChecked: true })
         log(actor, '평면 타입 변경', `${unitName(unit)} ${planType}${mirrored ? ' 반전' : ''}`)
       },
     },
@@ -353,9 +356,9 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
   const call = async (name: keyof Api, args: unknown[]) => {
     const { needs, run } = endpoints[name]
     const actor = db.members.find((m) => m.uid === uid) ?? null
-    if (!actor) throw new ApiError('unauthenticated', '로그인이 필요합니다.')
-    if (!meetsLevel(actor, needs)) throw new ApiError('forbidden', '권한이 없습니다.')
-    const result = await (run as (actor: Member, ...rest: unknown[]) => Promise<unknown>)(actor, ...args)
+    if (needs !== 'public' && !actor) throw new ApiError('unauthenticated', '로그인이 필요합니다.')
+    if (needs !== 'public' && !meetsLevel(actor, needs)) throw new ApiError('forbidden', '권한이 없습니다.')
+    const result = await (run as (actor: Member | null, ...rest: unknown[]) => Promise<unknown>)(actor, ...args)
     onChange()
     return structuredClone(result)
   }

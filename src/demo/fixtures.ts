@@ -17,6 +17,7 @@ export const demoUids = {
   spouseA: 'u-a2',
   residentB: 'u-b',
   pending: 'u-pending',
+  newcomer: 'u-new',
   rejected: 'u-rejected',
   suspended: 'u-suspended',
   otherType: 'u-d',
@@ -27,11 +28,13 @@ export function createDemoDb(): DemoDb {
   const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [] }
 
   db.units = [
-    { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false },
-    { id: 'unit-2', dong: 101, ho: 1204, planType: '74A', mirrored: true },
-    { id: 'unit-3', dong: 102, ho: 705, planType: '74A', mirrored: false },
-    { id: 'unit-5', dong: 104, ho: 502, planType: '59A', mirrored: false },
-    { id: 'unit-4', dong: 103, ho: 302, planType: null, mirrored: false },
+    { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false, isOrientationChecked: true },
+    { id: 'unit-2', dong: 101, ho: 1204, planType: '74A', mirrored: true, isOrientationChecked: true },
+    { id: 'unit-3', dong: 102, ho: 705, planType: '74A', mirrored: false, isOrientationChecked: true },
+    { id: 'unit-5', dong: 104, ho: 502, planType: '59A', mirrored: false, isOrientationChecked: true },
+    { id: 'unit-6', dong: 101, ho: 1301, planType: '74A', mirrored: true, isOrientationChecked: false },
+    { id: 'unit-7', dong: 105, ho: 1101, planType: '84A', mirrored: false, isOrientationChecked: false },
+    { id: 'unit-4', dong: 103, ho: 302, planType: null, mirrored: false, isOrientationChecked: true },
   ]
 
   const member = (uid: string, name: string, extra: Partial<Member>): Member => ({
@@ -57,13 +60,18 @@ export function createDemoDb(): DemoDb {
     member(demoUids.pending, '최서연', {
       approval: 'pending',
       requestedOn: '2026-12-29',
+      unitRequest: { dong: 101, ho: 1301, planType: '74A', mirrored: false },
+    }),
+    member(demoUids.newcomer, '문가온', {
+      approval: 'pending',
+      requestedOn: '2026-12-31',
       unitRequest: { dong: 101, ho: 1301, planType: '74A', mirrored: null },
     }),
     member('u-pending2', '강민재', {
       approval: 'pending',
       relation: '가족',
       requestedOn: '2026-12-30',
-      unitRequest: { dong: 101, ho: 1203, planType: '74A', mirrored: false },
+      unitRequest: { dong: 101, ho: 1203, planType: '59A', mirrored: null },
     }),
     member(demoUids.rejected, '정우진', {
       approval: 'rejected',

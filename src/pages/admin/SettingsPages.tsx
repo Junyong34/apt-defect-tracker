@@ -16,7 +16,7 @@ import { useApi, useQuery } from '../../api/context'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
-import { unitName } from '../../domain/format'
+import { orientationLabel, unitName } from '../../domain/format'
 import { PLAN_TYPES, type LogEntry, type PlanType, type Unit } from '../../domain/types'
 
 function UnitDialog({ unit, onSave, onClose }: { unit: Unit; onSave: (type: PlanType, mirrored: boolean) => void; onClose: () => void }) {
@@ -66,10 +66,11 @@ export function UnitsPage() {
   const act = useAction()
   const query = useQuery('units', (a) => a.adminUnits())
   const [editing, setEditing] = useState<Unit | null>(null)
+  const [dong, setDong] = useState<number | null>(null)
   const columns: TableColumn<Unit>[] = [
     { key: 'dong', header: '동·호수', renderCell: (unit) => unitName(unit) },
     { key: 'planType', header: '평면 타입', renderCell: (unit) => unit.planType ?? <Text color="secondary">미정</Text> },
-    { key: 'mirrored', header: '방향', renderCell: (unit) => (unit.mirrored ? '좌우 반전' : '기본') },
+    { key: 'mirrored', header: '방향', renderCell: (unit) => `${orientationLabel(unit.mirrored)}${unit.isOrientationChecked ? '' : ' (추정)'}` },
     {
       key: 'actions',
       header: '',
@@ -80,7 +81,25 @@ export function UnitsPage() {
   ]
   return (
     <Page title="동·호수" description="평면 타입은 사람이 아니라 호수에 저장됩니다. 같은 집 가족은 같은 도면을 봅니다.">
-      <QueryView query={query}>{(units) => <Table data={units} columns={columns} idKey="id" />}</QueryView>
+      <QueryView query={query}>
+        {(units) => {
+          const dongs = [...new Set(units.map((unit) => unit.dong))]
+          const selected = dong ?? dongs[0]
+          return (
+            <VStack gap={4}>
+              <Selector
+                label="동"
+                isLabelHidden
+                width={140}
+                options={dongs.map((value) => ({ value: String(value), label: `${value}동` }))}
+                value={String(selected)}
+                onChange={(value) => setDong(Number(value))}
+              />
+              <Table data={units.filter((unit) => unit.dong === selected)} columns={columns} idKey="id" />
+            </VStack>
+          )
+        }}
+      </QueryView>
       {editing && (
         <UnitDialog
           unit={editing}

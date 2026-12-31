@@ -10,8 +10,8 @@ export type Actor = Pick<Member, 'uid' | 'role' | 'approval' | 'emailVerified' |
   planType: PlanType | null
 }
 
-/** member: 이메일 인증까지 마친 계정, resident: 승인된 계정, admin: 승인된 관리자 */
-export type Level = 'member' | 'resident' | 'admin'
+/** public: 로그인 전에도 쓰는 기능, member: 이메일 인증까지 마친 계정, resident: 승인된 계정, admin: 승인된 관리자 */
+export type Level = 'public' | 'member' | 'resident' | 'admin'
 
 type Target = Pick<Defect, 'scope' | 'unitId' | 'authorUid' | 'review' | 'planType'>
 

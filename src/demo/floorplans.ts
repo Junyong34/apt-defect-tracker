@@ -5,7 +5,7 @@ const definitions = import.meta.glob<Omit<Floorplan, 'image' | 'mirroredImage'>>
   eager: true,
   import: 'default',
 })
-const images = import.meta.glob<string>('/private/floorplans/*.png', { eager: true, query: '?url', import: 'default' })
+const images = import.meta.glob<string>('/private/floorplans/*.{png,jpg}', { eager: true, query: '?url', import: 'default' })
 
 const box = (name: string, x: number, y: number, w: number, h: number): Room => ({ name, rects: [[x, y, x + w, y + h]] })
 
@@ -37,14 +37,15 @@ const samplePlan: Floorplan = {
   ],
 }
 
-/** 초안은 74A 한 타입만 다룬다. */
+const imageOf = (name: string) => images[`/private/floorplans/${name}.png`] ?? images[`/private/floorplans/${name}.jpg`] ?? null
+
+/** 방 위치까지 잡은 도면은 74A뿐이다. 다른 타입은 가입할 때 방향을 고르는 그림으로만 쓴다. */
 export function demoFloorplan(type: PlanType): Floorplan | null {
-  if (type !== '74A') return null
   const definition = definitions[`/private/floorplans/${type}.json`]
-  if (!definition) return { ...samplePlan, type }
+  if (!definition) return type === '74A' ? { ...samplePlan, type } : null
   return {
     ...definition,
-    image: images[`/private/floorplans/${type}.png`] ?? null,
-    mirroredImage: images[`/private/floorplans/${type}-mirrored.png`] ?? null,
+    image: imageOf(type),
+    mirroredImage: imageOf(`${type}-mirrored`),
   }
 }

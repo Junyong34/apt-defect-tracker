@@ -37,6 +37,8 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
       signIn: async (email) => viewAs(db.members.find((m) => m.email === email)?.uid ?? demoUids.residentA),
       signUp: async ({ email, name, relation, unit }) => {
         if (db.members.some((m) => m.email === email)) throw new ApiError('conflict', '이미 가입한 이메일입니다.')
+        const unitRequest = parseUnitRequest(unit)
+        if (!db.units.some((u) => u.dong === unitRequest.dong && u.ho === unitRequest.ho)) throw new ApiError('invalid', '단지에 없는 동·호수입니다.')
         const newUid = crypto.randomUUID()
         db.members.push({
           uid: newUid,
@@ -47,7 +49,7 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
           approval: 'pending',
           emailVerified: false,
           unitId: null,
-          unitRequest: parseUnitRequest(unit),
+          unitRequest,
           reason: '',
           requestedOn: todayInSeoul(),
         })

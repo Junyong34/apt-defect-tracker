@@ -7,6 +7,7 @@ import type {
   PlanType,
   Status,
   Unit,
+  UnitLabel,
   UnitRequest,
 } from '../domain/types'
 
@@ -14,6 +15,8 @@ export type Me = Omit<Member, 'unitId'> & { unit: Unit | null }
 export type MemberRow = Me & {
   /** 신청한 호수에 이미 승인된 사람. 관리자가 가짜 가족을 걸러내는 근거다. */
   sameUnitNames: string[]
+  /** 신청한 호수에 원래 저장된 값. 신청 내용과 다르면 관리자에게 알린다. */
+  requestedUnit: Unit | null
 }
 export type Summary = {
   waitingMembers: number
@@ -27,7 +30,8 @@ export type FloorplanRow = { type: PlanType; plan: Floorplan | null }
 /** 화면이 쓰는 유일한 데이터 통로. 권한은 이 인터페이스를 구현하는 쪽에서 검사한다. */
 export type Api = {
   me(): Promise<Me>
-  setMyPlan(choice: Pick<UnitRequest, 'planType' | 'mirrored'>): Promise<void>
+  /** 가입 화면에서 로그인 전에 쓴다. 단지에 있는 호수인지와 평면 타입만 알려준다. 누가 사는지는 알려주지 않는다. */
+  lookupUnit(address: UnitLabel): Promise<{ planType: PlanType | null }>
   /** 가입 신청, 반려 뒤 다시 신청, 호수 변경 신청 */
   requestUnit(request: UnitRequest): Promise<void>
   floorplan(type: PlanType): Promise<Floorplan | null>

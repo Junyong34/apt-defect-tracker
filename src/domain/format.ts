@@ -12,6 +12,7 @@ export const approvalLabel: Record<Approval, string> = {
 }
 
 export const unitName = (unit: UnitLabel) => `${unit.dong}동 ${unit.ho}호`
+export const orientationLabel = (mirrored: boolean | null) => (mirrored === null ? '방향 모름' : mirrored ? '좌우 반전' : '기본 방향')
 export const defectTitle = (d: Pick<DefectInput, 'space' | 'part' | 'symptom'>) => `${d.space} ${d.part} ${d.symptom}`
 export const shortDate = (iso: string | null) => (iso ? iso.replaceAll('-', '.') : '-')
 

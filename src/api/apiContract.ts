@@ -10,7 +10,7 @@ export type World = {
   as: (who: Who) => Api
   uid: Record<Who, string>
   /** 준비된 자료의 id. common 글은 모두 A가 썼다. */
-  ids: { defectA: string; defectB: string; photoA: string; photoB: string; commonApproved: string; commonPending: string; commonRejected: string; pendingPhoto: string; unitA: string; typeByB: string; typePhoto: string; typePending: string }
+  ids: { defectA: string; defectB: string; photoA: string; photoB: string; commonApproved: string; commonPending: string; commonRejected: string; pendingPhoto: string; unitA: string; typeByB: string; typePhoto: string; typePending: string; /** 방향이 추정(좌우 반전)인 호수 */ guessedUnit: { dong: number; ho: number } }
 }
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
@@ -35,7 +35,7 @@ type Rule = { needs: Level; call: (api: Api, world: World) => Promise<unknown> }
 /** 기능마다 필요한 권한. 구현을 보지 않고 따로 적는다. 기능을 추가하고 여기에 안 적으면 타입 검사가 실패한다. */
 const rules: { [K in keyof Api]: Rule } = {
   me: { needs: 'member', call: (api) => api.me() },
-  setMyPlan: { needs: 'member', call: (api) => api.setMyPlan({ planType: '74A', mirrored: true }) },
+  lookupUnit: { needs: 'public', call: (api) => api.lookupUnit({ dong: 101, ho: 1203 }) },
   requestUnit: { needs: 'member', call: (api) => api.requestUnit(request) },
   floorplan: { needs: 'member', call: (api) => api.floorplan('74A') },
   household: { needs: 'resident', call: (api) => api.household() },
@@ -71,7 +71,7 @@ const methods = Object.keys(rules) as (keyof Api)[]
 const below = (level: Level): Who[] => {
   const noMember: Who[] = ['signedOut', 'unverified']
   const noResident: Who[] = [...noMember, 'pending', 'rejected', 'suspended', 'suspendedAdmin']
-  return { member: noMember, resident: noResident, admin: [...noResident, 'residentA' as const] }[level]
+  return { public: [], member: noMember, resident: noResident, admin: [...noResident, 'residentA' as const] }[level]
 }
 
 /**
@@ -103,7 +103,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
 
     // 거절 시험이 '모두 거절'로 통과하는 일을 막는다.
     it.each(methods)('%s: 권한이 있으면 된다', async (method) => {
-      const who: Who = { member: 'pending', resident: 'residentA', admin: 'admin' }[rules[method].needs] as Who
+      const who: Who = { public: 'signedOut', member: 'pending', resident: 'residentA', admin: 'admin' }[rules[method].needs] as Who
       await expect(rules[method].call(world.as(who), world)).resolves.not.toThrow()
     })
 
@@ -230,7 +230,6 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
       it('타입을 끼워 넣거나 새 타입을 신청해도 우리 집 타입으로만 보고 쓴다', async () => {
         const other = world.as('otherType')
         await other.requestUnit(request)
-        await other.setMyPlan({ planType: '74A', mirrored: false })
         await expect(other.getDefect(world.ids.typeByB)).rejects.toEqual(code('not_found'))
         const id = await a.createType(input({ planType: '59A', sameUnitIds: ['x', 'y'], review: 'approved' }))
         await expect(a.getDefect(id)).resolves.toMatchObject({ planType: '74A', households: 1, review: 'pending' })
@@ -330,6 +329,29 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         await world.as('pending').requestUnit({ ...request, planType: '59A', mirrored: true })
         await admin.adminApproveMember(world.uid.pending)
         expect(await typeOf()).toEqual(before)
+      })
+    })
+
+    describe('동·호수 확인', () => {
+      it('평면 타입만 알려주고 누가 사는지는 알리지 않는다', async () => {
+        await expect(world.as('signedOut').lookupUnit({ dong: 101, ho: 1203 })).resolves.toEqual({ planType: '74A' })
+      })
+      it('단지에 없는 호수는 조회도 신청도 되지 않는다', async () => {
+        const pending = world.as('pending')
+        await expect(world.as('signedOut').lookupUnit({ dong: 999, ho: 101 })).rejects.toEqual(code('not_found'))
+        await expect(pending.requestUnit({ ...request, dong: 999 })).rejects.toEqual(code('invalid'))
+      })
+      it('다른 타입으로 신청하면 관리자에게 표의 값을 함께 보여주고, 승인해도 표의 값을 쓴다', async () => {
+        await world.as('pending').requestUnit({ ...request, planType: '59A', mirrored: true })
+        const row = (await admin.adminMembers()).find((m) => m.uid === world.uid.pending)
+        expect(row).toMatchObject({ unitRequest: { planType: '59A', mirrored: true }, requestedUnit: { planType: '74A', mirrored: false } })
+        await admin.adminApproveMember(world.uid.pending)
+        expect((await world.as('pending').me()).unit).toMatchObject({ planType: '74A', mirrored: false })
+      })
+      it('추정이던 방향만 승인할 때 신청한 값으로 정해진다', async () => {
+        await world.as('pending').requestUnit({ ...request, ...world.ids.guessedUnit, mirrored: false })
+        await admin.adminApproveMember(world.uid.pending)
+        expect((await world.as('pending').me()).unit).toMatchObject({ mirrored: false, isOrientationChecked: true })
       })
     })
 

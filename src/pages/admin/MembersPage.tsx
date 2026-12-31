@@ -2,6 +2,7 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
@@ -12,7 +13,7 @@ import { ApprovalBadge } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { useAction } from '../../components/useAction'
-import { shortDate, unitName } from '../../domain/format'
+import { orientationLabel, shortDate, unitName } from '../../domain/format'
 
 type Pending = { kind: 'approve' | 'reject' | 'suspend' | 'moveOut'; member: MemberRow }
 
@@ -22,7 +23,19 @@ const reasonTexts = {
   moveOut: { title: '이사 처리', description: '호수 연결을 끊습니다. 하자 글은 호수에 남고, 다시 들어오려면 새로 신청해야 합니다.', actionLabel: '이사 처리' },
 }
 
-const isWaiting = (m: MemberRow) => m.approval === 'pending' || (m.approval === 'approved' && m.unitRequest !== null)
+const isWaiting = (m: MemberRow) => m.unitRequest !== null && (m.approval === 'pending' || m.approval === 'approved')
+
+/** 신청한 사람이 고른 값과 호수 표가 다른 점. 표가 틀렸을 수도 있어 막지 않고 알리기만 한다. */
+function mismatchOf({ unitRequest, requestedUnit }: MemberRow): string[] {
+  if (!unitRequest || !requestedUnit) return []
+  const { planType, mirrored, isOrientationChecked } = requestedUnit
+  const texts: string[] = []
+  if (planType && unitRequest.planType !== planType) texts.push(`표에는 ${planType}`)
+  if (unitRequest.mirrored !== null && unitRequest.mirrored !== mirrored) {
+    texts.push(`${isOrientationChecked ? '등록된' : '추정'} 방향은 ${orientationLabel(mirrored)}`)
+  }
+  return texts
+}
 
 export function MembersPage() {
   const api = useApi()
@@ -67,9 +80,15 @@ export function MembersPage() {
           <VStack>
             <Text>{unitName(m.unitRequest)}</Text>
             <Text type="supporting">
-              {m.unit ? `지금은 ${unitName(m.unit)}` : (m.unitRequest.planType ?? '타입 모름')}
-              {m.unitRequest.mirrored ? ' 반전' : ''}
+              {m.unitRequest.planType ?? '타입 모름'} · {orientationLabel(m.unitRequest.mirrored)}
+              {m.unit ? ` · 지금은 ${unitName(m.unit)}` : ''}
             </Text>
+            {mismatchOf(m).map((text) => (
+              <HStack key={text} gap={1.5} vAlign="center">
+                <StatusDot variant="warning" label="확인 필요" />
+                <Text type="supporting">{text}</Text>
+              </HStack>
+            ))}
           </VStack>
         ),
     },
@@ -155,6 +174,10 @@ export function MembersPage() {
           title={`${pending.member.name} 님을 승인할까요?`}
           description={`${unitName(pending.member.unitRequest)}의 하자와 사진을 모두 볼 수 있게 됩니다.${
             pending.member.sameUnitNames.length ? ` 이 호수에는 이미 ${pending.member.sameUnitNames.join(', ')} 님이 있습니다. 가족이 맞는지 확인해 주세요.` : ''
+          }${
+            pending.member.requestedUnit?.planType && pending.member.requestedUnit.planType !== pending.member.unitRequest.planType
+              ? ` 평면 타입은 신청한 값이 아니라 표의 ${pending.member.requestedUnit.planType}를 씁니다. 표가 틀렸다면 '동·호수'에서 고쳐 주세요.`
+              : ''
           }`}
           cancelLabel="취소"
           actionLabel="승인"

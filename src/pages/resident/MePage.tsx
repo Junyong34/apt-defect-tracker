@@ -1,36 +1,22 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
-import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
-import { useApi, useAuth, useQuery } from '../../api/context'
+import { useAuth, useQuery } from '../../api/context'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import { unitName } from '../../domain/format'
-import { emptyUnit, isUnitFilled, toUnitRequest } from '../auth/unitDraft'
-import { UnitFields } from '../auth/UnitFields'
+import { UnitFlow } from '../auth/UnitFlow'
 
 export function MePage() {
-  const api = useApi()
   const { signOut } = useAuth()
   const act = useAction()
   const query = useQuery('me', async (a) => ({ me: await a.me(), household: await a.household() }))
   const [isChanging, setIsChanging] = useState(false)
-  const [unit, setUnit] = useState(emptyUnit)
-  const [isTried, setIsTried] = useState(false)
-
-  const submit = async () => {
-    setIsTried(true)
-    if (!isUnitFilled(unit)) return
-    if (await act(() => api.requestUnit(toUnitRequest(unit)), '호수 변경을 신청했습니다.')) {
-      setIsChanging(false)
-      query.reload()
-    }
-  }
 
   return (
     <Page title="내 정보" width="narrow">
@@ -63,14 +49,18 @@ export function MePage() {
             {me.unitRequest ? (
               <Banner status="info" title={`${unitName(me.unitRequest)}로 변경 신청 중`} description="승인될 때까지 지금 호수를 그대로 이용합니다." />
             ) : isChanging ? (
-              <FormLayout defaultOptionality="required">
+              <VStack gap={3}>
                 <Heading level={2}>호수 변경 신청</Heading>
-                <UnitFields value={unit} onChange={setUnit} showErrors={isTried} />
-                <HStack gap={2}>
-                  <Button label="신청" variant="primary" onClick={submit} />
-                  <Button label="취소" variant="ghost" onClick={() => setIsChanging(false)} />
+                <UnitFlow
+                  onDone={() => {
+                    setIsChanging(false)
+                    query.reload()
+                  }}
+                />
+                <HStack>
+                  <Button label="변경하지 않기" variant="ghost" onClick={() => setIsChanging(false)} />
                 </HStack>
-              </FormLayout>
+              </VStack>
             ) : (
               <HStack gap={2} wrap="wrap">
                 <Button label="호수 변경 신청" onClick={() => setIsChanging(true)} />
