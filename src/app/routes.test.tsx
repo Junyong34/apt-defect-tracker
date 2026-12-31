@@ -535,3 +535,32 @@ it.each([null, demoUids.pending, demoUids.residentA])('개인정보 안내는 �
   await title('개인정보 안내')
   expect(screen.getByRole('link', { name: 'haja28886@gmail.com' }).getAttribute('href')).toBe('mailto:haja28886@gmail.com')
 })
+
+describe('하자 등록의 부위와 증상', () => {
+  const choices = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((button) => button.textContent)
+
+  const editWhat = async (db?: DemoDb) => {
+    open(paths.defectEdit('unit-1-1'), demoUids.residentA, db)
+    fireEvent.click(await screen.findByRole('button', { name: '다음' }))
+    await screen.findByRole('group', { name: '증상' })
+  }
+
+  it("'설비'로 등록한 글을 고칠 때는 원래 고른 값이 남아 있다", async () => {
+    const db = createDemoDb()
+    Object.assign(db.defects.find((d) => d.id === 'unit-1-1')!, { part: '설비', symptom: '작동 불량', trade: '전기' })
+    await editWhat(db)
+    const part = within(screen.getByRole('group', { name: '부위' }))
+    expect(part.getByRole('button', { name: '설비' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: '작동 불량' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('부위를 바꾸면 그 부위에 없는 증상은 고른 표시가 풀린다', async () => {
+    await editWhat()
+    fireEvent.click(screen.getByRole('button', { name: '바닥' }))
+    expect(choices('부위')).not.toContain('설비')
+    fireEvent.click(screen.getByRole('button', { name: '물 고임' }))
+    fireEvent.click(screen.getByRole('button', { name: '벽' }))
+    expect(screen.queryByRole('button', { name: '물 고임' })).toBeNull()
+    expect(within(screen.getByRole('group', { name: '증상' })).queryAllByRole('button', { pressed: true })).toEqual([])
+  })
+})

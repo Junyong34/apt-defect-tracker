@@ -15,12 +15,17 @@ export function drawPhoto(part: Part, symptom: Symptom, kind: PhotoKind): string
   const shapes: Record<Symptom, string> = {
     찍힘: '<ellipse rx="13" ry="9" fill="#5f5348"/><ellipse cx="-2" cy="-2" rx="7" ry="4" fill="#3d342c"/>',
     긁힘: '<path d="M-28 10L24-12M-20 16L30-4" stroke="#6b5d4e" stroke-width="3" fill="none"/>',
+    파손: '<path d="M-22-16L4-22L24-4L12 20L-16 16z" fill="#3d342c"/><path d="M-22-16L-38-26M24-4L40-10M12 20L20 34" stroke="#4d443b" stroke-width="3"/>',
     들뜸: '<path d="M-34 14Q0-26 34 14z" fill="#fff" stroke="#8b8172" stroke-width="2"/>',
     균열: '<path d="M-36-16L-18-4L-8-14L6 6L16-2L36 18" stroke="#4d443b" stroke-width="3" fill="none"/>',
     오염: '<path d="M-26 0Q-16-22 4-14T28 2T2 18T-26 0" fill="#8f7c55" opacity=".7"/>',
     누수: '<path d="M-34-12Q0-30 34-10T14 22T-30 14z" fill="#9c8a63" opacity=".55"/><path d="M0 4V30" stroke="#6f93a8" stroke-width="4"/>',
     '틈·단차': '<path d="M-40-2H40L38 5H-38z" fill="#2f2923"/>',
+    '마감 불량': '<path d="M-40-4Q-20-12 0-2T40-6V6Q20 0 0 8T-40 4z" fill="#f4efe6" stroke="#8b8172" stroke-width="2"/>',
+    '흔들림·빠짐': '<circle r="14" fill="#c9c2b6" stroke="#6b5d4e" stroke-width="2"/><circle r="5" fill="#2f2923"/>',
     '작동 불량': '<rect x="-16" y="-24" width="32" height="48" rx="4" fill="#39404a"/><circle r="6" fill="#d0463c"/>',
+    '물 고임': '<ellipse rx="38" ry="14" fill="#6f93a8" opacity=".6"/>',
+    '결로·곰팡이': '<g fill="#3f4a3c" opacity=".75"><circle cx="-18" cy="-4" r="7"/><circle cx="-4" cy="8" r="9"/><circle cx="12" cy="-6" r="6"/><circle cx="24" cy="8" r="5"/></g>',
     기타: '<circle r="12" fill="#5f5348"/>',
   }
   const mark =

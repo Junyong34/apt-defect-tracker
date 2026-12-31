@@ -24,7 +24,7 @@ import { defectTitle, photoKindLabel, shortDate, todayInSeoul } from '../../doma
 import {
   COMMON_PLACES,
   PARTS,
-  SYMPTOMS,
+  PART_SYMPTOMS,
   TRADES,
   UNIT_SPACES,
   type DefectInput,
@@ -130,6 +130,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   const hasRooms = Boolean(plan?.rooms.length)
   // 도면에 방 위치가 없으면 모든 공간에서 고른다. 그렇게 등록한 뒤 도면이 생겨도 원래 고른 이름은 남긴다.
   const spaces = [...new Set([...(plan && hasRooms ? plan.rooms.map((room) => room.name) : UNIT_SPACES), ...(initial ? [initial.space] : [])])]
+
+  // 지금 목록에서 빠진 부위나 증상으로 등록한 글도 고칠 때는 원래 고른 것을 보여준다.
+  const parts: Part[] = [...new Set<Part>([...PARTS, ...(initial ? [initial.part] : [])])]
+  const symptomsOf = (part: Part): Symptom[] => [...new Set([...PART_SYMPTOMS[part], ...(initial?.part === part ? [initial.symptom] : [])])]
 
   const errors: Record<StepKey, Record<string, string>> = {
     where: { space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.' },
@@ -291,19 +295,29 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
           <Choice
             label="부위"
             isRequired
-            options={PARTS}
+            options={parts}
             value={draft.part}
-            onChange={(part) => update({ part, trade: TRADES[part].includes(draft.trade) ? draft.trade : '' })}
+            onChange={(part) =>
+              update({
+                part,
+                symptom: draft.symptom && symptomsOf(part).includes(draft.symptom) ? draft.symptom : null,
+                trade: TRADES[part].includes(draft.trade) ? draft.trade : '',
+              })
+            }
             error={errorOf('what', 'part')}
           />
-          <Choice
-            label="증상"
-            isRequired
-            options={SYMPTOMS}
-            value={draft.symptom}
-            onChange={(symptom) => update({ symptom })}
-            error={errorOf('what', 'symptom')}
-          />
+          {draft.part ? (
+            <Choice
+              label="증상"
+              isRequired
+              options={symptomsOf(draft.part)}
+              value={draft.symptom}
+              onChange={(symptom) => update({ symptom })}
+              error={errorOf('what', 'symptom')}
+            />
+          ) : (
+            <Text color="secondary">부위를 고르면 증상이 나옵니다.</Text>
+          )}
           {draft.part && (
             <Choice
               label="공종"

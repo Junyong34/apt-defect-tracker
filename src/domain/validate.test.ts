@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { PART_SYMPTOMS, PARTS, SYMPTOMS } from './types'
 import { assertJpeg, MAX_NOTE, MAX_PHOTO_BYTES, MAX_PHOTOS, parseDefectInput, parseUnitRequest, requireReason } from './validate'
 
 const today = '2026-12-31'
@@ -36,6 +37,15 @@ describe('하자 입력', () => {
     ['문자열', 'x'],
   ])('%s은 거절한다', (_name, raw) => {
     expect(() => parseDefectInput(raw, 'unit', today)).toThrow(invalid)
+  })
+
+  it("새로 고를 수 없는 '설비'도 이미 등록한 글을 고칠 수 있게 받는다", () => {
+    expect(parse({ part: '설비', trade: '전기' })).toMatchObject({ part: '설비', trade: '전기' })
+    expect(PARTS).not.toContain('설비')
+  })
+
+  it('부위마다 보여주는 증상을 합치면 모든 증상이 나온다', () => {
+    expect(new Set(PARTS.flatMap((part) => PART_SYMPTOMS[part]))).toEqual(new Set(SYMPTOMS))
   })
 
   it.each<[string, object]>([
