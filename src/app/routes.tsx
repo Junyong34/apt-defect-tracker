@@ -10,6 +10,7 @@ import { QuickSignupPage } from '../pages/auth/QuickSignupPage'
 import { SignupMethodPage } from '../pages/auth/SignupMethodPage'
 import { SignupPage } from '../pages/auth/SignupPage'
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
+import { PrivacyPage } from '../pages/PrivacyPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PageLoading } from '../pages/PageLoading'
 import { UnitReportPage } from '../pages/report/ReportPage'
@@ -81,5 +82,7 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+  // 로그인하지 않아도, 가입한 뒤에도 볼 수 있다.
+  { path: paths.privacy, Component: PrivacyPage },
   { path: '*', Component: NotFoundPage },
 ]

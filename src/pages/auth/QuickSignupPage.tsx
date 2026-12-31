@@ -1,5 +1,4 @@
 import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
@@ -7,6 +6,7 @@ import { useState } from 'react'
 import { useAuth } from '../../api/context'
 import { paths } from '../../app/paths'
 import { useAction } from '../../components/useAction'
+import { AgreementField } from './AgreementField'
 import { AuthCard } from './AuthCard'
 import { useQuickFields } from './QuickFields'
 
@@ -36,12 +36,7 @@ export function QuickSignupPage() {
     >
       <FormLayout defaultOptionality="required">
         {fields(submit)}
-        <CheckboxInput
-          label="관리자가 내 닉네임과 동·호수를, 최고 관리자가 내가 등록한 하자까지 볼 수 있다는 데 동의합니다"
-          value={isAgreed}
-          onChange={setIsAgreed}
-          status={isTried && !isAgreed ? { type: 'error', message: '동의해야 신청할 수 있습니다.' } : undefined}
-        />
+        <AgreementField joinInfo="카페 닉네임, 동·호수, 신청번호" value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
         <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={submit} />
       </FormLayout>
     </AuthCard>
