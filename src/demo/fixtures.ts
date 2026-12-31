@@ -135,6 +135,7 @@ export function createDemoDb(): DemoDb {
       createdOn,
       updatedOn,
       doneOn: doneOn ?? null,
+      deletedOn: null,
       ...extra,
     })
   }

@@ -1,10 +1,11 @@
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
@@ -13,6 +14,7 @@ import { Page, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
 import { defectTitle } from '../../domain/format'
+import { RESTORE_DAYS } from '../../domain/policy'
 import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
@@ -78,6 +80,8 @@ function DetailPage({ scope }: { scope: Scope }) {
   const api = useApi()
   const act = useAction()
   const query = useQuery(`defect-${id}`, (a) => a.getDefect(id))
+  const navigate = useNavigate()
+  const [isDeleting, setIsDeleting] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const defect = query.data
 
@@ -94,7 +98,10 @@ function DetailPage({ scope }: { scope: Scope }) {
       back={backOf[defect?.scope ?? scope]}
       actions={
         defect?.canEdit && (
-          <Button label="수정" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
+          <>
+            {defect.canDelete && <Button label="삭제" variant="ghost" onClick={() => setIsDeleting(true)} />}
+            <Button label="수정" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
+          </>
         )
       }
     >
@@ -127,6 +134,20 @@ function DetailPage({ scope }: { scope: Scope }) {
           </HStack>
           <Text type="supporting">한 집에서 여러 명이 눌러도 한 세대로 셉니다. 이웃에게는 세대 수만 보이고 동·호수는 보이지 않습니다.</Text>
         </VStack>
+      )}
+      {isDeleting && defect && (
+        <AlertDialog
+          isOpen
+          onOpenChange={() => setIsDeleting(false)}
+          title="이 글을 지울까요?"
+          description={`${scope === 'unit' ? '가족에게도 보이지 않고 리포트에서도 빠집니다. ' : ''}${RESTORE_DAYS}일 안에는 '지운 글'에서 되살릴 수 있습니다.`}
+          cancelLabel="취소"
+          actionLabel="삭제"
+          onAction={async () => {
+            setIsDeleting(false)
+            if (await act(() => api.deleteDefect(id), '글을 지웠습니다.')) navigate(scope === 'unit' ? paths.defects : paths.commonMine, { replace: true })
+          }}
+        />
       )}
       {isClosing && defect && (
         <DoneDialog

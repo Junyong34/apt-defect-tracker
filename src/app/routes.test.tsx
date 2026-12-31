@@ -29,7 +29,7 @@ function open(path: string, viewer: string | null, db: DemoDb = createDemoDb()) 
 const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name }, { timeout: 5000 })
 
 const residentPaths = [
-  paths.home, paths.defects, paths.defectNew, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
+  paths.home, paths.defects, paths.defectNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
   paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
 ]
 const adminPaths = [

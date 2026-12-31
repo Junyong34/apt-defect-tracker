@@ -35,7 +35,7 @@ const commonInput = (extra: object = {}) => input({ space: '주차장', ...extra
 const request: UnitRequest = { dong: 101, ho: 1203, planType: '74A', mirrored: false }
 const code = (value: string) => expect.objectContaining({ code: value })
 
-type Rule = { needs: Level; call: (api: Api, world: World) => Promise<unknown> }
+type Rule = { needs: Level; /** 부르기 전에 갖춰야 할 상태 */ prepare?: (world: World) => Promise<unknown>; call: (api: Api, world: World) => Promise<unknown> }
 
 /** 기능마다 필요한 권한. 구현을 보지 않고 따로 적는다. 기능을 추가하고 여기에 안 적으면 타입 검사가 실패한다. */
 const rules: { [K in keyof Api]: Rule } = {
@@ -54,6 +54,13 @@ const rules: { [K in keyof Api]: Rule } = {
   createCommon: { needs: 'resident', call: (api) => api.createCommon(commonInput()) },
   getDefect: { needs: 'resident', call: (api, { ids }) => api.getDefect(ids.commonApproved) },
   updateDefect: { needs: 'resident', call: (api, { ids }) => api.updateDefect(ids.defectA, input()) },
+  deleteDefect: { needs: 'resident', call: (api, { ids }) => api.deleteDefect(ids.defectA) },
+  listDeleted: { needs: 'resident', call: (api) => api.listDeleted() },
+  restoreDefect: {
+    needs: 'resident',
+    prepare: (world) => world.as('residentA').deleteDefect(world.ids.defectA),
+    call: (api, { ids }) => api.restoreDefect(ids.defectA),
+  },
   setDefectStatus: { needs: 'resident', call: (api, { ids }) => api.setDefectStatus(ids.defectA, 'done') },
   uploadPhoto: { needs: 'resident', call: (api) => api.uploadPhoto(jpeg()) },
   photoUrl: { needs: 'resident', call: (api, { ids }) => api.photoUrl(ids.photoA) },
@@ -105,6 +112,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
       const cases = methods.flatMap((method) => below(rules[method].needs).map((who) => [method, who] as const))
       it.each(cases)('%s ← %s', async (method, who) => {
         const snapshot = () => Promise.all([admin.adminMembers(), admin.adminDefects(), admin.adminCommon(), admin.adminUnits(), admin.adminLogs(), admin.adminFloorplans()])
+        await rules[method].prepare?.(world)
         const before = await snapshot()
         await expect(rules[method].call(world.as(who), world)).rejects.toEqual(code(who === 'signedOut' ? 'unauthenticated' : 'forbidden'))
         expect(await snapshot()).toEqual(before)
@@ -114,6 +122,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
     // 거절 시험이 '모두 거절'로 통과하는 일을 막는다.
     it.each(methods)('%s: 권한이 있으면 된다', async (method) => {
       const who: Who = { public: 'signedOut', member: 'pending', resident: 'residentA', admin: 'admin' }[rules[method].needs] as Who
+      await rules[method].prepare?.(world)
       await expect(rules[method].call(world.as(who), world)).resolves.not.toThrow()
     })
 
@@ -130,6 +139,8 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         ['읽기', (api, id) => api.getDefect(id)],
         ['고치기', (api, id) => api.updateDefect(id, input())],
         ['상태 바꾸기', (api, id) => api.setDefectStatus(id, 'done')],
+        ['지우기', (api, id) => api.deleteDefect(id)],
+        ['되살리기', (api, id) => api.restoreDefect(id)],
       ])('%s: 없는 글과 똑같이 응답한다', async (_name, call) => {
         const failure = (id: string) => call(b, id).then(() => 'ok', (error: { code: string; message: string }) => [error.code, error.message])
         const denied = await failure(world.ids.defectA)
@@ -277,6 +288,66 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         await b.updateDefect(world.ids.typeByB, input({ note: '바꿔치기' }))
         await expect(b.getDefect(world.ids.typeByB)).resolves.toMatchObject({ review: 'pending', households: 1 })
         await expect(a.getDefect(world.ids.typeByB)).rejects.toEqual(code('not_found'))
+      })
+    })
+
+    describe('삭제와 복구', () => {
+      it('지우면 가족, 관리자, 목록, 사진, 집계에서 모두 사라지고 되살리면 그대로 돌아온다', async () => {
+        const { defectA, photoA } = world.ids
+        const before = await a.getDefect(defectA)
+        const counts = await admin.adminSummary()
+        await world.as('spouseA').deleteDefect(defectA)
+        for (const who of ['residentA', 'spouseA', 'admin'] as const) {
+          await expect(world.as(who).getDefect(defectA)).rejects.toEqual(code('not_found'))
+          await expect(world.as(who).photoUrl(photoA)).rejects.toEqual(code('not_found'))
+        }
+        expect([...(await a.listDefects()), ...(await admin.adminDefects())].map((d) => d.id)).not.toContain(defectA)
+        expect((await admin.adminSummary()).unit).not.toEqual(counts.unit)
+        expect((await a.listDeleted()).map((d) => d.id)).toEqual([defectA])
+        await a.restoreDefect(defectA)
+        expect(await a.getDefect(defectA)).toEqual(before)
+        expect((await admin.adminSummary()).unit).toEqual(counts.unit)
+        expect((await admin.adminLogs()).slice(0, 2).map((log) => log.action)).toEqual(['글 되살리기', '글 삭제'])
+      })
+      it('관리자는 세대 글과 공용부 글을 지우지 못한다', async () => {
+        for (const id of [world.ids.defectA, world.ids.commonApproved, world.ids.commonPending, world.ids.typeByB]) {
+          await expect(admin.deleteDefect(id)).rejects.toEqual(code('not_found'))
+          await expect(a.getDefect(id)).resolves.toBeTruthy()
+        }
+      })
+      it('관리자와 다른 호수는 지운 글을 보거나 되살리지 못한다', async () => {
+        await a.deleteDefect(world.ids.defectA)
+        await a.deleteDefect(world.ids.commonPending)
+        for (const other of [admin, b, world.as('otherType')]) {
+          expect(await other.listDeleted()).toEqual([])
+          for (const id of [world.ids.defectA, world.ids.commonPending]) await expect(other.restoreDefect(id)).rejects.toEqual(code('not_found'))
+        }
+      })
+      it('지운 글은 고치거나 승인할 수 없고, 사진을 다른 글에 옮길 수 없다', async () => {
+        await a.deleteDefect(world.ids.defectA)
+        await a.deleteDefect(world.ids.commonPending)
+        await expect(a.updateDefect(world.ids.defectA, input())).rejects.toEqual(code('not_found'))
+        await expect(a.setDefectStatus(world.ids.defectA, 'done')).rejects.toEqual(code('not_found'))
+        await expect(admin.adminReviewCommon(world.ids.commonPending, 1, true, '')).rejects.toEqual(code('not_found'))
+        await expect(a.createDefect(input({ photos: [{ id: world.ids.photoA, kind: 'far', mark: null }] }))).rejects.toEqual(code('invalid'))
+      })
+      it('공개된 공용부 글은 글쓴이도 지우지 못하고, 되살린 글은 승인 상태가 바뀌지 않는다', async () => {
+        await expect(a.deleteDefect(world.ids.commonApproved)).rejects.toEqual(code('not_found'))
+        await a.deleteDefect(world.ids.commonPending)
+        await a.restoreDefect(world.ids.commonPending)
+        await expect(a.getDefect(world.ids.commonPending)).resolves.toMatchObject({ review: 'pending' })
+        await expect(b.getDefect(world.ids.commonPending)).rejects.toEqual(code('not_found'))
+      })
+      it('지운 글의 번호를 새 글에 다시 쓰지 않는다', async () => {
+        const id = await a.createDefect(input())
+        const { no } = await a.getDefect(id)
+        await a.deleteDefect(id)
+        expect((await a.getDefect(await a.createDefect(input()))).no).toBe(no + 1)
+      })
+      it('이사 나간 사람은 지운 글을 되살리지 못한다', async () => {
+        await b.deleteDefect(world.ids.defectB)
+        await admin.adminMoveOutMember(world.uid.residentB, '이사')
+        await expect(b.restoreDefect(world.ids.defectB)).rejects.toEqual(code('forbidden'))
       })
     })
 

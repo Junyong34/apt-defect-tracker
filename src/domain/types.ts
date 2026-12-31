@@ -67,6 +67,8 @@ export type Defect = DefectInput & {
   createdOn: string
   updatedOn: string
   doneOn: string | null
+  /** 지운 날. 30일 동안만 되살릴 수 있고, 그동안에도 목록, 상세, 사진 어디에도 나오지 않는다. */
+  deletedOn: string | null
 }
 
 export type UnitLabel = { dong: number; ho: number }
@@ -78,6 +80,7 @@ export type DefectView = Omit<Defect, 'authorUid' | 'unitId' | 'sameUnitIds'> & 
   isMine: boolean
   canEdit: boolean
   canSetStatus: boolean
+  canDelete: boolean
   /** 같은 하자가 있는 세대 수(글쓴이 포함). 타입 글이 아니면 0 */
   households: number
   isMarkedSame: boolean
