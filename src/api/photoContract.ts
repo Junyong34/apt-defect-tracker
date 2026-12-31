@@ -1,35 +1,25 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_WAITING_PHOTOS } from '../domain/validate'
 import { commonInput, input, type DefectWorld, type defectRules } from './defectContract'
+import type { floorplanRules } from './floorplanContract'
 import { code, describeRules, type memberRules, type Rule } from './memberContract'
 import type { Api } from './types'
 
 export type PhotoWorld = Omit<DefectWorld, 'ids'> & { ids: DefectWorld['ids'] & Record<'photoA' | 'photoB' | 'pendingPhoto' | 'typePhoto', string> }
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
-/** 크기 정보만 든 JPEG */
-const planJpeg = (width: number, height: number) => {
-  const bytes = [0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0]
-  return new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' })
-}
 /** 나머지 기능 전부. 새 기능을 어느 규칙에도 적지 않으면 여기서 타입 검사가 실패한다. */
-const rules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules>]: Rule<PhotoWorld> } = {
-  floorplan: { needs: 'member', call: (api) => api.floorplan('74A') },
+const rules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules | keyof typeof floorplanRules>]: Rule<PhotoWorld> } = {
   uploadPhoto: { needs: 'resident', call: (api) => api.uploadPhoto(jpeg()) },
   listWaitingPhotos: { needs: 'resident', call: (api) => api.listWaitingPhotos() },
   dropWaitingPhotos: { needs: 'resident', call: (api) => api.dropWaitingPhotos([]) },
   photoUrl: { needs: 'resident', call: (api, { ids }) => api.photoUrl(ids.photoA) },
-  adminFloorplans: { needs: 'superAdmin', call: (api) => api.adminFloorplans() },
-  adminSetFloorplan: { needs: 'superAdmin', call: async (api, world) => {
-    const { width, height } = (await world.as('superAdmin').floorplan('74A'))!
-    await api.adminSetFloorplan('74A', planJpeg(width, height), planJpeg(width, height))
-  } },
 }
 
-/** 사진과 도면에 대한 약속. 파일을 둘 곳(R2)을 붙이기 전이라 초안용 가짜 서버로만 돌린다. 붙이면 실제 서버에도 돌려야 한다. */
+/** 사진에 대한 약속. 파일을 둘 곳(R2)을 붙이기 전이라 초안용 가짜 서버로만 돌린다. 붙이면 실제 서버에도 돌려야 한다. */
 export function describePhotoContract(name: string, createWorld: () => PhotoWorld | Promise<PhotoWorld>) {
-  describe(`${name}: 사진과 도면 권한 약속`, () => {
-    describeRules(rules, createWorld, ({ as }) => Promise.all([as('superAdmin').adminDefects(), as('admin').adminCommon(), as('superAdmin').adminLogs(), as('superAdmin').adminFloorplans()]))
+  describe(`${name}: 사진 권한 약속`, () => {
+    describeRules(rules, createWorld, ({ as }) => Promise.all([as('superAdmin').adminDefects(), as('admin').adminCommon(), as('superAdmin').adminLogs()]))
 
     let world: PhotoWorld
     let a: Api
@@ -141,21 +131,6 @@ export function describePhotoContract(name: string, createWorld: () => PhotoWorl
       it.each(['adminSuspendMember', 'adminMoveOutMember'] as const)('%s 뒤에는 사진도 막힌다', async (action) => {
         await admin[action](world.uid.residentB, '사유')
         await expect(b.photoUrl(world.ids.photoB)).rejects.toEqual(code('forbidden'))
-      })
-    })
-
-    describe('도면', () => {
-      it('하자 위치가 어긋날 도면이나 JPEG이 아닌 파일로는 바꾸지 못한다', async () => {
-        const { width, height } = (await a.floorplan('74A'))!
-        const good = planJpeg(width, height)
-        const svg = new Blob(['<svg onload=alert(1)>'], { type: 'image/jpeg' })
-        const bad: [Blob, Blob][] = [[good, planJpeg(width, height + 9)], [planJpeg(width, height * 2), planJpeg(width, height * 2)], [svg, good], [good, svg], [jpeg(), jpeg()]]
-        const before = await boss.adminFloorplans()
-        for (const [image, mirrored] of bad) await expect(boss.adminSetFloorplan('74A', image, mirrored)).rejects.toEqual(code('invalid'))
-        expect(await boss.adminFloorplans()).toEqual(before)
-        await boss.adminSetFloorplan('74A', good, good)
-        const after = await a.floorplan('74A')
-        expect(after?.rooms).toEqual(before.find((row) => row.type === '74A')?.plan?.rooms)
       })
     })
   })

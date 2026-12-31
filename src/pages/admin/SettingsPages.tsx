@@ -173,7 +173,7 @@ export function UnitsPage() {
   )
 }
 
-const PLAN_SIDE = 2000
+const PLAN_SIDE = 1600
 
 function PlanDialog({ type, onDone, onClose }: { type: PlanType; onDone: () => void; onClose: () => void }) {
   const api = useApi()
@@ -263,7 +263,7 @@ export function FloorplansPage() {
                   <Banner status="info" title="아직 도면이 없습니다" description="기본 방향과 좌우 반전 그림을 올려 주세요." />
                 )}
                 {plan && plan.rooms.length === 0 && (
-                  <Banner status="info" title="방 위치가 아직 없습니다" description="그림은 있지만 어디가 거실인지 정하지 않아, 이 타입의 집은 아직 하자를 등록할 수 없습니다." />
+                  <Banner status="info" title="방 위치가 아직 없습니다" description="그림은 있지만 어디가 거실인지 정하지 않았습니다. 이 타입의 집은 도면에 위치를 찍은 뒤 공간을 목록에서 직접 고릅니다." />
                 )}
                 {isUploading && (
                   <PlanDialog

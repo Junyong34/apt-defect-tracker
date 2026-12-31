@@ -129,11 +129,12 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   const [isSaving, setIsSaving] = useState(false)
   const update = (change: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...change }))
   const isUnit = scope !== 'common'
+  const hasRooms = Boolean(plan?.rooms.length)
   // 도면에 방 위치가 없으면 모든 공간에서 고른다. 그렇게 등록한 뒤 도면이 생겨도 원래 고른 이름은 남긴다.
-  const spaces = [...new Set([...(plan?.rooms.length ? plan.rooms.map((room) => room.name) : UNIT_SPACES), ...(initial ? [initial.space] : [])])]
+  const spaces = [...new Set([...(plan && hasRooms ? plan.rooms.map((room) => room.name) : UNIT_SPACES), ...(initial ? [initial.space] : [])])]
 
   const errors: Record<StepKey, Record<string, string>> = {
-    where: { space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : plan ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.' },
+    where: { space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.' },
     what: {
       part: draft.part ? '' : '부위를 골라 주세요.',
       symptom: draft.symptom ? '' : '증상을 골라 주세요.',
@@ -160,7 +161,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   }
 
   const pickOnPlan = (point: Point) => {
-    const space = plan && roomAt(plan, point)
+    if (!plan) return
+    // 방 위치가 없는 도면에서는 위치만 찍고 공간은 목록에서 고른다.
+    if (!hasRooms) return update({ pin: point })
+    const space = roomAt(plan, point)
     if (space) update({ space, pin: point })
   }
 
@@ -226,7 +230,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
           {isUnit && plan && (
             <VStack gap={2}>
               <Text color="secondary">
-                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : '도면에서 하자가 있는 곳을 누르세요. 공간은 자동으로 선택됩니다.'}
+                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : `도면에서 하자가 있는 곳을 누르세요. ${hasRooms ? '공간은 자동으로 선택됩니다.' : '공간은 아래 목록에서 골라 주세요.'}`}
               </Text>
               <Card padding={0}>
                 <FloorPlan
@@ -234,12 +238,12 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
                   mirrored={mirrored}
                   label="하자 위치를 고르는 도면"
                   selectedRoom={draft.space}
-                  isZoomed={draft.space !== ''}
+                  isZoomed={hasRooms && draft.space !== ''}
                   onPick={pickOnPlan}
                   pins={draft.pin ? [{ id: 'new', no: 0, status: 'open', at: draft.pin, label: '새 하자' }] : []}
                 />
               </Card>
-              {draft.space && (
+              {hasRooms && draft.space && (
                 <HStack>
                   <Button label="전체 도면 보기" size="sm" onClick={() => update({ space: '', pin: null })} />
                 </HStack>
@@ -255,7 +259,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
               placeholder="목록에서 고르기"
               options={spaces}
               value={draft.space || undefined}
-              onChange={(space) => update({ space: space ?? '', pin: null })}
+              onChange={(space) => update({ space: space ?? '', ...(hasRooms && { pin: null }) })}
               status={errorOf('where', 'space') ? { type: 'error', message: errorOf('where', 'space') } : undefined}
             />
           ) : (

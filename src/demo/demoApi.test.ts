@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { describeDefectContract } from '../api/defectContract'
+import { describeFloorplanContract } from '../api/floorplanContract'
 import { describeMemberContract, type Who } from '../api/memberContract'
 import { describePhotoContract, type PhotoWorld } from '../api/photoContract'
 import { UNIT_SPACES } from '../domain/types'
@@ -44,6 +45,7 @@ const createWorld = (): PhotoWorld => {
 
 describeMemberContract('초안용 가짜 서버', createWorld)
 describeDefectContract('초안용 가짜 서버', createWorld)
+describeFloorplanContract('초안용 가짜 서버', createWorld)
 describePhotoContract('초안용 가짜 서버', createWorld)
 
 it('도면의 방 이름은 모두 등록할 수 있는 공간이다', () => {
@@ -52,7 +54,7 @@ it('도면의 방 이름은 모두 등록할 수 있는 공간이다', () => {
 
 /** 사진을 서버에 붙일 때 하나씩 실제 시험으로 바꾼다. 회원과 하자 글은 supabase/tests에서 이미 시험한다. */
 describe('사진을 서버에 붙인 뒤 반드시 채울 시험', () => {
-  it.todo('사진과 도면 권한 약속(photoContract.ts)을 로컬 서버에 그대로 돌린다')
+  it.todo('사진 권한 약속(photoContract.ts)을 로컬 서버에 그대로 돌린다')
   it.todo('등록하지 않은 /api 주소는 기본 거부한다')
   it.todo('사진 저장소 주소로 직접 열 수 없고 사진은 서버의 권한 검사를 지나야만 나온다')
   it.todo('사진과 개인 자료 응답은 공용 캐시에 남지 않는다(Cache-Control: private, no-store)')

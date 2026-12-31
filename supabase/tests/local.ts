@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { execFileSync } from 'node:child_process'
 import postgres from 'postgres'
 import type { DefectWorld } from '../../src/api/defectContract'
+import { planBytes } from '../../src/api/floorplanContract'
 import type { Who } from '../../src/api/memberContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 
@@ -60,10 +61,13 @@ async function createAccounts() {
 export async function createWorld(): Promise<DefectWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
   const all = await (accounts ??= createAccounts())
   const ids = await sql.begin(async (tx) => {
-    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes`
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans`
     await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
       (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
       (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`
+    const plan = Buffer.from(planBytes(800, 500))
+    await tx`insert into private.floorplans (plan_type, width, height, view, rooms, image, mirrored_image)
+      values ('74A', 800, 500, '[0, 0, 800, 500]', '[{"name": "거실", "rects": [[440, 120, 640, 490]]}]', ${plan}, ${plan})`
     for (const [who, person] of Object.entries(people) as [string, Person][]) {
       const [dong, ho] = person.unit ?? [null, null]
       const request = person.request ? { dong: person.request[0], ho: person.request[1], planType: '74A', mirrored: false } : null

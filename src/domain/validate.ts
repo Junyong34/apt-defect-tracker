@@ -19,7 +19,7 @@ export const MAX_PICKED_PHOTOS = MAX_PHOTOS - 1
 /** 미리 올려 두고 아직 하자에 붙이지 않은 사진. 한 사람 기준 */
 export const MAX_WAITING_PHOTOS = 60
 export const MAX_PHOTO_BYTES = 2_000_000
-export const MAX_PLAN_BYTES = 5_000_000
+export const MAX_PLAN_BYTES = 1_000_000
 export const MAX_NOTE = 1000
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

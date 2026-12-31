@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { PLAN_TYPES, type PlanType } from '../domain/types'
+import { PLAN_TYPES, type Floorplan, type PlanType } from '../domain/types'
 import { ApiError, type ApiErrorCode } from './ApiError'
+import { readPlanImages, savePlanImages, type PlanImages } from './floorplanCache'
 import type { Api, Me } from './types'
 
 /** supabase/migrations의 함수가 내는 코드. 나머지 오류에는 SQL이 섞일 수 있어 내용을 화면에 옮기지 않는다. */
@@ -22,7 +23,15 @@ function toApiError({ code, message }: { code: string; message: string }): ApiEr
   return new ApiError('unavailable', '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
 }
 
-const notReady = () => Promise.reject(new ApiError('unavailable', '사진과 도면은 아직 연결하지 않았습니다.'))
+const notReady = () => Promise.reject(new ApiError('unavailable', '사진은 아직 연결하지 않았습니다.'))
+
+const jpegUrl = (base64: string) => `data:image/jpeg;base64,${base64}`
+async function toBase64(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await new Response(file).arrayBuffer())
+  let text = ''
+  for (let at = 0; at < bytes.length; at += 8192) text += String.fromCharCode(...bytes.subarray(at, at + 8192))
+  return btoa(text)
+}
 
 type Watch = {
   /** 내 정보를 읽을 때마다 부른다. */
@@ -42,6 +51,20 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Wa
     const failure = toApiError(error)
     if (name !== 'me' && (failure.code === 'forbidden' || failure.code === 'unauthenticated')) onDenied?.()
     throw failure
+  }
+
+  const floorplan = async (type: PlanType): Promise<Floorplan | null> => {
+    const saved = await readPlanImages(type)
+    const found = await call<(Omit<Floorplan, 'image' | 'mirroredImage'> & { version: string } & Partial<PlanImages>) | null>('floorplan', {
+      plan_type: type,
+      known: saved?.version ?? null,
+    })
+    if (!found) return null
+    const { version, image, mirroredImage, ...plan } = found
+    // 그림이 빠진 답은 받아 둔 것이 지금 도면과 같다는 뜻이다.
+    const images = image && mirroredImage ? { version, image, mirroredImage } : saved
+    if (images && images !== saved) await savePlanImages(type, images)
+    return { ...plan, image: images && jpegUrl(images.image), mirroredImage: images && jpegUrl(images.mirroredImage) }
   }
 
   return {
@@ -91,13 +114,18 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Wa
     adminDefects: () => call('admin_defects'),
     adminStats: () => call('admin_stats'),
 
-    // 아래는 사진과 도면 파일을 둘 곳(R2)을 만든 뒤 연결한다. 화면은 PhotosReadyContext를 보고 사진 단계를 감춘다.
-    floorplan: async () => null,
-    adminFloorplans: async () => PLAN_TYPES.map((type) => ({ type, plan: null })),
+    floorplan,
+    adminFloorplans: async () => {
+      const registered = await call<PlanType[]>('admin_floorplans')
+      return Promise.all(PLAN_TYPES.map(async (type) => ({ type, plan: registered.includes(type) ? await floorplan(type) : null })))
+    },
+    adminSetFloorplan: async (type, image, mirroredImage) =>
+      call('admin_set_floorplan', { plan_type: type, image: await toBase64(image), mirrored_image: await toBase64(mirroredImage) }),
+
+    // 아래는 사진 파일을 둘 곳(R2)을 만든 뒤 연결한다. 화면은 PhotosReadyContext를 보고 사진 단계를 감춘다.
     listWaitingPhotos: async () => [],
     uploadPhoto: notReady,
     dropWaitingPhotos: notReady,
     photoUrl: notReady,
-    adminSetFloorplan: notReady,
   }
 }
