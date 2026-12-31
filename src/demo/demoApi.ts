@@ -1,7 +1,7 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, Me, MemberRow } from '../api/types'
 import { lineOf, roleLabel, todayInSeoul, unitName } from '../domain/format'
-import { canEdit, canMarkSame, canRead, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
+import { canDelete, canEdit, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
@@ -54,6 +54,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       isMine: authorUid === actor.uid,
       canEdit: canEdit(actor, target),
       canSetStatus: canSetStatus(actor, target),
+      canDelete: canDelete(actor, target),
       households: defect.scope === 'type' ? new Set([unitId, ...sameUnitIds]).size : 0,
       isMarkedSame: actor.unitId !== null && sameUnitIds.includes(actor.unitId),
       canMarkSame: canMarkSame(actor, target),
@@ -65,6 +66,8 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     if (!defect || !canRead(asActor(actor), defect)) throw notFound()
     return defect
   }
+
+  const nameOf = (defect: Defect) => `${defect.scope === 'unit' ? unitName(unitOf(defect.unitId)!) : defect.planType ? `${defect.planType} 타입` : '공용부'} ${defect.no}번`
 
   const list = (actor: Member, matches: (defect: Defect) => boolean) =>
     db.defects
@@ -114,6 +117,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       createdOn: today,
       updatedOn: today,
       doneOn: null,
+      deletedOn: null,
     })
     return id
   }
@@ -130,7 +134,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
   }
 
   const countByStatus = (scope: Scope): Record<Status, number> => {
-    const rows = db.defects.filter((d) => d.scope === scope && (scope === 'unit' || d.review === 'approved'))
+    const rows = db.defects.filter((d) => d.deletedOn === null && d.scope === scope && (scope === 'unit' || d.review === 'approved'))
     const count = (status: Status) => rows.filter((d) => d.status === status).length
     return { open: count('open'), doing: count('doing'), done: count('done') }
   }
@@ -138,7 +142,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
   const countOpenByTrade = () => {
     const counts = new Map<string, number>()
     for (const d of db.defects) {
-      if (d.status === 'done' || d.scope === 'type' || (d.scope === 'common' && d.review !== 'approved')) continue
+      if (d.deletedOn !== null || d.status === 'done' || d.scope === 'type' || (d.scope === 'common' && d.review !== 'approved')) continue
       counts.set(d.trade, (counts.get(d.trade) ?? 0) + 1)
     }
     return [...counts].map(([trade, count]) => ({ trade, count })).sort((a, b) => b.count - a.count)
@@ -221,6 +225,28 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         if (defect.scope !== 'unit') Object.assign(defect, { review: 'pending', reviewReason: '', sameUnitIds: [] })
       },
     },
+    deleteDefect: {
+      needs: 'resident',
+      run: async (actor, id) => {
+        const defect = readable(actor, id)
+        if (!canDelete(asActor(actor), defect)) throw notFound()
+        defect.deletedOn = todayInSeoul()
+        log(actor, '글 삭제', nameOf(defect))
+      },
+    },
+    listDeleted: {
+      needs: 'resident',
+      run: async (actor) => db.defects.filter((d) => canRestore(asActor(actor), d, todayInSeoul())).map((d) => toView(actor, d)),
+    },
+    restoreDefect: {
+      needs: 'resident',
+      run: async (actor, id) => {
+        const defect = db.defects.find((d) => d.id === id)
+        if (!defect || !canRestore(asActor(actor), defect, todayInSeoul())) throw notFound()
+        defect.deletedOn = null
+        log(actor, '글 되살리기', nameOf(defect))
+      },
+    },
     setDefectStatus: {
       needs: 'resident',
       run: async (actor, id, status, donePhotoId) => {
@@ -237,7 +263,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         defect.status = status
         defect.doneOn = status === 'done' ? todayInSeoul() : null
         defect.updatedOn = todayInSeoul()
-        log(actor, `처리 상태: ${status}`, `${defect.scope === 'unit' ? unitName(unitOf(defect.unitId)!) : '공용부'} ${defect.no}번`)
+        log(actor, `처리 상태: ${status}`, nameOf(defect))
       },
     },
     uploadPhoto: {
@@ -264,7 +290,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'admin',
       run: async () => ({
         waitingMembers: db.members.filter((m) => m.emailVerified && m.unitRequest && (m.approval === 'pending' || m.approval === 'approved')).length,
-        waitingCommon: db.defects.filter((d) => d.review === 'pending').length,
+        waitingCommon: db.defects.filter((d) => d.review === 'pending' && d.deletedOn === null).length,
         unit: countByStatus('unit'),
         common: countByStatus('common'),
         photoBytes: db.photos.length * 550_000,
@@ -371,7 +397,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const reason = isApproved ? '' : requireReason(rawReason)
         const wasPublic = defect.review === 'approved'
         Object.assign(defect, { review: isApproved ? 'approved' : 'rejected', reviewReason: reason })
-        log(actor, isApproved ? '공용부 글 승인' : wasPublic ? '공용부 글 공개 취소' : '공용부 글 반려', `${defect.planType ? `${defect.planType} 타입` : '공용부'} ${defect.no}번`, reason)
+        log(actor, isApproved ? '공용부 글 승인' : wasPublic ? '공용부 글 공개 취소' : '공용부 글 반려', nameOf(defect), reason)
       },
     },
     adminUnits: { needs: 'admin', run: async () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho) },

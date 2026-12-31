@@ -1,6 +1,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Grid } from '@astryxdesign/core/Grid'
+import { Link } from '@astryxdesign/core/Link'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
@@ -99,6 +100,9 @@ export function MyPostsPage() {
       <QueryView query={query}>
         {(defects) => <DefectList defects={defects} showReview hrefOf={hrefOf} emptyTitle="올린 글이 없습니다" />}
       </QueryView>
+      <Text>
+        <Link href={paths.defectsDeleted}>지운 글 보기</Link>
+      </Text>
     </CommonFrame>
   )
 }

@@ -1,6 +1,8 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
+import { Link } from '@astryxdesign/core/Link'
 import { HStack } from '@astryxdesign/core/Stack'
+import { Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '../../api/context'
@@ -41,6 +43,9 @@ export function DefectsPage() {
               emptyTitle={defects.length ? '조건에 맞는 하자가 없습니다' : '아직 등록한 하자가 없습니다'}
               emptyDescription={defects.length ? '다른 상태나 공간을 골라 보세요.' : '사진과 위치를 남겨 두면 리포트로 출력할 수 있습니다.'}
             />
+            <Text>
+              <Link href={paths.defectsDeleted}>지운 글 보기</Link>
+            </Text>
           </>
         )}
       </QueryView>
