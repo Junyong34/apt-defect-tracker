@@ -10,6 +10,7 @@ import {
   type PhotoRef,
   type Point,
   type Scope,
+  type UnitLabel,
   type UnitRequest,
 } from './types'
 
@@ -102,6 +103,19 @@ export function parseUnitRequest(raw: unknown): UnitRequest {
     planType: raw.planType === null ? null : oneOf(PLAN_TYPES, raw.planType, '평면 타입'),
     mirrored: typeof raw.mirrored === 'boolean' ? raw.mirrored : null,
   }
+}
+
+const easyPins = ['112233', '223344', '123321', '147258', '258369', '159357', '159753', '258456']
+
+/** 남이 먼저 넣어 볼 만한 간편번호. DB의 private.is_weak_pin과 같아야 한다. */
+export function isWeakPin(pin: string, { dong, ho }: UnitLabel): boolean {
+  return (
+    /^(\d)\1{5}$|^(\d\d)\2\2$|^(\d{3})\3$/.test(pin) ||
+    '012345678901234'.includes(pin) ||
+    '987654321098765'.includes(pin) ||
+    easyPins.includes(pin) ||
+    [dong, ho].some((number) => number > 99 && pin.includes(String(number)))
+  )
 }
 
 export function requireReason(raw: unknown): string {

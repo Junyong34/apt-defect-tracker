@@ -136,7 +136,7 @@ export function DirectionStep({ planType, onSubmit }: { planType: PlanType | nul
           <VStack gap={4}>
             <VStack gap={1}>
               <Heading level={2}>도면은 관리자가 확인합니다</Heading>
-              <Text color="secondary">{planType ? `${planType} 도면이 아직 없습니다.` : '평면 타입을 모르면 도면을 고를 수 없습니다.'} 이대로 신청해도 됩니다.</Text>
+              <Text color="secondary">{planType ? `${planType} 도면을 지금은 보여드릴 수 없습니다.` : '평면 타입을 모르면 도면을 고를 수 없습니다.'} 이대로 신청해도 됩니다.</Text>
             </VStack>
             <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={() => onSubmit(null)} />
           </VStack>

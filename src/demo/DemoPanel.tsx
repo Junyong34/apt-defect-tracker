@@ -19,6 +19,8 @@ const GUEST = 'guest'
 const guest = [
   ['로그인', paths.login],
   ['가입 신청', paths.signup],
+  ['빠른 가입', paths.signupQuick],
+  ['이메일로 가입', paths.signupEmail],
   ['비밀번호 재설정', paths.resetPassword],
 ]
 const resident = [

@@ -6,7 +6,7 @@ export type Account = { approval: Approval; role: Role }
 export type Session =
   | { status: 'loading' }
   | { status: 'signedOut' }
-  | { status: 'signedIn'; email: string | null; emailVerified: boolean; /** 가입하고 아직 비밀번호를 정하지 않았다. */ needsPassword?: boolean; account: Account }
+  | { status: 'signedIn'; email: string | null; emailVerified: boolean; /** 가입하고 아직 비밀번호를 정하지 않았다. */ needsPassword?: boolean; /** 이메일과 비밀번호가 없는 빠른 가입 */ isQuick?: boolean; account: Account }
 
 export type Area = 'guest' | 'verify' | 'password' | 'pending' | 'resident' | 'admin' | 'superAdmin'
 
@@ -34,7 +34,7 @@ export function resolveAccess(session: Session, area: Area): Access {
   const home = homeOf(session)
   if (home.area === area) return { kind: 'allow' }
   // 재설정 메일의 링크를 누르면 로그인된 채로 비밀번호 화면에 온다. 승인 상태와 상관없이 연다.
-  if (area === 'password' && session.status === 'signedIn' && session.emailVerified) return { kind: 'allow' }
+  if (area === 'password' && session.status === 'signedIn' && session.emailVerified && !session.isQuick) return { kind: 'allow' }
   // 승인된 사람은 자기보다 낮은 단계의 화면도 본다. 높은 단계의 화면은 있다는 사실도 알리지 않는다.
   const [own, wanted] = [approvedAreas.indexOf(home.area), approvedAreas.indexOf(area)]
   if (own >= 0 && wanted >= 0) return { kind: own > wanted ? 'allow' : 'notFound' }

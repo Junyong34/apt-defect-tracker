@@ -13,6 +13,8 @@ export const useApi = () => use(ApiContext)
 export const unavailableAuth: AuthActions = {
   signIn: notReady,
   signUp: notReady,
+  quickSignUp: notReady,
+  quickSignIn: notReady,
   resetPassword: notReady,
   resendEmail: notReady,
   setPassword: notReady,

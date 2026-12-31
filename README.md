@@ -35,6 +35,7 @@ npx supabase db query --remote -f floorplans-74A.sql   # 도면과 방 위치. �
 대시보드의 Authentication에서 확인할 것:
 
 - Sign In / Providers > Email: Confirm email 켜기, Minimum password length 10, Secure password change 켜기. 이메일 인증을 끄면 남의 이메일로도 가입할 수 있다.
+- Sign In / Providers > Allow anonymous sign-ins: 켜기. 빠른 가입이 기기마다 익명 로그인을 하나씩 만든다. 꺼 두면 빠른 가입만 "준비 중"이라고 나오고 이메일 가입은 그대로 된다.
 - URL Configuration: Site URL은 사이트 주소, Redirect URLs에 `<사이트 주소>/new-password`와 개발용 `http://localhost:5173/new-password`.
 - SMTP: 기본 메일은 시간당 2통이고 팀원에게만 간다. 입주민을 받기 전에 별도 메일 발송 서비스를 연결한다.
 
@@ -43,6 +44,16 @@ npx supabase db query --remote -f floorplans-74A.sql   # 도면과 방 위치. �
 ```bash
 npx supabase db query --remote "select private.first_super_admin('이메일')"
 ```
+
+## 빠른 가입
+
+이메일 없이 동·호수, 카페 닉네임, 간편번호 6자리로 가입한다. 신청하면 나오는 신청번호를 입주민이 카페에 댓글로 남기고, 관리자가 맞춰 본 뒤 승인한다(`supabase/migrations/20261231190000_quick_join.sql`).
+
+- 기기마다 Supabase 익명 로그인으로 세션을 만들고, DB 함수가 그 기기를 회원에게 연결한다. 연결되지 않은 익명 세션은 아무것도 하지 못한다. 간편번호를 Supabase 비밀번호로 쓰면 로그인 API에 직접 넣어 보며 시도 제한을 피할 수 있어 그렇게 하지 않는다.
+- 한 회원에 15분에 5번, 하루에 10번, 한 접속 주소에서 한 시간에 20번까지 틀릴 수 있다. 막혀도 이미 로그인한 기기는 그대로 쓴다.
+- 번호를 잊으면 같은 동·호수와 닉네임으로 다시 신청한다. 승인하면 번호만 바뀌고 전에 쓰던 기기는 모두 로그아웃된다.
+- 빠른 가입 회원은 관리자가 될 수 없다.
+- 사용자를 정리한다고 Supabase의 익명 사용자를 지우면 그 기기는 로그아웃된다.
 
 ## 사진 저장소 (Cloudflare R2)
 

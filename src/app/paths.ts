@@ -1,7 +1,10 @@
 /** 주소는 계획문서의 '화면별 URL'을 따른다. 코드에서는 항상 이 상수를 쓴다. */
 export const paths = {
   login: '/login',
+  /** 가입 방법을 고른다. */
   signup: '/signup',
+  signupQuick: '/signup/quick',
+  signupEmail: '/signup/email',
   resetPassword: '/reset-password',
   newPassword: '/new-password',
   verifyEmail: '/verify-email',

@@ -27,12 +27,12 @@ export function SignupPage() {
   const funnel = useFunnel<Steps>({ id: 'signup', initial: { step: 'address', context: {} }, disableCleanup: true })
   return (
     <AuthCard
-      title="가입 신청"
+      title="이메일로 가입"
       description="이메일을 인증하면 비밀번호와 우리 집 도면을 정하고, 관리자가 확인한 뒤 승인합니다."
       maxWidth={480}
       footer={
         <Text>
-          이미 가입했나요? <Link href={paths.login}>로그인</Link>
+          이메일이 어렵다면 <Link href={paths.signupQuick}>카페 닉네임으로 빠른 가입</Link>
         </Text>
       }
     >

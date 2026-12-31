@@ -10,7 +10,7 @@ import { useQuery } from '../../api/context'
 import type { MemberRow } from '../../api/types'
 import { paths } from '../../app/paths'
 import { useCanOpen } from '../../auth/useCanOpen'
-import { approvalLabel, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
+import { approvalLabel, contactOf, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
 
 export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantSuper' | 'grantAdmin' | 'revokeAdmin'
 
@@ -23,7 +23,7 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
     <Dialog isOpen onOpenChange={onClose} width={560}>
       <Layout
         height="auto"
-        header={<DialogHeader title={`${member.name} (${member.relation})`} subtitle={member.email} onOpenChange={onClose} />}
+        header={<DialogHeader title={`${member.name} (${member.relation})`} subtitle={contactOf(member)} onOpenChange={onClose} />}
         content={
           <LayoutContent>
             <VStack gap={5}>
@@ -45,6 +45,7 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
                 <MetadataListItem label="같은 호수 사람">{member.sameUnitNames.join(', ') || '없음'}</MetadataListItem>
                 <MetadataListItem label="마지막 신청일">{shortDate(member.requestedOn)}</MetadataListItem>
               </MetadataList>
+              {isSuper && member.quickCode && <Text color="secondary">빠른 가입 회원은 관리자로 지정할 수 없습니다. 이메일로 가입한 계정만 됩니다.</Text>}
               {!member.canManage && <Text color="secondary">관리자와 최고 관리자의 권한은 최고 관리자만 바꿉니다.</Text>}
               {isSuper && <VStack gap={2}>
                 <Heading level={3}>이력</Heading>
@@ -62,8 +63,8 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
           member.canManage && (isApproved || member.approval === 'suspended') && (
             <LayoutFooter>
               <HStack gap={2} hAlign="end" wrap="wrap">
-                {isSuper && isApproved && member.role !== 'superAdmin' && <Button label="최고 관리자로 지정" variant="permission" onClick={() => onAction('grantSuper')} />}
-                {isSuper && isApproved && member.role !== 'admin' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
+                {isSuper && isApproved && !member.quickCode && member.role !== 'superAdmin' && <Button label="최고 관리자로 지정" variant="permission" onClick={() => onAction('grantSuper')} />}
+                {isSuper && isApproved && !member.quickCode && member.role !== 'admin' && <Button label="관리자로 지정" variant="permission" onClick={() => onAction('grantAdmin')} />}
                 {isSuper && isApproved && member.role !== 'resident' && <Button label="일반으로 변경" variant="permission" onClick={() => onAction('revokeAdmin')} />}
                 {member.unit && <Button label="이사 처리" variant="permission" onClick={() => onAction('moveOut')} />}
                 {isApproved ? (

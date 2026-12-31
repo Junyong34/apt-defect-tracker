@@ -1,4 +1,4 @@
-import type { Approval, DefectInput, PhotoKind, Review, Role, Status, UnitLabel } from './types'
+import type { Approval, DefectInput, Member, PhotoKind, Review, Role, Status, UnitLabel } from './types'
 
 export const statusLabel: Record<Status, string> = { open: '미처리', doing: '처리 중', done: '완료' }
 export const isStatus = (value: string | null): value is Status => value === 'open' || value === 'doing' || value === 'done'
@@ -11,6 +11,9 @@ export const approvalLabel: Record<Approval, string> = {
   rejected: '반려',
   suspended: '정지',
 }
+
+/** 이름 아래에 적어 사람을 구분하는 값 */
+export const contactOf = ({ email, quickCode }: Pick<Member, 'email' | 'quickCode'>) => (quickCode ? `빠른 가입 · 신청번호 ${quickCode}` : (email ?? ''))
 
 export const unitName = (unit: UnitLabel) => `${unit.dong}동 ${unit.ho}호`
 /** 1203호와 1103호처럼 위아래로 이어진 호수는 평면이 같다. */

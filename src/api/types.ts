@@ -5,6 +5,8 @@ import type {
   LogEntry,
   Member,
   PlanType,
+  QuickInput,
+  Relation,
   Role,
   Status,
   Unit,
@@ -18,6 +20,8 @@ export type MemberRow = Me & {
   sameUnitNames: string[]
   /** 신청한 호수에 원래 저장된 값. 신청 내용과 다르면 관리자에게 알린다. */
   requestedUnit: Unit | null
+  /** 이미 있는 빠른 가입 회원과 호수·닉네임이 같다. 승인하면 그 회원의 간편번호가 바뀐다. */
+  resetsPin: boolean
   /** 보는 사람이 이 신청을 승인하거나 반려할 수 있는지 */
   canDecide: boolean
   /** 보는 사람이 이 회원을 정지하거나 이사 처리할 수 있는지 */
@@ -109,12 +113,16 @@ export type Api = {
   adminLogs(): Promise<LogEntry[]>
 }
 
-export type SignUpInput = { email: string; name: string; relation: Member['relation']; unit: UnitRequest }
+export type SignUpInput = { email: string; name: string; relation: Relation; unit: UnitRequest }
 
 export type AuthActions = {
   signIn(email: string, password: string): Promise<void>
   /** 비밀번호는 받지 않는다. 메일의 링크를 눌러 이메일의 주인임을 보인 뒤 정한다. */
   signUp(input: SignUpInput): Promise<void>
+  /** 이메일 없이 신청한다. 끝나면 이 기기는 로그인된 상태가 된다. */
+  quickSignUp(input: QuickInput): Promise<void>
+  /** 승인된 빠른 가입 회원이 다른 기기에서 로그인한다. */
+  quickSignIn(input: QuickInput): Promise<void>
   /** 인증 메일을 다시 보낸다. */
   resendEmail(email: string): Promise<void>
   setPassword(password: string): Promise<void>

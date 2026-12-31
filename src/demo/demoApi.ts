@@ -138,6 +138,13 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     if (!canDecideRequest(actor, member)) throw new ApiError('forbidden', '본인의 신청은 다른 관리자가 처리해야 합니다.')
   }
 
+  /** 이 신청과 호수, 닉네임이 같은 이미 승인된 빠른 가입 회원 */
+  const sameQuick = (member: Member) => {
+    const key = ({ name }: Member) => name.normalize('NFKC').replace(/\s/g, '').toLowerCase()
+    const unit = member.quickCode && member.unitRequest && findUnit(member.unitRequest)
+    return unit ? db.members.find((m) => m !== member && m.quickCode && m.unitId === unit.id && key(m) === key(member)) : undefined
+  }
+
   const liveDefects = (scope: Scope) => db.defects.filter((d) => d.deletedOn === null && d.scope === scope && (scope === 'unit' || d.review === 'approved'))
 
   const countByStatus = (rows: Defect[]): Record<Status, number> => {
@@ -164,7 +171,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         return { planType: unit.planType }
       },
     },
-    floorplan: { needs: 'member', run: async (_actor, type) => planOf(type) },
+    floorplan: { needs: 'member', run: async (actor, type) => (actor.quickCode && actor.approval !== 'approved' ? null : planOf(type)) },
 
     household: {
       needs: 'resident',
@@ -336,7 +343,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
               const unit = unitOf(other.unitId)
               return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
             })
-            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest), canDecide: canDecideRequest(actor, m), canManage: canManageMember(actor, m) }
+            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest), resetsPin: m.approval === 'pending' && Boolean(sameQuick(m)), canDecide: canDecideRequest(actor, m), canManage: canManageMember(actor, m) }
           }),
     },
     adminApproveMember: {
@@ -349,6 +356,14 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         if ((['dong', 'ho', 'planType', 'mirrored'] as const).some((key) => request[key] !== seen?.[key])) throw new ApiError('conflict', '검토하는 사이 신청 내용이 바뀌었습니다. 새 내용을 다시 확인해 주세요.')
         const unit = findUnit(request)
         if (!unit) throw new ApiError('conflict', '단지에 없는 동·호수입니다.')
+        const existing = sameQuick(member)
+        if (existing) {
+          if (member.approval === 'approved') throw new ApiError('conflict', '그 호수에 같은 닉네임의 회원이 이미 있습니다.')
+          if (existing.approval === 'suspended') throw new ApiError('conflict', '정지된 회원이 다시 낸 신청입니다. 정지를 먼저 해제해 주세요.')
+          db.members.splice(db.members.indexOf(member), 1)
+          log(actor, '간편번호 다시 정하기 승인', existing)
+          return
+        }
         // 신청한 사람이 고른 값으로 이미 확인된 평면을 바꾸지 않는다. 비어 있는 값만 채운다.
         unit.planType ??= request.planType
         if (!unit.isOrientationChecked && request.mirrored !== null) Object.assign(unit, { mirrored: request.mirrored, isOrientationChecked: true })
@@ -413,6 +428,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const reason = requireReason(rawReason)
         if (!Object.hasOwn(roleLabel, role)) throw new ApiError('invalid', '역할이 올바르지 않습니다.')
         if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원의 역할만 바꿀 수 있습니다.')
+        if (member.quickCode && role !== 'resident') throw new ApiError('conflict', '빠른 가입 회원은 관리자로 지정할 수 없습니다. 이메일로 가입한 계정을 지정해 주세요.')
         if (member.role === role) throw new ApiError('conflict', `이미 ${roleLabel[role]}입니다.`)
         assertNotLastSuperAdmin(member)
         log(actor, `역할 변경: ${roleLabel[member.role]} → ${roleLabel[role]}`, member, reason)
