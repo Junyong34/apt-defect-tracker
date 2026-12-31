@@ -14,7 +14,7 @@ const valid = {
   pin: { x: 0.5, y: 0.5 },
   photos: [],
 }
-const parse = (extra: object = {}, scope: 'unit' | 'common' = 'unit') => parseDefectInput({ ...valid, ...extra }, scope, ['거실'], today)
+const parse = (extra: object = {}, scope: 'unit' | 'common' = 'unit') => parseDefectInput({ ...valid, ...extra }, scope, today)
 const invalid = expect.objectContaining({ code: 'invalid' })
 const photo = (id: string, extra: object = {}) => ({ id, kind: 'far', mark: null, ...extra })
 
@@ -35,11 +35,11 @@ describe('하자 입력', () => {
     ['배열', []],
     ['문자열', 'x'],
   ])('%s은 거절한다', (_name, raw) => {
-    expect(() => parseDefectInput(raw, 'unit', ['거실'], today)).toThrow(invalid)
+    expect(() => parseDefectInput(raw, 'unit', today)).toThrow(invalid)
   })
 
   it.each<[string, object]>([
-    ['도면에 없는 공간', { space: '남의 집' }],
+    ['목록에 없는 공간', { space: '남의 집' }],
     ['없는 부위', { part: '__proto__' }],
     ['없는 증상', { symptom: 'x' }],
     ['부위에 맞지 않는 공종', { trade: '마루' }],

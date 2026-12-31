@@ -15,6 +15,7 @@ import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton
 import { useFunnel } from '@use-funnel/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { usePhotosReady } from '../../api/context'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
 import { PickedPhoto } from '../../components/PickedPhoto'
@@ -26,6 +27,7 @@ import {
   PARTS,
   SYMPTOMS,
   TRADES,
+  UNIT_SPACES,
   type DefectInput,
   type Floorplan,
   type Part,
@@ -56,9 +58,9 @@ type Props = {
   onSubmit: (input: DefectInput) => Promise<Destination | null>
 }
 
-const stepKeys = ['where', 'what', 'photos', 'check'] as const
-type StepKey = (typeof stepKeys)[number]
-const steps = ['위치', '내용', '사진', '확인']
+const allSteps = ['where', 'what', 'photos', 'check'] as const
+type StepKey = (typeof allSteps)[number]
+const stepLabels: Record<StepKey, string> = { where: '위치', what: '내용', photos: '사진', check: '확인' }
 type FunnelSteps = Record<StepKey, { draft?: Draft }>
 const UNKNOWN_TRADE = '잘 모름'
 
@@ -114,7 +116,10 @@ function Choice<T extends string>({ label, description, options, value, onChange
 export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
+  const photosReady = usePhotosReady()
+  const stepKeys = allSteps.filter((key) => photosReady || key !== 'photos')
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
+  const current = stepKeys[step]
   // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
   const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), photos: initialPhotos, ...initial, ...funnel.context.draft }))
   const navigate = useNavigate()
@@ -124,20 +129,23 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   const [isSaving, setIsSaving] = useState(false)
   const update = (change: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...change }))
   const isUnit = scope !== 'common'
+  const hasRooms = Boolean(plan?.rooms.length)
+  // 도면에 방 위치가 없으면 모든 공간에서 고른다. 그렇게 등록한 뒤 도면이 생겨도 원래 고른 이름은 남긴다.
+  const spaces = [...new Set([...(plan && hasRooms ? plan.rooms.map((room) => room.name) : UNIT_SPACES), ...(initial ? [initial.space] : [])])]
 
-  const errors = [
-    { space: draft.space ? '' : isUnit ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '장소를 골라 주세요.' },
-    {
+  const errors: Record<StepKey, Record<string, string>> = {
+    where: { space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.' },
+    what: {
       part: draft.part ? '' : '부위를 골라 주세요.',
       symptom: draft.symptom ? '' : '증상을 골라 주세요.',
       note: draft.symptom === '기타' && !draft.note.trim() ? "'기타'를 골랐으면 어떤 하자인지 적어 주세요." : '',
       foundOn: draft.foundOn ? '' : '발견일을 골라 주세요.',
     },
-    {},
-    {},
-  ] as Record<string, string>[]
-  const isBroken = (index: number) => Object.values(errors[index]).some(Boolean)
-  const errorOf = (index: number, field: string) => (attempted >= index ? errors[index][field] || undefined : undefined)
+    photos: {},
+    check: {},
+  }
+  const isBroken = (index: number) => Object.values(errors[stepKeys[index]]).some(Boolean)
+  const errorOf = (key: StepKey, field: string) => (attempted >= stepKeys.indexOf(key) ? errors[key][field] || undefined : undefined)
 
   const moveTo = (next: number) => {
     if (next === step) return
@@ -148,12 +156,15 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
 
   const goTo = (next: number) => {
     setAttempted((previous) => Math.max(previous, next - 1))
-    const firstBroken = steps.findIndex((_, index) => index < next && isBroken(index))
+    const firstBroken = stepKeys.findIndex((_, index) => index < next && isBroken(index))
     moveTo(firstBroken === -1 ? next : firstBroken)
   }
 
   const pickOnPlan = (point: Point) => {
-    const space = plan && roomAt(plan, point)
+    if (!plan) return
+    // 방 위치가 없는 도면에서는 위치만 찍고 공간은 목록에서 고른다.
+    if (!hasRooms) return update({ pin: point })
+    const space = roomAt(plan, point)
     if (space) update({ space, pin: point })
   }
 
@@ -200,12 +211,12 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
   return (
     <VStack gap={5}>
       <Stepper activeStep={step} onStepClick={goTo} indicatorPosition="on-track" label="등록 단계">
-        {steps.map((label, index) => (
-          <Step key={label} step={index} label={label} status={attempted >= index && isBroken(index) ? 'error' : undefined} />
+        {stepKeys.map((key, index) => (
+          <Step key={key} step={index} label={stepLabels[key]} status={attempted >= index && isBroken(index) ? 'error' : undefined} />
         ))}
       </Stepper>
 
-      {isPhotoFirst && step < 2 && (
+      {isPhotoFirst && (current === 'where' || current === 'what') && (
         <Grid columns={4} gap={2}>
           {picked.map((photo) => (
             <Photo key={photo.id} photo={photo} alt="고른 사진" />
@@ -213,13 +224,13 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
         </Grid>
       )}
 
-      {step === 0 && (
+      {current === 'where' && (
         <FormLayout defaultOptionality="optional">
           <Heading level={2}>{isUnit ? '어디에 있는 하자인가요?' : '공용부 어디인가요?'}</Heading>
           {isUnit && plan && (
             <VStack gap={2}>
               <Text color="secondary">
-                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : '도면에서 하자가 있는 곳을 누르세요. 공간은 자동으로 선택됩니다.'}
+                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : `도면에서 하자가 있는 곳을 누르세요. ${hasRooms ? '공간은 자동으로 선택됩니다.' : '공간은 아래 목록에서 골라 주세요.'}`}
               </Text>
               <Card padding={0}>
                 <FloorPlan
@@ -227,12 +238,12 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
                   mirrored={mirrored}
                   label="하자 위치를 고르는 도면"
                   selectedRoom={draft.space}
-                  isZoomed={draft.space !== ''}
+                  isZoomed={hasRooms && draft.space !== ''}
                   onPick={pickOnPlan}
                   pins={draft.pin ? [{ id: 'new', no: 0, status: 'open', at: draft.pin, label: '새 하자' }] : []}
                 />
               </Card>
-              {draft.space && (
+              {hasRooms && draft.space && (
                 <HStack>
                   <Button label="전체 도면 보기" size="sm" onClick={() => update({ space: '', pin: null })} />
                 </HStack>
@@ -246,10 +257,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
               size="lg"
               presentation="adaptive"
               placeholder="목록에서 고르기"
-              options={plan?.rooms.map((room) => room.name) ?? []}
+              options={spaces}
               value={draft.space || undefined}
-              onChange={(space) => update({ space: space ?? '', pin: null })}
-              status={errorOf(0, 'space') ? { type: 'error', message: errorOf(0, 'space') } : undefined}
+              onChange={(space) => update({ space: space ?? '', ...(hasRooms && { pin: null }) })}
+              status={errorOf('where', 'space') ? { type: 'error', message: errorOf('where', 'space') } : undefined}
             />
           ) : (
             <>
@@ -259,7 +270,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
                 options={COMMON_PLACES}
                 value={COMMON_PLACES.find((place) => place === draft.space) ?? null}
                 onChange={(space) => update({ space })}
-                error={errorOf(0, 'space')}
+                error={errorOf('where', 'space')}
               />
               <TextInput
                 label="자세한 위치"
@@ -273,7 +284,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
         </FormLayout>
       )}
 
-      {step === 1 && (
+      {current === 'what' && (
         <FormLayout defaultOptionality="optional">
           <Heading level={2}>어떤 하자인가요?</Heading>
           <Choice
@@ -282,7 +293,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             options={PARTS}
             value={draft.part}
             onChange={(part) => update({ part, trade: TRADES[part].includes(draft.trade) ? draft.trade : '' })}
-            error={errorOf(1, 'part')}
+            error={errorOf('what', 'part')}
           />
           <Choice
             label="증상"
@@ -290,7 +301,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             options={SYMPTOMS}
             value={draft.symptom}
             onChange={(symptom) => update({ symptom })}
-            error={errorOf(1, 'symptom')}
+            error={errorOf('what', 'symptom')}
           />
           {draft.part && (
             <Choice
@@ -308,7 +319,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             rows={3}
             value={draft.note}
             onChange={(note) => update({ note: note.slice(0, MAX_NOTE) })}
-            status={errorOf(1, 'note') ? { type: 'error', message: errorOf(1, 'note') } : undefined}
+            status={errorOf('what', 'note') ? { type: 'error', message: errorOf('what', 'note') } : undefined}
           />
           <DateInput
             label="발견일"
@@ -317,12 +328,12 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             max={todayInSeoul() as DateInputProps['max']}
             value={draft.foundOn as DateInputProps['value']}
             onChange={(foundOn) => update({ foundOn: foundOn ?? '' })}
-            status={errorOf(1, 'foundOn') ? { type: 'error', message: errorOf(1, 'foundOn') } : undefined}
+            status={errorOf('what', 'foundOn') ? { type: 'error', message: errorOf('what', 'foundOn') } : undefined}
           />
         </FormLayout>
       )}
 
-      {step === 2 && isSpread && (
+      {current === 'photos' && isSpread && (
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={2}>고른 사진을 확인해 주세요</Heading>
@@ -344,7 +355,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
         </VStack>
       )}
 
-      {step === 2 && !isSpread && (
+      {current === 'photos' && !isSpread && (
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={2}>{scope === 'type' ? '하자 사진을 골라 주세요' : '사진을 두 장 찍어 주세요'}</Heading>
@@ -373,7 +384,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
         </VStack>
       )}
 
-      {step === 3 && draft.part && draft.symptom && (
+      {current === 'check' && draft.part && draft.symptom && (
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={2}>{defectTitle({ space: draft.space, part: draft.part, symptom: draft.symptom })}</Heading>
@@ -388,7 +399,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
             <MetadataListItem label="공종">{draft.trade || UNKNOWN_TRADE}</MetadataListItem>
             <MetadataListItem label="설명">{draft.note || '-'}</MetadataListItem>
             <MetadataListItem label="발견일">{shortDate(draft.foundOn)}</MetadataListItem>
-            {isUnit && <MetadataListItem label="도면 표시">{draft.pin ? '있음' : '없음'}</MetadataListItem>}
+            {isUnit && plan && <MetadataListItem label="도면 표시">{draft.pin ? '있음' : '없음'}</MetadataListItem>}
           </MetadataList>
           {draft.photos.length > 0 ? (
             <Grid columns={{ minWidth: 140, max: 3 }} gap={3}>
@@ -397,7 +408,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
               ))}
             </Grid>
           ) : (
-            <Text color="secondary">사진이 없습니다.</Text>
+            <Text color="secondary">{photosReady ? '사진이 없습니다.' : '사진 기능은 준비 중입니다. 준비되면 이 글을 고쳐 사진을 추가할 수 있습니다.'}</Text>
           )}
         </VStack>
       )}
@@ -405,7 +416,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
       <HStack gap={3}>
         {step > 0 && <Button label="이전" size="lg" onClick={() => moveTo(step - 1)} />}
         <StackItem size="fill">
-          {step < steps.length - 1 ? (
+          {step < stepKeys.length - 1 ? (
             <Button label="다음" size="lg" variant="primary" width="100%" onClick={() => goTo(step + 1)} />
           ) : (
             <Button label={submitLabel} size="lg" variant="primary" width="100%" isLoading={isSaving} onClick={submit} />

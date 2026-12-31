@@ -1,7 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { execFileSync } from 'node:child_process'
 import postgres from 'postgres'
-import type { MemberWorld, Who } from '../../src/api/memberContract'
+import type { DefectWorld } from '../../src/api/defectContract'
+import { planBytes } from '../../src/api/floorplanContract'
+import type { Who } from '../../src/api/memberContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 
 type Status = Record<'DB_URL' | 'API_URL' | 'PUBLISHABLE_KEY' | 'SECRET_KEY' | 'JWT_SECRET' | 'MAILPIT_URL', string>
@@ -39,9 +41,11 @@ const people = {
   spouseA: { name: '이바다', unit: [101, 1203] },
   residentB: { name: '박도윤', unit: [101, 1204] },
   otherType: { name: '오세린', unit: [104, 502] },
+  /** B와 타입이 같고 A, B가 아닌 집 */
+  neighbor: { name: '송은채', unit: [102, 705] },
   admin: { name: '윤지호', role: 'admin' },
   superAdmin: { name: '배시우', role: 'superAdmin' },
-} as const satisfies Record<Exclude<Who, 'signedOut'>, object>
+} as const satisfies Record<Exclude<Who, 'signedOut'> | 'neighbor', object>
 type Person = { name: string; approval?: string; role?: string; unit?: readonly [number, number]; request?: readonly [number, number] }
 
 let accounts: Promise<Record<string, Awaited<ReturnType<typeof newAccount>>>> | undefined
@@ -54,13 +58,16 @@ async function createAccounts() {
 }
 
 /** 표를 비우고 초안의 가짜 자료와 같은 사람과 호수를 넣는다. */
-export async function createWorld(): Promise<MemberWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
+export async function createWorld(): Promise<DefectWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
   const all = await (accounts ??= createAccounts())
-  const unitA = await sql.begin(async (tx) => {
-    await tx`truncate private.members, private.units, private.logs, private.lookup_hits`
+  const ids = await sql.begin(async (tx) => {
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans`
     await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
       (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
       (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`
+    const plan = Buffer.from(planBytes(800, 500))
+    await tx`insert into private.floorplans (plan_type, width, height, view, rooms, image, mirrored_image)
+      values ('74A', 800, 500, '[0, 0, 800, 500]', '[{"name": "거실", "rects": [[440, 120, 640, 490]]}]', ${plan}, ${plan})`
     for (const [who, person] of Object.entries(people) as [string, Person][]) {
       const [dong, ho] = person.unit ?? [null, null]
       const request = person.request ? { dong: person.request[0], ho: person.request[1], planType: '74A', mirrored: false } : null
@@ -69,7 +76,26 @@ export async function createWorld(): Promise<MemberWorld & { token: (who: Exclud
         (select id from private.units where dong = ${dong} and ho = ${ho}), ${request && tx.json(request)})`
     }
     const [row] = await tx`select id from private.units where dong = 101 and ho = 1203`
-    return row.id as string
+    // 등록일을 지난날로 두려고 함수를 거치지 않고 넣는다.
+    const add = async (who: keyof typeof people, scope: string, no: number, review: string | null = null) => {
+      const [made] = await tx`
+        insert into private.defects (scope, no, unit_id, author_uid, plan_type, space, part, symptom, note, found_on, review, review_reason, created_on, updated_on)
+        select ${scope}, ${no}, case when ${scope} <> 'common' then m.unit_id end, m.uid, case when ${scope} = 'type' then '74A' end,
+          ${scope === 'common' ? '주차장' : '거실'}, '벽', '긁힘', ${`${who}의 글`}, '2026-01-01', ${review}, ${review === 'rejected' ? '사유' : ''}, '2026-01-02', '2026-01-02'
+        from private.members m where m.uid = ${all[who].uid} returning id`
+      return made.id as string
+    }
+    return {
+      unitA: row.id as string,
+      guessedUnit: { dong: 101, ho: 1301 },
+      defectA: await add('residentA', 'unit', 1),
+      defectB: await add('residentB', 'unit', 1),
+      commonApproved: await add('residentA', 'common', 1, 'approved'),
+      commonPending: await add('residentA', 'common', 2, 'pending'),
+      commonRejected: await add('residentA', 'common', 3, 'rejected'),
+      typeByB: await add('residentB', 'type', 1, 'approved'),
+      typePending: await add('neighbor', 'type', 2, 'pending'),
+    }
   })
   const signedOut = device()
   return {
@@ -77,6 +103,6 @@ export async function createWorld(): Promise<MemberWorld & { token: (who: Exclud
     client: (who) => all[who].client,
     token: (who) => all[who].token,
     uid: { signedOut: crypto.randomUUID(), ...Object.fromEntries(Object.entries(all).map(([who, { uid }]) => [who, uid])) } as Record<Who, string>,
-    ids: { unitA, guessedUnit: { dong: 101, ho: 1301 } },
+    ids,
   }
 }

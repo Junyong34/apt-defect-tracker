@@ -39,7 +39,7 @@ const samplePlan: Floorplan = {
 
 const imageOf = (name: string) => images[`/private/floorplans/${name}.png`] ?? images[`/private/floorplans/${name}.jpg`] ?? null
 
-/** 방 위치까지 잡은 도면은 74A뿐이다. 다른 타입은 가입할 때 방향을 고르는 그림으로만 쓴다. */
+/** 방 위치(json)가 있는 타입만 나온다. 74A는 파일이 없으면 지어낸 배치를 쓴다. */
 export function demoFloorplan(type: PlanType): Floorplan | null {
   const definition = definitions[`/private/floorplans/${type}.json`]
   if (!definition) return type === '74A' ? { ...samplePlan, type } : null

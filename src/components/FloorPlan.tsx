@@ -72,7 +72,7 @@ export function FloorPlan({ plan, mirrored, pins = [], selectedPinId, selectedRo
           const [x, y, width, height] = mirrorBox([rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]], plan, mirrored)
           const isSelected = room.name === selectedRoom
           return (
-            <g key={`${room.name}-${rect[0]}`}>
+            <g key={`${room.name}-${rect.join()}`}>
               <rect
                 x={x}
                 y={y}
