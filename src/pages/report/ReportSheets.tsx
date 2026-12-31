@@ -6,15 +6,18 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
-import { photoKindLabel, shortDate, statusLabel, todayInSeoul } from '../../domain/format'
+import { photoKindLabel, shortDate, statusLabel, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
 
+const SITE_NAME = '루시안트'
 const ROWS_PER_PAGE = 22
 const CARDS_PER_PAGE = 6
 /** A4를 96dpi로 본 크기 */
 export const SHEET_WIDTH = 794
 const SHEET_HEIGHT = 1122
+/** 59C처럼 세로로 긴 도면이 첫 장 밖으로 잘리지 않게 한다. */
+const COVER_PLAN_MAX_HEIGHT = 520
 
 const line = '1px solid var(--color-border-emphasized)'
 const cell: CSSProperties = { padding: '5px 6px', borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
@@ -47,7 +50,7 @@ function Sheet({ title, page, pages, zoom, children }: { title: string; page: nu
           </Text>
         </StackItem>
         <Text size="sm">
-          출력일 {shortDate(todayInSeoul())} · {page} / {pages}쪽
+          {page} / {pages}쪽
         </Text>
       </HStack>
       <StackItem size="fill">{children}</StackItem>
@@ -87,6 +90,35 @@ function GroupCounts({ defects }: { defects: DefectView[] }) {
   )
 }
 
+/** 관리센터의 종이 접수증 머리 칸. 빈칸은 출력한 뒤 손으로 적으며, 적은 내용은 사이트에 저장하지 않는다. */
+function ReceiptFields({ unit }: { unit: Unit }) {
+  const box: CSSProperties = { border: line, padding: '0 10px', height: 38, textAlign: 'start' }
+  const head: CSSProperties = { ...box, width: 84, fontWeight: 700, whiteSpace: 'nowrap', background: 'var(--color-background-muted)' }
+  const rows = [
+    ['현장명', SITE_NAME, '고객명', ''],
+    ['동·호수', unitName(unit), '연락처', ''],
+    ['접수일', '', '입주 상태', '□ 키불출   □ 입주   □ 미입주'],
+  ]
+  return (
+    <table aria-label="접수 정보" style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: '100%', fontSize: 14 }}>
+      <tbody>
+        {rows.map(([leftName, left, rightName, right]) => (
+          <tr key={leftName}>
+            <th scope="row" style={head}>
+              {leftName}
+            </th>
+            <td style={box}>{left}</td>
+            <th scope="row" style={head}>
+              {rightName}
+            </th>
+            <td style={{ ...box, whiteSpace: 'pre' }}>{right}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function Cover({ title, defects, unit, plan }: { title: string; defects: DefectView[]; unit: Unit | null; plan: Floorplan | null }) {
   const count = (status: Status) => defects.filter((d) => d.status === status).length
   const figures: [string, number][] = [
@@ -102,10 +134,11 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
           하자 점검 리포트
         </Heading>
         <Text size="lg">
-          {title}
+          {SITE_NAME} {title}
           {unit?.planType ? ` · ${unit.planType}` : ''}
         </Text>
       </VStack>
+      {unit && <ReceiptFields unit={unit} />}
       <Grid columns={4} gap={0} style={{ borderBlock: '2px solid var(--color-text-primary)' }}>
         {figures.map(([label, value]) => (
           <VStack key={label} padding={3} gap={0.5}>
@@ -121,7 +154,9 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
         <VStack gap={2}>
           <Heading level={2}>하자 위치</Heading>
           <StatusLegend />
-          <FloorPlan plan={plan} mirrored={unit?.mirrored ?? false} pins={pinsOf(defects)} label="하자 위치 도면" />
+          <VStack width="100%" style={{ maxWidth: (COVER_PLAN_MAX_HEIGHT * plan.view[2]) / plan.view[3], alignSelf: 'center' }}>
+            <FloorPlan plan={plan} mirrored={unit?.mirrored ?? false} pins={pinsOf(defects)} label="하자 위치 도면" />
+          </VStack>
           <Text size="sm">도면 번호는 뒤쪽 목록과 상세 카드의 번호와 같습니다.</Text>
         </VStack>
       )}
@@ -256,7 +291,7 @@ export function ReportSheets({ title, defects, unit, plans, zoom }: Props) {
     )),
   ]
   return contents.map((content, i) => (
-    <Sheet key={content.key} title={`하자 점검 리포트 · ${title}`} page={i + 1} pages={contents.length} zoom={zoom}>
+    <Sheet key={content.key} title={`${SITE_NAME} 하자 점검 리포트 · ${title}`} page={i + 1} pages={contents.length} zoom={zoom}>
       {content}
     </Sheet>
   ))
