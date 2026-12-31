@@ -9,10 +9,10 @@ import { SessionProvider } from '../auth/SessionProvider'
 import { PageLoading } from '../pages/PageLoading'
 import { aptTheme } from '../theme/apt'
 
-// 가짜 데이터로 도는 초안은 `npm run build:demo`와, Firebase 설정이 없는 개발 서버에서만 쓴다.
+// 가짜 데이터로 도는 초안은 `npm run build:demo`와, Supabase 설정이 없는 개발 서버에서만 쓴다.
 // 조건을 다른 파일로 빼면 운영 빌드에 가짜 데이터와 도면이 남는다(scripts/check-dist.mjs가 확인).
 const DemoRoot =
-  import.meta.env.MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_FIREBASE_API_KEY)
+  import.meta.env.MODE === 'demo' || (import.meta.env.DEV && !(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY))
     ? lazy(() => import('../demo/DemoRoot'))
     : null
 

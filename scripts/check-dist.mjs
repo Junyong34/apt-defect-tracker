@@ -12,8 +12,14 @@ const forbiddenText = {
   '초안 메뉴': '초안 메뉴',
   '가짜 회원': '김하늘',
   '가짜 회원 id': 'u-suspended',
-  'Google 서비스 계정': 'private_key_id',
   '개인 키': '-----BEGIN PRIVATE KEY',
+}
+// Supabase 비밀 키는 RLS를 무시한다. 예전 형식(service_role)은 JWT 안에 역할이 적혀 있다.
+function hasSupabaseSecret(text) {
+  if (/sb_secret_[\w-]{8,}/.test(text)) return true
+  return [...text.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\./g)].some(([, payload]) =>
+    Buffer.from(payload, 'base64url').toString().includes('service_role'),
+  )
 }
 const forbiddenFile = /(74|59|84)[A-E]?.*\.(png|jpe?g|webp|json)$|DemoRoot|\.map$/i
 
@@ -24,6 +30,7 @@ for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) 
   if (forbiddenFile.test(entry.name)) problems.push(`${path}: 있으면 안 되는 파일`)
   if (!/\.(js|css|html|json|txt)$/.test(entry.name)) continue
   const text = readFileSync(path, 'utf8')
+  if (hasSupabaseSecret(text)) problems.push(`${path}: Supabase 비밀 키`)
   for (const [name, needle] of Object.entries(forbiddenText)) if (text.includes(needle)) problems.push(`${path}: ${name}`)
 }
 
