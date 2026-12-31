@@ -171,6 +171,21 @@ it('리포트는 사진이 더 있는 하자에만 남은 장수를 적고, 완�
   expect(screen.getByText('사진 2장 더 있음')).toBeTruthy()
 })
 
+it('한 세대 리포트의 첫 장에는 손으로 적을 접수 칸이 있고, 출력일은 어디에도 없다', async () => {
+  open(paths.report, demoUids.residentA)
+  const fields = within(await screen.findByRole('table', { name: '접수 정보' }, { timeout: 5000 }))
+  expect(fields.getByRole('cell', { name: '루시안트' })).toBeTruthy()
+  for (const name of ['고객명', '연락처', '접수일']) expect(fields.getByRole('rowheader', { name }).nextElementSibling?.textContent).toBe('')
+  expect(fields.getByRole('cell', { name: /키불출.*미입주/ })).toBeTruthy()
+  expect(screen.queryByText(/출력일/)).toBeNull()
+})
+
+it('여러 세대를 묶은 리포트에는 접수 칸이 없다', async () => {
+  open(paths.adminReports, demoUids.superAdmin)
+  expect(await screen.findByText('루시안트 전체 세대', {}, { timeout: 5000 })).toBeTruthy()
+  expect(screen.queryByRole('table', { name: '접수 정보' })).toBeNull()
+})
+
 it.each([paths.defect('unit-1-1'), paths.defects, paths.report])('%s: 설명에 넣은 태그를 글자로만 보여준다', async (path) => {
   const attack = '<img src=x onerror=alert(1)><script>alert(1)</script>'
   const db = createDemoDb()
