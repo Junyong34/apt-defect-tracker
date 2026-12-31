@@ -351,6 +351,32 @@ describe('동·호수 확인', () => {
   })
 })
 
+describe('승인 대기 화면', () => {
+  afterEach(() => localStorage.clear())
+  const newcomer = (planType: '74A' | null) => {
+    const db = createDemoDb()
+    db.members.find((m) => m.uid === demoUids.newcomer)!.unitRequest!.planType = planType
+    return db
+  }
+
+  it('고를 도면이 없으면 신청하기를 다시 누르게 하지 않고 바로 기다리는 화면을 보여준다', async () => {
+    open(paths.pending, demoUids.newcomer, newcomer(null))
+    await title('관리자 승인을 기다리는 중입니다')
+    expect(screen.queryByRole('button', { name: '신청하기' })).toBeNull()
+  })
+
+  it('방향을 관리자에게 맡기면 다시 들어와도 묻지 않는다', async () => {
+    const db = newcomer('74A')
+    open(paths.pending, demoUids.newcomer, db)
+    fireEvent.click(await screen.findByRole('button', { name: /관리자에게 맡길게요/ }, { timeout: 4000 }))
+    await title('관리자 승인을 기다리는 중입니다')
+    cleanup()
+    open(paths.pending, demoUids.newcomer, db)
+    await title('관리자 승인을 기다리는 중입니다')
+    expect(screen.queryByRole('button', { name: /관리자에게 맡길게요/ })).toBeNull()
+  })
+})
+
 describe('관리자 화면', () => {
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 

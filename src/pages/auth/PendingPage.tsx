@@ -18,23 +18,37 @@ const titles = {
   approved: '승인되었습니다',
 }
 
+/** 방향을 관리자에게 맡긴 사람. 다시 로그인할 때마다 묻지 않도록 이 기기에 남긴다. */
+const SKIPPED_KEY = 'direction-skipped'
+
 export function PendingPage() {
   const { signOut } = useAuth()
   const act = useAction()
-  const query = useQuery('pending', (api) => api.me())
+  const query = useQuery('pending', async (api) => {
+    const me = await api.me()
+    const type = me.unitRequest?.planType
+    return { me, hasPlan: Boolean(type && (await api.floorplan(type))) }
+  })
   const api = useApi()
   const [isEditing, setIsEditing] = useState(false)
-  const [isSkipped, setIsSkipped] = useState(false)
-  const approval = query.data?.approval ?? 'pending'
-  const isAsking = approval === 'rejected' || (approval === 'pending' && (isEditing || query.data?.unitRequest === null))
-  const request = query.data?.unitRequest
+  const [skippedUid, setSkippedUid] = useState(() => localStorage.getItem(SKIPPED_KEY))
+  const me = query.data?.me
+  const skip = () => {
+    if (!me) return
+    localStorage.setItem(SKIPPED_KEY, me.uid)
+    setSkippedUid(me.uid)
+  }
+  const approval = me?.approval ?? 'pending'
+  const isAsking = approval === 'rejected' || (approval === 'pending' && (isEditing || me?.unitRequest === null))
+  const request = me?.unitRequest
   // 가입할 때는 도면을 보여주지 않으므로 이메일 인증을 마친 여기서 방향을 묻는다.
-  const isPicking = approval === 'pending' && !isAsking && !isSkipped && request?.mirrored === null
+  // 신청은 이미 접수됐다. 고를 도면이 없으면 물을 것도 없다.
+  const isPicking = approval === 'pending' && !isAsking && skippedUid !== me?.uid && request?.mirrored === null && query.data?.hasPlan
 
   return (
     <AuthCard title={isPicking || (approval === 'pending' && isAsking) ? '우리 집을 확인해 주세요' : titles[approval]} maxWidth={720}>
       <QueryView query={query}>
-        {(me) => (
+        {({ me }) => (
           <VStack gap={5}>
             {me.reason && <Banner status="warning" title={approval === 'suspended' ? '정지 사유' : '관리자가 남긴 사유'} description={me.reason} />}
             {approval === 'pending' && me.unitRequest && !isAsking && !isPicking && (
@@ -55,7 +69,7 @@ export function PendingPage() {
               <DirectionStep
                 planType={request.planType}
                 onSubmit={async (mirrored) => {
-                  if (mirrored === null) setIsSkipped(true)
+                  if (mirrored === null) skip()
                   else if (await act(() => api.requestUnit({ ...request, mirrored }), '관리자에게 전달했습니다.')) query.reload()
                 }}
               />
@@ -63,6 +77,8 @@ export function PendingPage() {
             {isAsking && (
               <UnitFlow
                 onDone={() => {
+                  // 방향까지 물은 뒤다. 맡긴다고 답했으면 다시 묻지 않는다.
+                  skip()
                   setIsEditing(false)
                   query.reload()
                 }}
