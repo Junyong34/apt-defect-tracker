@@ -72,7 +72,7 @@ export function StatsPage() {
           return (
             <VStack gap={5}>
               <Text>{`전체 ${stats.unitCount}세대 중 ${rows.length}세대가 하자를 등록했습니다.`}</Text>
-              <StatusTiles counts={stats.unit} hrefOf={(status) => `${paths.adminDefects}?status=${status}`} />
+              <StatusTiles scopeLabel="세대 하자" counts={stats.unit} hrefOf={(status) => `${paths.adminDefects}?status=${status}`} />
               <HStack gap={3} wrap="wrap" vAlign="center">
                 <DongSelector dongs={[...new Set(rows.map((row) => row.unit.dong))].sort((a, b) => a - b)} value={dong} onChange={(value) => set({ dong: value })} />
                 <Selector label="정렬" isLabelHidden width={190} options={SORTS} value={sort} onChange={(value) => set({ sort: value })} />

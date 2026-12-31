@@ -17,7 +17,7 @@ export function HelpButton({ title }: { title: string }) {
   const tips = guide.tips ?? []
   return (
     <>
-      <Button label="사용법" size="sm" className="no-print" onClick={() => setIsOpen(true)} />
+      <Button label="사용법" size="sm" className="no-print" style={{ flexShrink: 0 }} onClick={() => setIsOpen(true)} />
       {isOpen && (
         <Dialog isOpen onOpenChange={setIsOpen} width={480}>
           <Layout

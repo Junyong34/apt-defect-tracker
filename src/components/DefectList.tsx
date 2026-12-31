@@ -54,10 +54,10 @@ export function DefectList({ defects, hrefOf, emptyTitle, emptyDescription, empt
                   ) : defect.scope === 'type' ? (
                     <HouseholdCount count={defect.households} />
                   ) : (
-                    <StatusLabel status={defect.status} />
+                    <StatusLabel status={defect.status} isDecorative />
                   )}
                   <Text type="supporting">
-                    {defect.doneOn ? `완료 ${shortDate(defect.doneOn)}` : `등록 ${shortDate(defect.createdOn)}`}
+                    {defect.doneOn ? `완료일 ${shortDate(defect.doneOn)}` : `등록일 ${shortDate(defect.createdOn)}`}
                   </Text>
                 </HStack>
               </VStack>

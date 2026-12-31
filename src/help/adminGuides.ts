@@ -4,7 +4,11 @@ import type { GuideEntry } from './guides'
 export const adminGuides: GuideEntry[] = [
   [paths.admin, {
     about: '처리를 기다리는 일을 모아 봅니다.',
-    steps: ['노란 칸은 할 일이 있다는 뜻입니다. 누르면 바로 처리할 수 있습니다.', '왼쪽 메뉴의 빨간 숫자는 기다리는 건수입니다.'],
+    steps: [
+      '승인 대기 항목을 선택하면 검토할 목록이 열립니다.',
+      '도면 방향 미확인 항목을 선택하면 확인이 필요한 세대 목록이 열립니다.',
+      '메뉴의 숫자 배지는 승인 대기 건수를 뜻합니다.',
+    ],
   }],
   [paths.adminMembers, {
     about: '가입과 호수 변경 신청을 처리하고 회원을 관리합니다.',
@@ -14,7 +18,7 @@ export const adminGuides: GuideEntry[] = [
   [paths.adminCommon, {
     about: '입주민이 올린 공용부 글과 타입 글을 승인합니다.',
     steps: ["'승인 대기'에서 글을 눌러 엽니다. 오래 기다린 글이 위에 있습니다.", "이미 공개한 글은 '전체'에서 찾습니다."],
-    tips: ['승인하기 전에는 글쓴이와 관리자만 봅니다.'],
+    tips: ['승인 전에는 글쓴이와 관리자만 볼 수 있습니다.'],
   }],
   [paths.adminCommonDefect(), {
     about: '글 하나를 검토하고 처리 상태를 바꿉니다.',

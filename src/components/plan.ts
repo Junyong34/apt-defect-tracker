@@ -39,3 +39,35 @@ export function zoomBox(plan: Floorplan, roomName: string): Box {
     height,
   ]
 }
+
+/**
+ * 화면 픽셀 좌표에서 선택한 핀과 터치 영역이 겹치는 핀들을 가까운 순으로 돌려준다.
+ * 두 핀의 중심 거리가 지름(2 * hitRadiusPx) 미만이면 겹친 것으로 본다.
+ */
+export function overlappingPins(
+  pins: readonly Pin[],
+  targetId: string,
+  plan: Floorplan,
+  box: Box,
+  mirrored: boolean,
+  renderedWidth: number,
+  hitRadiusPx = 20,
+): Pin[] {
+  const target = pins.find((pin) => pin.id === targetId)
+  if (!target || renderedWidth <= 0 || box[2] <= 0) return target ? [target] : []
+  const pxPerUnit = renderedWidth / box[2]
+  const toScreen = (pin: Pin) => {
+    const at = flipX(pin.at, mirrored)
+    return { x: at.x * plan.width * pxPerUnit, y: at.y * plan.height * pxPerUnit }
+  }
+  const origin = toScreen(target)
+  const limit = hitRadiusPx * 2
+  return pins
+    .map((pin) => {
+      const point = toScreen(pin)
+      return { pin, distance: pin.id === target.id ? 0 : Math.hypot(point.x - origin.x, point.y - origin.y) }
+    })
+    .filter(({ distance }) => distance < limit)
+    .toSorted((a, b) => a.distance - b.distance || a.pin.no - b.pin.no)
+    .map(({ pin }) => pin)
+}

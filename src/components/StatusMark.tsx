@@ -22,9 +22,15 @@ export function StatusShape({ status, r, ...stroke }: ShapeProps) {
   return <circle r={r} {...shape} />
 }
 
-export function StatusMark({ status }: { status: Status }) {
+export function StatusMark({ status, isDecorative = false }: { status: Status; isDecorative?: boolean }) {
   return (
-    <svg viewBox="-8 -8 16 16" width={14} height={14} style={{ flexShrink: 0 }} role="img" aria-label={statusLabel[status]}>
+    <svg
+      viewBox="-8 -8 16 16"
+      width={14}
+      height={14}
+      style={{ flexShrink: 0 }}
+      {...(isDecorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': statusLabel[status] })}
+    >
       <StatusShape status={status} r={status === 'open' ? 6.5 : 6} />
     </svg>
   )

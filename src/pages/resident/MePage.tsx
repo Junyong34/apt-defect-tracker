@@ -1,11 +1,13 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
@@ -21,7 +23,11 @@ export function MePage() {
   const [isChanging, setIsChanging] = useState(false)
 
   return (
-    <Page title="내 정보" width="narrow">
+    <Page
+      title="내 정보"
+      width="narrow"
+      actions={<Button label="로그아웃" icon={<Icon icon={LogOut} size="sm" />} clickAction={async () => { await act(signOut) }} />}
+    >
       <QueryView query={query}>
         {({ me, household }) => (
           <VStack gap={5}>
@@ -50,10 +56,14 @@ export function MePage() {
             )}
             <Divider />
             {me.unitRequest ? (
-              <Banner status="info" title={`${unitName(me.unitRequest)}로 변경 신청 중`} description="승인될 때까지 지금 호수를 그대로 이용합니다." />
+              <Banner
+                status="info"
+                title={me.unit ? `${unitName(me.unitRequest)}로 변경 신청 중` : `${unitName(me.unitRequest)} 신청 중`}
+                description={me.unit ? '승인될 때까지 지금 호수를 그대로 이용합니다.' : '관리자가 승인하면 우리 집 하자를 등록할 수 있습니다.'}
+              />
             ) : isChanging ? (
               <VStack gap={3}>
-                <Heading level={2}>호수 변경 신청</Heading>
+                <Heading level={2}>{me.unit ? '호수 변경 신청' : '호수 신청'}</Heading>
                 <UnitFlow
                   onDone={() => {
                     setIsChanging(false)
@@ -61,16 +71,17 @@ export function MePage() {
                   }}
                 />
                 <HStack>
-                  <Button label="변경하지 않기" variant="ghost" onClick={() => setIsChanging(false)} />
+                  <Button label={me.unit ? '변경하지 않기' : '신청하지 않기'} variant="ghost" onClick={() => setIsChanging(false)} />
                 </HStack>
               </VStack>
             ) : (
               <HStack gap={2} wrap="wrap">
-                <Button label="호수 변경 신청" onClick={() => setIsChanging(true)} />
-                <Button label="로그아웃" onClick={() => act(signOut)} />
+                <Button label={me.unit ? '호수 변경 신청' : '호수 신청'} onClick={() => setIsChanging(true)} />
               </HStack>
             )}
-            <Link href={paths.privacy}>개인정보 안내</Link>
+            <Link href={paths.privacy} className="standalone-link">
+              개인정보 안내
+            </Link>
           </VStack>
         )}
       </QueryView>

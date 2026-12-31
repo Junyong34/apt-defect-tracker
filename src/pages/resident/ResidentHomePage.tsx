@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
@@ -18,13 +19,15 @@ import { RegisterButtons } from './RegisterButtons'
 import { loadHome } from './loadHome'
 import { pinsOf } from './pinsOf'
 
-function SectionHeading({ title, href }: { title: string; href: string }): ReactNode {
+function SectionHeading({ title, actionLabel, href }: { title: string; actionLabel: string; href: string }): ReactNode {
   return (
-    <HStack vAlign="center">
-      <StackItem size="fill">
+    <HStack gap={2} vAlign="center" wrap="wrap">
+      <StackItem size="fill" style={{ minWidth: 'min(100%, 11rem)' }}>
         <Heading level={2}>{title}</Heading>
       </StackItem>
-      <Link href={href}>모두 보기</Link>
+      <Link href={href} className="standalone-link" style={{ flexShrink: 0 }}>
+        {actionLabel}
+      </Link>
     </HStack>
   )
 }
@@ -45,20 +48,33 @@ export function ResidentHomePage() {
       <QueryView query={query}>
         {({ unit, plan, defects, common }) => {
           const count = (status: string) => defects.filter((d) => d.status === status).length
+          const commonSection = (
+            <VStack gap={3} maxWidth={unit && plan ? undefined : 720}>
+              <SectionHeading title="최근 공용부 하자" actionLabel="공용부 전체 보기" href={paths.common} />
+              <DefectList defects={common.slice(0, 3)} hrefOf={(d) => paths.commonDefect(d.id)} emptyTitle="공개된 공용부 하자가 없습니다" />
+            </VStack>
+          )
           return (
             <VStack gap={6}>
               {unit ? (
                 <StatusTiles
+                  scopeLabel="우리 집 하자"
                   counts={{ open: count('open'), doing: count('doing'), done: count('done') }}
                   hrefOf={(status) => `${paths.defects}?status=${status}`}
                 />
               ) : (
-                <EmptyState headingLevel={2} isCompact title="연결된 호수가 없습니다" description="내 정보에서 동·호수를 신청하면 우리 집 하자를 등록할 수 있습니다." />
+                <EmptyState
+                  headingLevel={2}
+                  isCompact
+                  title="연결된 호수가 없습니다"
+                  description="내 정보에서 동·호수를 신청하면 우리 집 하자를 등록할 수 있습니다."
+                  actions={<Button label="내 정보에서 동·호수 확인" href={paths.me} />}
+                />
               )}
-              <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
-                {unit && plan && (
+              {unit && plan ? (
+                <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
                   <VStack gap={3}>
-                    <SectionHeading title="도면에서 보기" href={paths.floorplan} />
+                    <SectionHeading title="도면에서 보기" actionLabel="도면과 목록 보기" href={paths.floorplan} />
                     <StatusLegend />
                     <Card padding={0}>
                       <FloorPlan
@@ -71,12 +87,11 @@ export function ResidentHomePage() {
                       />
                     </Card>
                   </VStack>
-                )}
-                <VStack gap={3}>
-                  <SectionHeading title="최근 공용부 하자" href={paths.common} />
-                  <DefectList defects={common.slice(0, 3)} hrefOf={(d) => paths.commonDefect(d.id)} emptyTitle="공개된 공용부 하자가 없습니다" />
-                </VStack>
-              </Grid>
+                  {commonSection}
+                </Grid>
+              ) : (
+                commonSection
+              )}
             </VStack>
           )
         }}

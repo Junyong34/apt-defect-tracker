@@ -216,7 +216,7 @@ export const aptTheme = {
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
     "--color-border": "light-dark(#00000014, #ffffff1A)",
     "--color-border-emphasized": "light-dark(#d4d4d4, #525252)",
-    "--color-border-control": "light-dark(#d4d4d4, #525252)",
+    "--color-border-control": "light-dark(#848484, #8e8e8e)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
     "--color-track": "light-dark(#c6c6c6, #5e5e5e)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
@@ -275,7 +275,8 @@ export const aptTheme = {
     "--shadow-inset-selected": "inset 0px 0px 0px 2px #0074e280",
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
-    "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D"
+    "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
+    "--size-element-lg": "44px"
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"
@@ -590,6 +591,20 @@ export const aptTheme = {
         "padding": "var(--spacing-3)"
       }
     },
+    "side-nav": {
+      "mode:topbar": {
+        "height": "auto",
+        "minHeight": "var(--spacing-12)",
+        "overflow": "visible",
+        "paddingBlock": "var(--spacing-1)"
+      }
+    },
+    "side-nav-heading": {
+      "base": {
+        "minHeight": "var(--spacing-8)",
+        "paddingBlock": "var(--spacing-1)"
+      }
+    },
     "toggle-button": {
       "base": {
         "boxShadow": "inset 0 0 0 1px var(--color-border-control)"
@@ -639,6 +654,18 @@ export const aptTheme = {
               "base": 16,
               "ratio": 1.1736
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse"
+        },
+        "value": {
+          "tokens": {
+            "--size-element-sm": "36px",
+            "--size-element-md": "44px",
+            "--size-element-lg": "44px"
           }
         }
       }
