@@ -5,10 +5,10 @@ import { HStack } from '@astryxdesign/core/Stack'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { useState } from 'react'
 
-type Props = { title: string; description: string; actionLabel: string; onSubmit: (reason: string) => void; onClose: () => void }
+type Props = { title: string; description: string; actionLabel: string; actionVariant?: 'destructive' | 'primary'; onSubmit: (reason: string) => void; onClose: () => void }
 
 /** 반려, 정지, 이사 처리처럼 사유가 꼭 필요한 일에 쓴다. */
-export function ReasonDialog({ title, description, actionLabel, onSubmit, onClose }: Props) {
+export function ReasonDialog({ title, description, actionLabel, actionVariant = 'destructive', onSubmit, onClose }: Props) {
   const [reason, setReason] = useState('')
   const [isTried, setIsTried] = useState(false)
   const submit = () => {
@@ -37,7 +37,7 @@ export function ReasonDialog({ title, description, actionLabel, onSubmit, onClos
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
               <Button label="취소" variant="ghost" onClick={onClose} />
-              <Button label={actionLabel} variant="destructive" onClick={submit} />
+              <Button label={actionLabel} variant={actionVariant} onClick={submit} />
             </HStack>
           </LayoutFooter>
         }

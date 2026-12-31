@@ -24,8 +24,8 @@ export function AdminLayout() {
   const { pathname } = useLocation()
   const { signOut } = useAuth()
   const act = useAction()
-  // 화면을 옮길 때마다 대기 건수를 다시 센다.
-  const { data } = useQuery(`nav-${pathname}`, (api) => api.adminSummary())
+  // 화면을 옮기거나 안쪽 화면이 처리를 마치고 부를 때 대기 건수를 다시 센다.
+  const { data, reload } = useQuery(`nav-${pathname}`, (api) => api.adminSummary())
   const isSelected = (href: string) => (href === paths.admin ? pathname === href : pathname.startsWith(href))
 
   return (
@@ -64,7 +64,7 @@ export function AdminLayout() {
         </SideNav>
       }
     >
-      <Outlet />
+      <Outlet context={reload} />
     </AppShell>
   )
 }

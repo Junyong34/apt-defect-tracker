@@ -14,6 +14,11 @@ export type World = {
 }
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
+/** 크기 정보만 든 JPEG */
+const planJpeg = (width: number, height: number) => {
+  const bytes = [0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0]
+  return new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' })
+}
 const input = (extra: object = {}): DefectInput => ({
   space: '거실',
   placeDetail: '',
@@ -59,12 +64,17 @@ const rules: { [K in keyof Api]: Rule } = {
   adminSuspendMember: { needs: 'admin', call: (api, { uid }) => api.adminSuspendMember(uid.residentB, '사유') },
   adminRestoreMember: { needs: 'admin', call: (api, { uid }) => api.adminRestoreMember(uid.suspended) },
   adminMoveOutMember: { needs: 'admin', call: (api, { uid }) => api.adminMoveOutMember(uid.residentB, '사유') },
+  adminSetRole: { needs: 'admin', call: (api, { uid }) => api.adminSetRole(uid.residentB, 'admin', '사유') },
   adminDefects: { needs: 'admin', call: (api) => api.adminDefects() },
   adminCommon: { needs: 'admin', call: (api) => api.adminCommon() },
   adminReviewCommon: { needs: 'admin', call: (api, { ids }) => api.adminReviewCommon(ids.commonPending, 1, true, '') },
   adminUnits: { needs: 'admin', call: (api) => api.adminUnits() },
-  adminSetUnitPlan: { needs: 'admin', call: (api, { ids }) => api.adminSetUnitPlan(ids.unitA, '74A', true) },
+  adminSetUnitPlan: { needs: 'admin', call: (api, { ids }) => api.adminSetUnitPlan(ids.unitA, '74A', true, true) },
   adminFloorplans: { needs: 'admin', call: (api) => api.adminFloorplans() },
+  adminSetFloorplan: { needs: 'admin', call: async (api, world) => {
+    const { width, height } = (await world.as('admin').floorplan('74A'))!
+    await api.adminSetFloorplan('74A', planJpeg(width, height), planJpeg(width, height))
+  } },
   adminLogs: { needs: 'admin', call: (api) => api.adminLogs() },
 }
 const methods = Object.keys(rules) as (keyof Api)[]
@@ -94,7 +104,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
     describe('권한이 모자라면 기능마다 거절하고 아무것도 바꾸지 않는다', () => {
       const cases = methods.flatMap((method) => below(rules[method].needs).map((who) => [method, who] as const))
       it.each(cases)('%s ← %s', async (method, who) => {
-        const snapshot = () => Promise.all([admin.adminMembers(), admin.adminDefects(), admin.adminCommon(), admin.adminUnits(), admin.adminLogs()])
+        const snapshot = () => Promise.all([admin.adminMembers(), admin.adminDefects(), admin.adminCommon(), admin.adminUnits(), admin.adminLogs(), admin.adminFloorplans()])
         const before = await snapshot()
         await expect(rules[method].call(world.as(who), world)).rejects.toEqual(code(who === 'signedOut' ? 'unauthenticated' : 'forbidden'))
         expect(await snapshot()).toEqual(before)
@@ -282,9 +292,62 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
       it('마지막 관리자는 정지하거나 이사 처리할 수 없다', async () => {
         await expect(admin.adminSuspendMember(world.uid.admin, '사유')).rejects.toEqual(code('conflict'))
         await expect(admin.adminMoveOutMember(world.uid.admin, '사유')).rejects.toEqual(code('conflict'))
+        await expect(admin.adminSetRole(world.uid.admin, 'resident', '사유')).rejects.toEqual(code('conflict'))
+      })
+      it('관리자로 지정하면 바로 쓸 수 있고, 해제하면 바로 막히며, 둘 다 기록이 남는다', async () => {
+        await admin.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        await expect(b.adminMembers()).resolves.toBeTruthy()
+        await admin.adminSetRole(world.uid.residentB, 'resident', '임기 끝')
+        await expect(b.adminMembers()).rejects.toEqual(code('forbidden'))
+        const logs = (await admin.adminLogs()).slice(0, 2)
+        expect(logs.map((log) => [log.action, log.targetUid])).toEqual([['관리자 해제', world.uid.residentB], ['관리자 지정', world.uid.residentB]])
+      })
+      it('승인되지 않은 회원은 관리자로 지정할 수 없고, 없는 역할은 받지 않는다', async () => {
+        for (const who of ['pending', 'rejected', 'suspended', 'unverified'] as const) {
+          await expect(admin.adminSetRole(world.uid[who], 'admin', '사유')).rejects.toEqual(code('conflict'))
+        }
+        await expect(admin.adminSetRole(world.uid.residentB, 'owner' as 'admin', '사유')).rejects.toEqual(code('invalid'))
+      })
+      it('이사 처리한 관리자는 다시 승인받아도 입주민으로 돌아온다', async () => {
+        await admin.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        await admin.adminMoveOutMember(world.uid.residentB, '이사')
+        await b.requestUnit(request)
+        await admin.adminApproveMember(world.uid.residentB)
+        await expect(b.me()).resolves.toMatchObject({ approval: 'approved', role: 'resident' })
+        await expect(b.adminMembers()).rejects.toEqual(code('forbidden'))
+      })
+      it('공개를 취소한 글은 바로 다른 입주민에게 보이지 않는다', async () => {
+        await expect(b.getDefect(world.ids.commonApproved)).resolves.toBeTruthy()
+        const { version } = await admin.getDefect(world.ids.commonApproved)
+        await admin.adminReviewCommon(world.ids.commonApproved, version, false, '얼굴이 보임')
+        await expect(b.getDefect(world.ids.commonApproved)).rejects.toEqual(code('not_found'))
+        expect((await b.listCommon()).map((d) => d.id)).not.toContain(world.ids.commonApproved)
+      })
+      it('라인 전체에 적용해도 다른 라인과 다른 동은 바뀌지 않는다', async () => {
+        const before = await admin.adminUnits()
+        const { dong, ho } = before.find((unit) => unit.id === world.ids.unitA)!
+        await admin.adminSetUnitPlan(world.ids.unitA, '59B', true, true)
+        const isLine = (unit: { dong: number; ho: number }) => unit.dong === dong && unit.ho % 100 === ho % 100
+        for (const [i, unit] of (await admin.adminUnits()).entries()) {
+          if (isLine(unit)) expect(unit).toMatchObject({ planType: '59B', mirrored: true, isOrientationChecked: true })
+          else expect(unit).toEqual(before[i])
+        }
+      })
+      it('하자 위치가 어긋날 도면이나 JPEG이 아닌 파일로는 바꾸지 못한다', async () => {
+        const { width, height } = (await a.floorplan('74A'))!
+        const good = planJpeg(width, height)
+        const svg = new Blob(['<svg onload=alert(1)>'], { type: 'image/jpeg' })
+        const bad: [Blob, Blob][] = [[good, planJpeg(width, height + 9)], [planJpeg(width, height * 2), planJpeg(width, height * 2)], [svg, good], [good, svg], [jpeg(), jpeg()]]
+        const before = await admin.adminFloorplans()
+        for (const [image, mirrored] of bad) await expect(admin.adminSetFloorplan('74A', image, mirrored)).rejects.toEqual(code('invalid'))
+        expect(await admin.adminFloorplans()).toEqual(before)
+        await admin.adminSetFloorplan('74A', good, good)
+        const after = await a.floorplan('74A')
+        expect(after?.rooms).toEqual(before.find((row) => row.type === '74A')?.plan?.rooms)
       })
       it('권한을 거두려면 사유가 있어야 하고 기록이 남는다', async () => {
-        for (const act of [admin.adminRejectMember, admin.adminSuspendMember, admin.adminMoveOutMember]) {
+        const setAdmin = (uid: string, reason: string) => admin.adminSetRole(uid, 'admin', reason)
+        for (const act of [admin.adminRejectMember, admin.adminSuspendMember, admin.adminMoveOutMember, setAdmin]) {
           await expect(act(world.uid.residentB, ' ')).rejects.toEqual(code('invalid'))
         }
         await admin.adminSuspendMember(world.uid.residentB, '확인 필요')

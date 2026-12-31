@@ -6,22 +6,33 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
+import { useOutletContext } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import type { MemberRow } from '../../api/types'
 import { ApprovalBadge } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { useAction } from '../../components/useAction'
-import { orientationLabel, shortDate, unitName } from '../../domain/format'
+import { approvalLabel, orientationLabel, shortDate, unitName } from '../../domain/format'
+import { MemberDialog, type MemberAction } from './MemberDialog'
 
-type Pending = { kind: 'approve' | 'reject' | 'suspend' | 'moveOut'; member: MemberRow }
+type Pending = { kind: 'approve' | 'reject' | 'detail' | Exclude<MemberAction, 'restore'>; member: MemberRow }
 
 const reasonTexts = {
   reject: { title: '신청 반려', description: '신청한 사람에게 그대로 보입니다.', actionLabel: '반려' },
   suspend: { title: '일시 정지', description: '다음 요청부터 바로 막힙니다. 해제하면 되돌아옵니다.', actionLabel: '정지' },
   moveOut: { title: '이사 처리', description: '호수 연결을 끊습니다. 하자 글은 호수에 남고, 다시 들어오려면 새로 신청해야 합니다.', actionLabel: '이사 처리' },
+  grantAdmin: { title: '관리자 지정', description: '모든 세대의 하자와 사진을 보고, 회원 승인과 정지까지 할 수 있게 됩니다. 꼭 필요한 사람만 지정해 주세요.', actionLabel: '관리자로 지정' },
+  revokeAdmin: { title: '관리자 해제', description: '다음 요청부터 관리자 화면이 막힙니다. 입주민 권한은 그대로입니다.', actionLabel: '관리자 해제' },
 }
+
+const FILTERS = [
+  { value: 'admin', label: '관리자' },
+  ...(['approved', 'pending', 'rejected', 'suspended'] as const).map((value) => ({ value, label: approvalLabel[value] })),
+]
 
 const isWaiting = (m: MemberRow) => m.unitRequest !== null && (m.approval === 'pending' || m.approval === 'approved')
 
@@ -40,14 +51,18 @@ function mismatchOf({ unitRequest, requestedUnit }: MemberRow): string[] {
 export function MembersPage() {
   const api = useApi()
   const act = useAction()
+  const recount = useOutletContext<() => void>()
   const query = useQuery('members', (a) => a.adminMembers())
   const [tab, setTab] = useState('waiting')
+  const [filter, setFilter] = useState<string | null>(null)
+  const [words, setWords] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     setPending(null)
     await act(action, message)
     query.reload()
+    recount()
   }
 
   const person: TableColumn<MemberRow> = {
@@ -128,17 +143,9 @@ export function MembersPage() {
     {
       key: 'actions',
       header: '',
-      width: pixel(210),
+      width: pixel(110),
       align: 'end',
-      renderCell: (member) => (
-        <HStack gap={2} hAlign="end">
-          {member.approval === 'approved' && <Button label="일시 정지" size="sm" onClick={() => setPending({ kind: 'suspend', member })} />}
-          {member.approval === 'suspended' && (
-            <Button label="정지 해제" size="sm" onClick={() => run(() => api.adminRestoreMember(member.uid), '정지를 해제했습니다.')} />
-          )}
-          {member.unit && <Button label="이사 처리" size="sm" onClick={() => setPending({ kind: 'moveOut', member })} />}
-        </HStack>
-      ),
+      renderCell: (member) => <Button label="자세히" size="sm" onClick={() => setPending({ kind: 'detail', member })} />,
     },
   ]
 
@@ -161,7 +168,22 @@ export function MembersPage() {
                   emptyState={<EmptyState isCompact title="기다리는 신청이 없습니다" description="이메일 인증을 마친 신청만 여기에 올라옵니다." />}
                 />
               ) : (
-                <Table data={members} columns={allColumns} idKey="uid" />
+                <>
+                  <HStack gap={3} wrap="wrap">
+                    <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="이름, 이메일, 동·호수" hasClear width={260} value={words} onChange={setWords} />
+                    <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={filter} onChange={setFilter} />
+                  </HStack>
+                  <Table
+                    data={members.filter((m) => {
+                      const text = [m.name, m.email, m.unit && unitName(m.unit)].join(' ')
+                      const isShown = !filter || (filter === 'admin' ? m.role === 'admin' : m.approval === filter)
+                      return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
+                    })}
+                    columns={allColumns}
+                    idKey="uid"
+                    emptyState={<EmptyState isCompact title="조건에 맞는 회원이 없습니다" />}
+                  />
+                </>
               )}
             </VStack>
           )
@@ -185,9 +207,21 @@ export function MembersPage() {
           onAction={() => run(() => api.adminApproveMember(pending.member.uid), '승인했습니다.')}
         />
       )}
-      {pending && pending.kind !== 'approve' && (
+      {pending?.kind === 'detail' && (
+        <MemberDialog
+          member={pending.member}
+          onClose={() => setPending(null)}
+          onAction={(kind) => {
+            if (kind === 'restore') void run(() => api.adminRestoreMember(pending.member.uid), '정지를 해제했습니다.')
+            else setPending({ kind, member: pending.member })
+          }}
+        />
+      )}
+      {pending && pending.kind !== 'approve' && pending.kind !== 'detail' && (
         <ReasonDialog
           {...reasonTexts[pending.kind]}
+          actionVariant={pending.kind === 'grantAdmin' ? 'primary' : 'destructive'}
+          title={`${pending.member.name} 님 ${reasonTexts[pending.kind].title}`}
           onClose={() => setPending(null)}
           onSubmit={(reason) => {
             const { uid } = pending.member
@@ -195,6 +229,8 @@ export function MembersPage() {
               reject: () => api.adminRejectMember(uid, reason),
               suspend: () => api.adminSuspendMember(uid, reason),
               moveOut: () => api.adminMoveOutMember(uid, reason),
+              grantAdmin: () => api.adminSetRole(uid, 'admin', reason),
+              revokeAdmin: () => api.adminSetRole(uid, 'resident', reason),
             }
             const kind = pending.kind as keyof typeof actions
             void run(actions[kind], `${reasonTexts[kind].title} 처리했습니다.`)

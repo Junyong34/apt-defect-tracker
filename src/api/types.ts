@@ -5,6 +5,7 @@ import type {
   LogEntry,
   Member,
   PlanType,
+  Role,
   Status,
   Unit,
   UnitLabel,
@@ -24,6 +25,10 @@ export type Summary = {
   unit: Record<Status, number>
   common: Record<Status, number>
   photoBytes: number
+  /** 방향이 추정으로만 정해진 호수 */
+  uncheckedUnits: number
+  /** 완료되지 않은 세대 하자와 시설 하자를 공종별로 센 값. 많은 순 */
+  openByTrade: { trade: string; count: number }[]
 }
 export type FloorplanRow = { type: PlanType; plan: Floorplan | null }
 
@@ -60,13 +65,17 @@ export type Api = {
   adminSuspendMember(uid: string, reason: string): Promise<void>
   adminRestoreMember(uid: string): Promise<void>
   adminMoveOutMember(uid: string, reason: string): Promise<void>
+  adminSetRole(uid: string, role: Role, reason: string): Promise<void>
   adminDefects(): Promise<DefectView[]>
   /** 시설 글과 타입 글 */
   adminCommon(): Promise<DefectView[]>
   adminReviewCommon(id: string, version: number, isApproved: boolean, reason: string): Promise<void>
   adminUnits(): Promise<Unit[]>
-  adminSetUnitPlan(unitId: string, planType: PlanType, mirrored: boolean): Promise<void>
+  /** isWholeLine이면 같은 동 같은 라인의 모든 층에 적용한다. */
+  adminSetUnitPlan(unitId: string, planType: PlanType, mirrored: boolean, isWholeLine: boolean): Promise<void>
   adminFloorplans(): Promise<FloorplanRow[]>
+  /** 기본 방향과 좌우 반전 그림(JPEG)을 함께 바꾼다. */
+  adminSetFloorplan(type: PlanType, image: Blob, mirroredImage: Blob): Promise<void>
   adminLogs(): Promise<LogEntry[]>
 }
 

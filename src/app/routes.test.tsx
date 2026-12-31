@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { ToastViewport } from '@astryxdesign/core/Toast'
 import { DemoProvider } from '../demo/DemoProvider'
@@ -174,5 +174,42 @@ describe('동·호수 확인', () => {
     press('이 도면으로 신청')
     await title('관리자 승인을 기다리는 중입니다')
     expect(db.members.at(-1)?.unitRequest).toEqual({ dong: 101, ho: 1301, planType: '74A', mirrored: true })
+  })
+})
+
+describe('관리자 화면', () => {
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+  // jsdom에는 showModal이 없다.
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true
+    }
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+    }
+  })
+
+  it('회원을 찾아 사유를 적고 관리자로 지정한다', async () => {
+    const db = createDemoDb()
+    open(paths.adminMembers, demoUids.admin, db)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
+    press('자세히')
+    fireEvent.click(await screen.findByRole('button', { name: '관리자로 지정' }))
+    const target = db.members.find((m) => m.uid === demoUids.residentB)!
+    const reason = await screen.findByRole('textbox', { name: /사유/ })
+    press('관리자로 지정')
+    expect(target.role).toBe('resident')
+    fireEvent.change(reason, { target: { value: '동대표' } })
+    press('관리자로 지정')
+    await waitFor(() => expect(target.role).toBe('admin'))
+    expect(db.logs[0]).toMatchObject({ action: '관리자 지정', reason: '동대표', targetUid: demoUids.residentB })
+  })
+
+  it('홈에서 처리 상태를 누르면 그 상태의 시설 하자만 나온다', async () => {
+    open(`${paths.adminCommon}?status=doing`, demoUids.admin)
+    expect(await screen.findByText(/비가 오면 물이 고여/, {}, { timeout: 4000 })).toBeTruthy()
+    expect(screen.queryByText(/안쪽 문에 깊게/)).toBeNull()
   })
 })

@@ -1,0 +1,75 @@
+import { Button } from '@astryxdesign/core/Button'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
+import { Link } from '@astryxdesign/core/Link'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import { useQuery } from '../../api/context'
+import type { MemberRow } from '../../api/types'
+import { paths } from '../../app/paths'
+import { approvalLabel, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
+
+export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantAdmin' | 'revokeAdmin'
+
+/** 회원 한 명의 상태와 이력을 보고 권한을 바꾸는 창 */
+export function MemberDialog({ member, onAction, onClose }: { member: MemberRow; onAction: (action: MemberAction) => void; onClose: () => void }) {
+  const logs = useQuery(`member-logs-${member.uid}`, async (api) => (await api.adminLogs()).filter((log) => log.targetUid === member.uid))
+  const isApproved = member.approval === 'approved'
+  return (
+    <Dialog isOpen onOpenChange={onClose} width={560}>
+      <Layout
+        height="auto"
+        header={<DialogHeader title={`${member.name} (${member.relation})`} subtitle={member.email} onOpenChange={onClose} />}
+        content={
+          <LayoutContent>
+            <VStack gap={5}>
+              <MetadataList>
+                <MetadataListItem label="상태">{`${approvalLabel[member.approval]} · ${roleLabel[member.role]}`}</MetadataListItem>
+                {member.reason && <MetadataListItem label="남긴 사유">{member.reason}</MetadataListItem>}
+                <MetadataListItem label="동·호수">
+                  {member.unit ? (
+                    <Link href={`${paths.adminDefects}?q=${encodeURIComponent(unitName(member.unit))}`}>{`${unitName(member.unit)} 하자 보기`}</Link>
+                  ) : (
+                    '없음'
+                  )}
+                </MetadataListItem>
+                {member.unit && (
+                  <MetadataListItem label="평면">{`${member.unit.planType ?? '타입 미정'} · ${orientationLabel(member.unit.mirrored)}`}</MetadataListItem>
+                )}
+                <MetadataListItem label="같은 호수 사람">{member.sameUnitNames.join(', ') || '없음'}</MetadataListItem>
+                <MetadataListItem label="마지막 신청일">{shortDate(member.requestedOn)}</MetadataListItem>
+              </MetadataList>
+              <VStack gap={2}>
+                <Heading level={3}>이력</Heading>
+                {logs.data?.length === 0 && <Text color="secondary">남은 기록이 없습니다.</Text>}
+                <List hasDividers density="compact">
+                  {(logs.data ?? []).map((log) => (
+                    <ListItem key={log.id} label={log.action} description={[`${log.at} ${log.actor}`, log.reason].filter(Boolean).join(' · ')} />
+                  ))}
+                </List>
+              </VStack>
+            </VStack>
+          </LayoutContent>
+        }
+        footer={
+          (isApproved || member.approval === 'suspended') && (
+            <LayoutFooter>
+              <HStack gap={2} hAlign="end" wrap="wrap">
+                {isApproved && member.role === 'resident' && <Button label="관리자로 지정" onClick={() => onAction('grantAdmin')} />}
+                {isApproved && member.role === 'admin' && <Button label="관리자 해제" onClick={() => onAction('revokeAdmin')} />}
+                {member.unit && <Button label="이사 처리" onClick={() => onAction('moveOut')} />}
+                {isApproved ? (
+                  <Button label="일시 정지" onClick={() => onAction('suspend')} />
+                ) : (
+                  <Button label="정지 해제" variant="primary" onClick={() => onAction('restore')} />
+                )}
+              </HStack>
+            </LayoutFooter>
+          )
+        }
+      />
+    </Dialog>
+  )
+}

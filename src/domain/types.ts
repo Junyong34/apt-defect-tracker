@@ -115,4 +115,13 @@ export type Floorplan = {
   mirroredImage: string | null
 }
 
-export type LogEntry = { id: string; at: string; actor: string; action: string; target: string; reason: string }
+export type LogEntry = {
+  id: string
+  at: string
+  actor: string
+  action: string
+  target: string
+  /** 회원에게 한 일이면 그 회원. 회원 화면에서 이력을 모아 보는 데 쓴다. */
+  targetUid: string | null
+  reason: string
+}

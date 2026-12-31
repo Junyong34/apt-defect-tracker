@@ -13,7 +13,7 @@ import { DirectionStep, UnitFlow } from './UnitFlow'
 
 const titles = {
   pending: '관리자 승인을 기다리는 중입니다',
-  rejected: '가입이 승인되지 않았습니다',
+  rejected: '동·호수를 다시 신청해 주세요',
   suspended: '이용이 정지된 계정입니다',
   approved: '승인되었습니다',
 }
@@ -36,7 +36,7 @@ export function PendingPage() {
       <QueryView query={query}>
         {(me) => (
           <VStack gap={5}>
-            {me.reason && <Banner status="warning" title={approval === 'suspended' ? '정지 사유' : '반려 사유'} description={me.reason} />}
+            {me.reason && <Banner status="warning" title={approval === 'suspended' ? '정지 사유' : '관리자가 남긴 사유'} description={me.reason} />}
             {approval === 'pending' && me.unitRequest && !isAsking && !isPicking && (
               <>
                 <MetadataList>

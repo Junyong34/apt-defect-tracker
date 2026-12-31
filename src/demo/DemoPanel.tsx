@@ -4,7 +4,7 @@ import { Divider } from '@astryxdesign/core/Divider'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
-import { VStack } from '@astryxdesign/core/Stack'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { use, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -60,6 +60,8 @@ export function DemoPanel() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
+  const isAdmin = members.some((m) => m.uid === uid && m.role === 'admin')
+
   const go = (viewer: string | null, path: string) => {
     // 사람을 먼저 바꿔 접근 검사가 보내는 이동을 끝낸 다음, 고른 화면으로 간다.
     flushSync(() => viewAs(viewer))
@@ -69,9 +71,15 @@ export function DemoPanel() {
 
   return (
     <>
-      <VStack className="demo-launcher no-print">
+      <HStack gap={2} className="demo-launcher no-print">
+        <Button
+          label={isAdmin ? '입주민 화면' : '관리자 화면'}
+          size="sm"
+          elevation="med"
+          onClick={() => (isAdmin ? go(demoUids.residentA, paths.home) : go(demoUids.admin, paths.admin))}
+        />
         <Button label="초안 메뉴" variant="primary" size="sm" elevation="med" onClick={() => setIsOpen(true)} />
-      </VStack>
+      </HStack>
       <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440}>
         <Layout
           height="auto"

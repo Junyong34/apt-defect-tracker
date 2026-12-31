@@ -14,6 +14,7 @@ import {
 
 export const MAX_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 2_000_000
+export const MAX_PLAN_BYTES = 5_000_000
 export const MAX_NOTE = 1000
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -105,10 +106,48 @@ export function requireReason(raw: unknown): string {
 }
 
 /** 이름이나 확장자를 믿지 않고 파일 앞부분으로 JPEG인지 확인한다. */
-export async function assertJpeg(file: Blob): Promise<void> {
-  if (file.size > MAX_PHOTO_BYTES) throw new ApiError('invalid', '사진 용량이 너무 큽니다.')
+export async function assertJpeg(file: Blob, maxBytes = MAX_PHOTO_BYTES): Promise<void> {
+  if (file.size > maxBytes) throw new ApiError('invalid', '사진 용량이 너무 큽니다.')
   const head = new Uint8Array(await new Response(file.slice(0, 3)).arrayBuffer())
   if (file.type !== 'image/jpeg' || head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) {
     throw new ApiError('invalid', 'JPEG 사진만 올릴 수 있습니다.')
   }
+}
+
+type Size = { width: number; height: number }
+
+/** JPEG 안에 적힌 크기를 읽는다. 브라우저 기능을 쓰지 않아 서버에서도 그대로 돌아간다. */
+export async function jpegSize(file: Blob): Promise<Size> {
+  const view = new DataView(await new Response(file).arrayBuffer())
+  let at = 2
+  while (at + 9 <= view.byteLength && view.getUint8(at) === 0xff) {
+    const marker = view.getUint8(at + 1)
+    const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)
+    if (isFrame) {
+      const size = { height: view.getUint16(at + 5), width: view.getUint16(at + 7) }
+      if (size.width > 0 && size.height > 0) return size
+      break
+    }
+    at += 2 + view.getUint16(at + 2)
+  }
+  throw new ApiError('invalid', '그림 크기를 읽을 수 없습니다.')
+}
+
+/**
+ * 하자 위치는 도면 안의 비율로 저장한다. 두 방향의 크기가 다르거나 새 그림의 비율이 달라지면
+ * 이미 찍은 표시가 다른 방으로 밀리므로 받지 않는다.
+ */
+export async function parsePlanImages(image: Blob, mirroredImage: Blob, current: Size | null): Promise<Size> {
+  for (const file of [image, mirroredImage]) {
+    if (!(file instanceof Blob)) throw new ApiError('invalid', '도면 그림 두 장이 필요합니다.')
+    await assertJpeg(file, MAX_PLAN_BYTES)
+  }
+  const [size, mirrored] = await Promise.all([jpegSize(image), jpegSize(mirroredImage)])
+  if (size.width !== mirrored.width || size.height !== mirrored.height) {
+    throw new ApiError('invalid', '기본 방향과 좌우 반전 그림의 크기가 같아야 합니다.')
+  }
+  if (current && Math.abs((size.width * current.height) / (size.height * current.width) - 1) > 0.01) {
+    throw new ApiError('invalid', '지금 도면과 가로세로 비율이 다릅니다. 이미 찍은 하자 위치가 어긋나므로 같은 범위로 자른 그림을 올려 주세요.')
+  }
+  return size
 }

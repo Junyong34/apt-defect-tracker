@@ -1,9 +1,9 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, Me, MemberRow } from '../api/types'
-import { todayInSeoul, unitName } from '../domain/format'
+import { lineOf, roleLabel, todayInSeoul, unitName } from '../domain/format'
 import { canEdit, canMarkSame, canRead, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
-import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
-import { assertJpeg, MAX_PHOTOS, parseDefectInput, parseUnitRequest, requireReason } from '../domain/validate'
+import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
+import { assertJpeg, MAX_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
 import { demoFloorplan } from './floorplans'
 
@@ -21,14 +21,24 @@ const newId = () => crypto.randomUUID()
 export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => void = () => {}): Api {
   const unitOf = (unitId: string | null) => db.units.find((unit) => unit.id === unitId) ?? null
   const findUnit = ({ dong, ho }: UnitLabel) => db.units.find((unit) => unit.dong === dong && unit.ho === ho) ?? null
+  const planOf = (type: PlanType) => db.floorplans[type] ?? demoFloorplan(type)
   const memberName = (member: Member) => {
     const unit = unitOf(member.unitId) ?? member.unitRequest
     return unit ? `${member.name} (${unitName(unit)})` : member.name
   }
 
-  const log = (actor: Member, action: string, target: string, reason = '') => {
+  const log = (actor: Member, action: string, target: string | Member, reason = '') => {
     const time = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date())
-    db.logs.unshift({ id: newId(), at: `${todayInSeoul()} ${time}`, actor: actor.name, action, target, reason })
+    const isMember = typeof target !== 'string'
+    db.logs.unshift({
+      id: newId(),
+      at: `${todayInSeoul()} ${time}`,
+      actor: actor.name,
+      action,
+      target: isMember ? memberName(target) : target,
+      targetUid: isMember ? target.uid : null,
+      reason,
+    })
   }
 
   const toMe = ({ unitId, ...member }: Member): Me => ({ ...member, unit: unitOf(unitId) })
@@ -74,7 +84,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
   }
 
   const spacesOf = (planType: PlanType | null | undefined) => {
-    return (planType && demoFloorplan(planType)?.rooms.map((room) => room.name)) || []
+    return (planType && planOf(planType)?.rooms.map((room) => room.name)) || []
   }
 
   const create = (actor: Member, scope: Scope, raw: unknown): string => {
@@ -116,13 +126,22 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
 
   const assertNotLastAdmin = (member: Member) => {
     const admins = db.members.filter((m) => m.role === 'admin' && m.approval === 'approved')
-    if (admins.length === 1 && admins[0] === member) throw new ApiError('conflict', '마지막 관리자는 정지하거나 이사 처리할 수 없습니다.')
+    if (admins.length === 1 && admins[0] === member) throw new ApiError('conflict', '마지막 관리자의 권한은 거둘 수 없습니다. 다른 관리자를 먼저 지정해 주세요.')
   }
 
   const countByStatus = (scope: Scope): Record<Status, number> => {
     const rows = db.defects.filter((d) => d.scope === scope && (scope === 'unit' || d.review === 'approved'))
     const count = (status: Status) => rows.filter((d) => d.status === status).length
     return { open: count('open'), doing: count('doing'), done: count('done') }
+  }
+
+  const countOpenByTrade = () => {
+    const counts = new Map<string, number>()
+    for (const d of db.defects) {
+      if (d.status === 'done' || d.scope === 'type' || (d.scope === 'common' && d.review !== 'approved')) continue
+      counts.set(d.trade, (counts.get(d.trade) ?? 0) + 1)
+    }
+    return [...counts].map(([trade, count]) => ({ trade, count })).sort((a, b) => b.count - a.count)
   }
 
   const endpoints: Endpoints = {
@@ -135,7 +154,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         return { planType: unit.planType }
       },
     },
-    floorplan: { needs: 'member', run: async (_actor, type) => demoFloorplan(type) },
+    floorplan: { needs: 'member', run: async (_actor, type) => planOf(type) },
 
     household: {
       needs: 'resident',
@@ -249,6 +268,8 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         unit: countByStatus('unit'),
         common: countByStatus('common'),
         photoBytes: db.photos.length * 550_000,
+        uncheckedUnits: db.units.filter((unit) => !unit.isOrientationChecked).length,
+        openByTrade: countOpenByTrade(),
       }),
     },
     adminMembers: {
@@ -277,7 +298,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         unit.planType ??= request.planType
         if (!unit.isOrientationChecked && request.mirrored !== null) Object.assign(unit, { mirrored: request.mirrored, isOrientationChecked: true })
         Object.assign(member, { approval: 'approved', unitId: unit.id, unitRequest: null, reason: '' })
-        log(actor, '가입 승인', memberName(member))
+        log(actor, '가입 승인', member)
       },
     },
     adminRejectMember: {
@@ -287,7 +308,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const reason = requireReason(rawReason)
         // 정지된 회원을 반려로 바꾸면 다시 신청할 수 있게 되어 정지가 풀린 것과 같다.
         if (!member.unitRequest || member.approval === 'suspended') throw new ApiError('conflict', '반려할 신청이 없습니다.')
-        log(actor, '신청 반려', memberName(member), reason)
+        log(actor, '신청 반려', member, reason)
         // 이미 승인된 회원의 호수 변경 신청이면 기존 권한은 그대로 둔다.
         if (member.approval === 'approved') member.unitRequest = null
         else member.approval = 'rejected'
@@ -302,7 +323,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원만 정지할 수 있습니다.')
         assertNotLastAdmin(member)
         Object.assign(member, { approval: 'suspended', reason })
-        log(actor, '일시 정지', memberName(member), reason)
+        log(actor, '일시 정지', member, reason)
       },
     },
     adminRestoreMember: {
@@ -311,7 +332,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const member = findMember(memberUid)
         if (member.approval !== 'suspended') throw new ApiError('conflict', '정지된 회원이 아닙니다.')
         Object.assign(member, { approval: 'approved', reason: '' })
-        log(actor, '정지 해제', memberName(member))
+        log(actor, '정지 해제', member)
       },
     },
     adminMoveOutMember: {
@@ -321,8 +342,22 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const reason = requireReason(rawReason)
         assertNotLastAdmin(member)
         if (!member.unitId) throw new ApiError('conflict', '연결된 호수가 없습니다.')
-        log(actor, '이사 처리', memberName(member), reason)
-        Object.assign(member, { approval: 'rejected', unitId: null, unitRequest: null, reason })
+        log(actor, '이사 처리', member, reason)
+        // 관리자 역할을 남겨 두면 나중에 입주민으로 다시 승인할 때 관리자 권한까지 돌아온다.
+        Object.assign(member, { approval: 'rejected', role: 'resident', unitId: null, unitRequest: null, reason })
+      },
+    },
+    adminSetRole: {
+      needs: 'admin',
+      run: async (actor, memberUid, role, rawReason) => {
+        const member = findMember(memberUid)
+        const reason = requireReason(rawReason)
+        if (role !== 'admin' && role !== 'resident') throw new ApiError('invalid', '역할이 올바르지 않습니다.')
+        if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원의 역할만 바꿀 수 있습니다.')
+        if (member.role === role) throw new ApiError('conflict', `이미 ${roleLabel[role]}입니다.`)
+        if (role === 'resident') assertNotLastAdmin(member)
+        member.role = role
+        log(actor, role === 'admin' ? '관리자 지정' : '관리자 해제', member, reason)
       },
     },
     adminDefects: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
@@ -334,21 +369,35 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         if (defect.scope === 'unit') throw notFound()
         if (defect.version !== version) throw new ApiError('conflict', '검토하는 사이 글이 바뀌었습니다. 새 내용을 다시 확인해 주세요.')
         const reason = isApproved ? '' : requireReason(rawReason)
+        const wasPublic = defect.review === 'approved'
         Object.assign(defect, { review: isApproved ? 'approved' : 'rejected', reviewReason: reason })
-        log(actor, isApproved ? '공용부 글 승인' : '공용부 글 반려', `${defect.planType ? `${defect.planType} 타입` : '공용부'} ${defect.no}번`, reason)
+        log(actor, isApproved ? '공용부 글 승인' : wasPublic ? '공용부 글 공개 취소' : '공용부 글 반려', `${defect.planType ? `${defect.planType} 타입` : '공용부'} ${defect.no}번`, reason)
       },
     },
     adminUnits: { needs: 'admin', run: async () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho) },
     adminSetUnitPlan: {
       needs: 'admin',
-      run: async (actor, unitId, planType, mirrored) => {
+      run: async (actor, unitId, planType, mirrored, isWholeLine) => {
         const unit = unitOf(unitId)
         if (!unit || !PLAN_TYPES.includes(planType)) throw new ApiError('invalid', '호수나 평면 타입이 올바르지 않습니다.')
-        Object.assign(unit, { planType, mirrored: mirrored === true, isOrientationChecked: true })
-        log(actor, '평면 타입 변경', `${unitName(unit)} ${planType}${mirrored ? ' 반전' : ''}`)
+        const isLine = isWholeLine === true
+        const targets = isLine ? db.units.filter((u) => u.dong === unit.dong && lineOf(u) === lineOf(unit)) : [unit]
+        for (const target of targets) Object.assign(target, { planType, mirrored: mirrored === true, isOrientationChecked: true })
+        log(actor, '평면 타입 변경', `${isLine ? `${unit.dong}동 ${lineOf(unit)}호 라인 ${targets.length}세대` : unitName(unit)} ${planType}${mirrored ? ' 반전' : ''}`)
       },
     },
-    adminFloorplans: { needs: 'admin', run: async () => PLAN_TYPES.map((type) => ({ type, plan: demoFloorplan(type) })) },
+    adminFloorplans: { needs: 'admin', run: async () => PLAN_TYPES.map((type) => ({ type, plan: planOf(type) })) },
+    adminSetFloorplan: {
+      needs: 'admin',
+      run: async (actor, type, image, mirroredImage) => {
+        if (!PLAN_TYPES.includes(type)) throw new ApiError('invalid', '평면 타입이 올바르지 않습니다.')
+        const current = planOf(type)
+        const { width, height } = await parsePlanImages(image, mirroredImage, current)
+        const base: Floorplan = current ?? { type, width, height, view: [0, 0, width, height], rooms: [], image: null, mirroredImage: null }
+        db.floorplans[type] = { ...base, image: URL.createObjectURL(image), mirroredImage: URL.createObjectURL(mirroredImage) }
+        log(actor, current ? '도면 교체' : '도면 등록', type)
+      },
+    },
     adminLogs: { needs: 'admin', run: async () => [...db.logs] },
   }
 

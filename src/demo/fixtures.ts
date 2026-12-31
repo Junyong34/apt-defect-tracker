@@ -1,4 +1,4 @@
-import type { Defect, DefectInput, LogEntry, Member, Part, PhotoKind, Symptom, Unit } from '../domain/types'
+import type { Defect, DefectInput, Floorplan, LogEntry, Member, Part, PhotoKind, PlanType, Symptom, Unit } from '../domain/types'
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
 
@@ -9,6 +9,8 @@ export type DemoDb = {
   defects: Defect[]
   photos: StoredPhoto[]
   logs: LogEntry[]
+  /** 관리자가 새로 올린 도면. 없는 타입은 원래 도면을 쓴다. */
+  floorplans: Partial<Record<PlanType, Floorplan>>
 }
 
 /** 사람, 동·호수, 하자는 모두 지어낸 것이다. */
@@ -25,7 +27,7 @@ export const demoUids = {
 } as const
 
 export function createDemoDb(): DemoDb {
-  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [] }
+  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [], floorplans: {} }
 
   db.units = [
     { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false, isOrientationChecked: true },
@@ -182,10 +184,10 @@ export function createDemoDb(): DemoDb {
   type('unit-5', demoUids.otherType, 1, ['거실', '바닥', '찍힘', '마루', '입주 전부터 마루가 찍혀 있어요', ['2026-12-15', '2026-12-15']], { planType: '59A' })
 
   db.logs = [
-    { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '가입 반려', target: '정우진 (105동 1101호)', reason: '입주자 명부에서 이름을 찾지 못함' },
-    { id: 'log-3', at: '2026-12-16 09:40', actor: '윤지호', action: '일시 정지', target: '한지우 (103동 302호)', reason: '이사 여부 확인 필요' },
-    { id: 'log-2', at: '2026-12-13 14:05', actor: '윤지호', action: '공용부 글 반려', target: '공용부 6번', reason: '하자가 아니라 훼손' },
-    { id: 'log-1', at: '2026-12-08 11:20', actor: '윤지호', action: '가입 승인', target: '박도윤 (101동 1204호)', reason: '' },
+    { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '신청 반려', target: '정우진 (105동 1101호)', targetUid: demoUids.rejected, reason: '입주자 명부에서 이름을 찾지 못함' },
+    { id: 'log-3', at: '2026-12-16 09:40', actor: '윤지호', action: '일시 정지', target: '한지우 (103동 302호)', targetUid: demoUids.suspended, reason: '이사 여부 확인 필요' },
+    { id: 'log-2', at: '2026-12-13 14:05', actor: '윤지호', action: '공용부 글 반려', target: '공용부 6번', targetUid: null, reason: '하자가 아니라 훼손' },
+    { id: 'log-1', at: '2026-12-08 11:20', actor: '윤지호', action: '가입 승인', target: '박도윤 (101동 1204호)', targetUid: demoUids.residentB, reason: '' },
   ]
   return db
 }

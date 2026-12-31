@@ -90,6 +90,7 @@ export function UnitReportPage() {
 
 const ALL = 'all'
 const COMMON = 'common'
+const dongTarget = (dong: number) => `dong-${dong}`
 
 export function AdminReportPage() {
   const query = useQuery('admin-report', async (api) => {
@@ -102,13 +103,19 @@ export function AdminReportPage() {
     <QueryView query={query}>
       {(data) => {
         const units = new Map(data.defects.flatMap((d) => (d.unit ? [[d.unit.id, unitName(d.unit)]] : [])))
+        const dongs = [...new Set(data.defects.flatMap((d) => d.unit?.dong ?? []))].sort((x, y) => x - y)
+        const dong = dongs.find((value) => dongTarget(value) === target)
         const inTarget = data.defects.filter((d) =>
-          target === ALL ? d.scope === 'unit' : target === COMMON ? d.scope === 'common' : d.unit?.id === target,
+          target === ALL
+            ? d.scope === 'unit'
+            : target === COMMON
+              ? d.scope === 'common'
+              : d.unit?.id === target || (d.unit && dongTarget(d.unit.dong) === target),
         )
         return (
           <ReportFrame
             backHref={paths.admin}
-            title={target === COMMON ? '공용부' : '전체 세대'}
+            title={dong ? `${dong}동 전체` : target === COMMON ? '공용부' : '전체 세대'}
             data={{ ...data, defects: inTarget }}
             defects={inTarget.filter((d) => status === 'all' || d.status === status)}
             isSingleUnit={units.has(target)}
@@ -123,6 +130,7 @@ export function AdminReportPage() {
                   options={[
                     { value: ALL, label: '전체 세대' },
                     { value: COMMON, label: '공용부' },
+                    ...dongs.map((value) => ({ value: dongTarget(value), label: `${value}동 전체` })),
                     ...[...units].map(([value, label]) => ({ value, label })),
                   ]}
                 />
