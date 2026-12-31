@@ -10,7 +10,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/ApiError'
-import { useApi, usePhotosReady, useQuery } from '../../api/context'
+import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
 import { Photo } from '../../components/Photo'
@@ -25,7 +25,6 @@ export function PhotosPage() {
   const api = useApi()
   const act = useAction()
   const navigate = useNavigate()
-  const photosReady = usePhotosReady()
   const query = useQuery('photos-page', async (a) => {
     const [{ unit }, waiting] = await Promise.all([loadHome(a), a.listWaitingPhotos()])
     return { hasUnit: unit !== null, waiting }
@@ -77,13 +76,6 @@ export function PhotosPage() {
         {({ hasUnit, waiting }) =>
           !hasUnit ? (
             <NoUnit />
-          ) : !photosReady ? (
-            <EmptyState
-              headingLevel={2}
-              title="사진 기능을 준비하고 있습니다"
-              description="지금은 글로 먼저 등록해 두세요. 준비되면 등록한 하자에 사진을 추가할 수 있습니다."
-              actions={<Button label="하자 등록" variant="primary" href={paths.defectNew} />}
-            />
           ) : (
             <VStack gap={5}>
               <FileInput

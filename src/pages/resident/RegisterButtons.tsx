@@ -1,14 +1,13 @@
 import { Button } from '@astryxdesign/core/Button'
-import { usePhotosReady, useQuery } from '../../api/context'
+import { useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 
 /** 하자를 등록하는 두 가지 방법. 하나씩 적거나, 사진을 먼저 올려 두고 나눠 적는다. */
 export function RegisterButtons() {
   const { data: waiting } = useQuery('waiting-photos', (api) => api.listWaitingPhotos())
-  const photosReady = usePhotosReady()
   return (
     <>
-      {photosReady && <Button label={waiting?.length ? `사진으로 등록 (${waiting.length}장)` : '사진으로 등록'} size="lg" href={paths.defectPhotos} />}
+      <Button label={waiting?.length ? `사진으로 등록 (${waiting.length}장)` : '사진으로 등록'} size="lg" href={paths.defectPhotos} />
       <Button label="하자 등록" variant="primary" size="lg" href={paths.defectNew} />
     </>
   )

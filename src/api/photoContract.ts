@@ -9,17 +9,17 @@ export type PhotoWorld = Omit<DefectWorld, 'ids'> & { ids: DefectWorld['ids'] & 
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
 /** 나머지 기능 전부. 새 기능을 어느 규칙에도 적지 않으면 여기서 타입 검사가 실패한다. */
-const rules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules | keyof typeof floorplanRules>]: Rule<PhotoWorld> } = {
+export const photoRules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules | keyof typeof floorplanRules>]: Rule<PhotoWorld> } = {
   uploadPhoto: { needs: 'resident', call: (api) => api.uploadPhoto(jpeg()) },
   listWaitingPhotos: { needs: 'resident', call: (api) => api.listWaitingPhotos() },
   dropWaitingPhotos: { needs: 'resident', call: (api) => api.dropWaitingPhotos([]) },
   photoUrl: { needs: 'resident', call: (api, { ids }) => api.photoUrl(ids.photoA) },
 }
 
-/** 사진에 대한 약속. 파일을 둘 곳(R2)을 붙이기 전이라 초안용 가짜 서버로만 돌린다. 붙이면 실제 서버에도 돌려야 한다. */
+/** 사진에 대한 약속. 초안용 가짜 서버와 실제 DB, 사진 Worker(supabase/tests)에 똑같이 돌린다. */
 export function describePhotoContract(name: string, createWorld: () => PhotoWorld | Promise<PhotoWorld>) {
   describe(`${name}: 사진 권한 약속`, () => {
-    describeRules(rules, createWorld, ({ as }) => Promise.all([as('superAdmin').adminDefects(), as('admin').adminCommon(), as('superAdmin').adminLogs()]))
+    describeRules(photoRules, createWorld, ({ as }) => Promise.all([as('superAdmin').adminDefects(), as('admin').adminCommon(), as('superAdmin').adminLogs()]))
 
     let world: PhotoWorld
     let a: Api

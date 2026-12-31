@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PLAN_TYPES, type Floorplan, type PlanType } from '../domain/types'
+import { assertJpeg } from '../domain/validate'
 import { ApiError, type ApiErrorCode } from './ApiError'
 import { readPlanImages, savePlanImages, type PlanImages } from './floorplanCache'
 import type { Api, Me } from './types'
@@ -11,6 +12,8 @@ const ownCodes: Record<string, ApiErrorCode> = {
   PT403: 'forbidden',
   PT404: 'not_found',
   PT409: 'conflict',
+  PT411: 'invalid',
+  PT413: 'invalid',
   PT429: 'unavailable',
 }
 /** 로그인하지 않았거나(42501) 토큰이 만료, 위조된 경우(PGRST30x) */
@@ -23,8 +26,6 @@ function toApiError({ code, message }: { code: string; message: string }): ApiEr
   return new ApiError('unavailable', '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
 }
 
-const notReady = () => Promise.reject(new ApiError('unavailable', '사진은 아직 연결하지 않았습니다.'))
-
 const jpegUrl = (base64: string) => `data:image/jpeg;base64,${base64}`
 async function toBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await new Response(file).arrayBuffer())
@@ -33,24 +34,67 @@ async function toBase64(file: Blob): Promise<string> {
   return btoa(text)
 }
 
+async function readFailure(response: Response | null): Promise<{ code: string; message: string }> {
+  const body: unknown = await response?.json().catch(() => null)
+  if (typeof body === 'object' && body && 'code' in body && 'message' in body) return { code: String(body.code), message: String(body.message) }
+  // Worker까지 가지 못하고 Cloudflare가 막은 답이다. 무료 한도는 한국 시각 오전 9시에 새로 시작한다.
+  if (response?.status === 429) return { code: 'PT429', message: '오늘 사진을 주고받을 수 있는 양을 다 썼습니다. 오전 9시 이후에 다시 시도해 주세요.' }
+  return { code: '', message: '' }
+}
+
 type Watch = {
   /** 내 정보를 읽을 때마다 부른다. */
   onMe?: (me: Me) => void
   /** 권한이 없다는 답을 받았을 때 부른다. 그사이 정지되거나 역할이 바뀌었을 수 있다. */
   onDenied?: () => void
+  /** 사진 Worker에 보내는 길. 시험에서만 바꾼다. */
+  send?: (path: string, init: RequestInit) => Promise<Response>
 }
 
 /**
  * 실제 서버. 권한은 모두 DB 함수(supabase/migrations)가 판단하고 여기서는 부르기만 한다.
  * 이 파일을 거치지 않고 공개 키로 직접 불러도 결과가 같아야 한다.
  */
-export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Watch = {}): Api {
+export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send = (path, init) => fetch(path, init) }: Watch = {}): Api {
+  const reportDenied = ({ code }: ApiError) => {
+    if (code === 'forbidden' || code === 'unauthenticated') onDenied?.()
+  }
+
   const call = async <T>(name: string, args?: object): Promise<T> => {
     const { data, error } = await client.rpc(name, args)
     if (!error) return data as T
     const failure = toApiError(error)
-    if (name !== 'me' && (failure.code === 'forbidden' || failure.code === 'unauthenticated')) onDenied?.()
+    if (name !== 'me') reportDenied(failure)
     throw failure
+  }
+
+  /** 사진 파일은 DB가 아니라 worker/index.ts가 주고받는다. 권한은 그쪽도 같은 DB 함수에 묻는다. */
+  const sendPhoto = async (path: string, init: RequestInit = {}): Promise<Response> => {
+    const { data } = await client.auth.getSession()
+    if (!data.session) throw toApiError({ code: 'PT401', message: '로그인이 필요합니다.' })
+    const response = await send(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${data.session.access_token}` } }).catch(() => null)
+    if (response?.ok) return response
+    const failure = toApiError(await readFailure(response))
+    reportDenied(failure)
+    throw failure
+  }
+
+  // 목록과 상세를 오갈 때마다 다시 받지 않게 둔다. 다른 사람이 로그인하면 비운다.
+  let photos = { uid: '', urls: new Map<string, Promise<string>>() }
+  const photoUrl = async (id: string): Promise<string> => {
+    const uid = (await client.auth.getSession()).data.session?.user.id ?? ''
+    if (photos.uid !== uid) {
+      for (const url of photos.urls.values()) url.then(URL.revokeObjectURL, () => undefined)
+      photos = { uid, urls: new Map() }
+    }
+    const { urls } = photos
+    const saved = urls.get(id)
+    if (saved) return saved
+    const loading = sendPhoto(`/api/photos/${encodeURIComponent(id)}`).then(async (response) => URL.createObjectURL(await response.blob()))
+    urls.set(id, loading)
+    // 실패는 남기지 않아야 다시 열 때 새로 받는다.
+    loading.catch(() => urls.delete(id))
+    return loading
   }
 
   const floorplan = async (type: PlanType): Promise<Floorplan | null> => {
@@ -103,7 +147,7 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Wa
     createCommon: (input) => call('create_common', { input }),
     createType: (input) => call('create_type', { input }),
     updateDefect: (target, input) => call('update_defect', { target, input }),
-    setDefectStatus: (target, status, donePhotoId) => (donePhotoId === undefined ? call('set_defect_status', { target, status }) : notReady()),
+    setDefectStatus: (target, status, donePhotoId) => call('set_defect_status', { target, status, done_photo: donePhotoId ?? null }),
     deleteDefect: (target) => call('delete_defect', { target }),
     restoreDefect: (target) => call('restore_defect', { target }),
     markSame: (target, hasSame) => call('mark_same', { target, has_same: hasSame }),
@@ -122,10 +166,13 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Wa
     adminSetFloorplan: async (type, image, mirroredImage) =>
       call('admin_set_floorplan', { plan_type: type, image: await toBase64(image), mirrored_image: await toBase64(mirroredImage) }),
 
-    // 아래는 사진 파일을 둘 곳(R2)을 만든 뒤 연결한다. 화면은 PhotosReadyContext를 보고 사진 단계를 감춘다.
-    listWaitingPhotos: async () => [],
-    uploadPhoto: notReady,
-    dropWaitingPhotos: notReady,
-    photoUrl: notReady,
+    uploadPhoto: async (file, isWaiting = false) => {
+      await assertJpeg(file)
+      const response = await sendPhoto(`/api/photos${isWaiting ? '?waiting=1' : ''}`, { method: 'POST', body: file })
+      return ((await response.json()) as { id: string }).id
+    },
+    listWaitingPhotos: () => call('list_waiting_photos'),
+    dropWaitingPhotos: (ids) => call('drop_waiting_photos', { ids }),
+    photoUrl,
   }
 }

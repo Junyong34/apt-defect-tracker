@@ -18,7 +18,7 @@ Supabase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 
 
 ## Supabase 연결
 
-회원가입, 이메일 인증, 관리자 승인, 권한이 연결되어 있다. 하자 글의 등록, 조회, 수정, 승인도 실제 DB에 저장된다. 도면도 DB에 있고 로그인한 사람만 받는다. 사진은 파일을 둘 곳(R2)을 만들기 전이라 화면에서 감춘다. `.env.local`에 공개 값 두 개를 넣으면 개발 서버가 초안 대신 실제 서버를 쓴다.
+회원가입, 이메일 인증, 관리자 승인, 권한이 연결되어 있다. 하자 글의 등록, 조회, 수정, 승인도 실제 DB에 저장된다. 도면도 DB에 있고 로그인한 사람만 받는다. 사진 파일은 비공개 R2에 있고 Worker가 권한을 확인한 뒤 내준다. `.env.local`에 공개 값 두 개를 넣으면 개발 서버가 초안 대신 실제 서버를 쓴다.
 
 DB를 바꾸는 일은 권한이 있는 사람이 자기 컴퓨터에서 한다. 비밀 키와 DB 비밀번호는 저장소, 메시지, 화면 코드에 적지 않는다.
 
@@ -44,11 +44,24 @@ npx supabase db query --remote -f floorplans-74A.sql   # 도면과 방 위치. �
 npx supabase db query --remote "select private.first_super_admin('이메일')"
 ```
 
+## 사진 저장소 (Cloudflare R2)
+
+버킷 이름은 `apt-defect-photos`다(`wrangler.jsonc`). 다른 이름으로 만들었다면 그 파일을 고친다. 버킷이 없으면 배포가 실패한다. 버킷의 Public Development URL과 Custom Domain은 켜지 않는다. 켜면 권한 검사 없이 사진이 열린다.
+
+- 올리기: 브라우저가 긴 변 1,600px JPEG로 줄인다(위치 정보도 사라진다) → `POST /api/photos` → Worker가 크기와 형식을 보고 DB(`begin_photo`)에 허락을 받은 뒤 R2에 저장한다.
+- 보기: `GET /api/photos/<id>` → DB(`open_photo`)가 허락하면 Worker가 파일을 내준다.
+- Worker에는 비밀 키가 없다. 요청한 사람의 로그인 토큰을 그대로 DB에 보내고, 권한은 DB가 판단한다.
+- 무료 10GB를 넘으면 요금이 나오므로 9GB에서 새 사진을 막는다(`begin_photo`). 글은 계속 등록된다. DB에 적힌 사진 크기의 합으로 세므로 이 버킷에 다른 파일을 넣으면 그만큼은 세지 못한다.
+- 글이나 목록에서 뺀 사진도 파일은 남는다. 코드에 삭제가 없다.
+
+실제 서버로 사진까지 개발할 때는 한 번 `npm run build`한 뒤 터미널 두 개에서 `npm run dev:api`와 `npm run dev`를 켠다. 이때 사진 파일은 실제 R2가 아니라 내 컴퓨터(`.wrangler`)에 저장되지만, 사진 기록은 `.env.local`이 가리키는 DB에 남는다. 실제 DB를 가리키면 사이트에서 열리지 않는 사진이 생기므로 시험용 Supabase를 쓴다.
+
 ## 명령
 
 | 명령 | 하는 일 |
 | --- | --- |
 | `npm run dev` | 개발 서버 |
+| `npm run dev:api` | 개발용 사진 Worker. `npm run dev`가 `/api` 요청을 여기로 보낸다 |
 | `npm run lint` / `npm test` | 코드 검사 / 테스트 |
 | `npm run test:db` | 시험용 Supabase에 실제로 요청하는 권한과 보안 시험. Docker를 켜고 `npx supabase start`를 먼저 실행한다 |
 | `npm run build` | 타입 검사와 프로덕션 빌드 |
@@ -73,7 +86,8 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 | `src/api/memberContract.ts` | 회원과 호수의 권한 약속 시험. 가짜 서버와 실제 Supabase에 똑같이 돌린다 |
 | `src/api/defectContract.ts` | 하자 글의 권한 약속 시험. 역시 양쪽에 돌린다 |
 | `src/api/floorplanContract.ts` | 도면의 권한 약속 시험. 역시 양쪽에 돌린다 |
-| `src/api/photoContract.ts` | 사진의 권한 약속 시험. 아직 가짜 서버에만 돌린다 |
+| `src/api/photoContract.ts` | 사진의 권한 약속 시험. 역시 양쪽에 돌린다 |
+| `worker/index.ts` | 사진을 올리고 내주는 Worker. `/api/*`만 받는다 |
 | `supabase/migrations/` | 표와 권한 함수. 권한은 여기서 최종 판단한다 |
 | `supabase/tests/` | 실제 Supabase에 보내는 권한 시험과 공격 시험 |
 | `src/demo/` | 초안용 가짜 서버와 가짜 데이터. 운영 빌드에는 들어가지 않는다 |

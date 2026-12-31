@@ -3,5 +3,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  // 사진은 `npm run dev:api`가 받는다.
+  server: { proxy: { '/api': 'http://localhost:8787' } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 })

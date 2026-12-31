@@ -1,10 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { execFileSync } from 'node:child_process'
 import postgres from 'postgres'
-import type { DefectWorld } from '../../src/api/defectContract'
 import { planBytes } from '../../src/api/floorplanContract'
 import type { Who } from '../../src/api/memberContract'
+import type { PhotoWorld } from '../../src/api/photoContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
+import { getPlatformProxy } from 'wrangler'
+import worker, { type Env } from '../../worker/index'
 
 type Status = Record<'DB_URL' | 'API_URL' | 'PUBLISHABLE_KEY' | 'SECRET_KEY' | 'JWT_SECRET' | 'MAILPIT_URL', string>
 export const local: Status = JSON.parse(execFileSync('npx', ['supabase', 'status', '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
@@ -17,6 +19,25 @@ export const sql = postgres(local.DB_URL, { onnotice: () => {} })
 export const device = (key = local.PUBLISHABLE_KEY): SupabaseClient =>
   createClient(local.API_URL, key, { auth: { persistSession: false, autoRefreshToken: false } })
 export const secret = device(local.SECRET_KEY)
+
+/** wrangler.jsonc에 적힌 버킷을 이 컴퓨터에 만든 것. 실제 R2에는 닿지 않는다. */
+const platform = await getPlatformProxy<Env>({ persist: false, envFiles: [], remoteBindings: false })
+export const bucket = platform.env.PHOTOS
+const env: Env = { ...platform.env, PHOTOS: bucket, VITE_SUPABASE_URL: local.API_URL, VITE_SUPABASE_PUBLISHABLE_KEY: local.PUBLISHABLE_KEY }
+export const closeAll = () => Promise.all([sql.end(), platform.dispose()])
+
+/** 사진 Worker에 보내는 요청 */
+export function send(path: string, init: RequestInit = {}, on: Partial<Env> = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  // 실제로는 브라우저와 Cloudflare가 채운다.
+  if (init.body instanceof Blob && !headers.has('Content-Length')) headers.set('Content-Length', String(init.body.size))
+  return worker.fetch(new Request(`https://site.example${path}`, { ...init, headers }), { ...env, ...on })
+}
+export const jpeg = (size = 4) => {
+  const bytes = new Uint8Array(size)
+  bytes.set([0xff, 0xd8, 0xff, 0xe0])
+  return new Blob([bytes], { type: 'image/jpeg' })
+}
 
 export const PASSWORD = 'long-enough-password'
 
@@ -58,10 +79,10 @@ async function createAccounts() {
 }
 
 /** 표를 비우고 초안의 가짜 자료와 같은 사람과 호수를 넣는다. */
-export async function createWorld(): Promise<DefectWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
+export async function createWorld(): Promise<PhotoWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
   const all = await (accounts ??= createAccounts())
   const ids = await sql.begin(async (tx) => {
-    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans`
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans, private.photos`
     await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
       (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
       (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`
@@ -85,7 +106,14 @@ export async function createWorld(): Promise<DefectWorld & { token: (who: Exclud
         from private.members m where m.uid = ${all[who].uid} returning id`
       return made.id as string
     }
-    return {
+    const addPhoto = async (who: keyof typeof people, defectId: string) => {
+      const [{ id }] = await tx`insert into private.photos (owner_uid, defect_id, bytes, is_waiting, is_stored) values (${all[who].uid}, ${defectId}, 4, false, true) returning id`
+      await tx`update private.defects set photos = ${tx.json([{ id, kind: 'far', mark: null }])} where id = ${defectId}`
+      await tx`delete from private.defect_changes where defect_id = ${defectId} and old is not null`
+      await bucket.put(`photos/${id}`, await jpeg().arrayBuffer(), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'image/jpeg' } })
+      return id as string
+    }
+    const made = {
       unitA: row.id as string,
       guessedUnit: { dong: 101, ho: 1301 },
       defectA: await add('residentA', 'unit', 1),
@@ -96,10 +124,17 @@ export async function createWorld(): Promise<DefectWorld & { token: (who: Exclud
       typeByB: await add('residentB', 'type', 1, 'approved'),
       typePending: await add('neighbor', 'type', 2, 'pending'),
     }
+    return {
+      ...made,
+      photoA: await addPhoto('residentA', made.defectA),
+      photoB: await addPhoto('residentB', made.defectB),
+      pendingPhoto: await addPhoto('residentA', made.commonPending),
+      typePhoto: await addPhoto('residentB', made.typeByB),
+    }
   })
   const signedOut = device()
   return {
-    as: (who) => createSupabaseApi(who === 'signedOut' ? signedOut : all[who].client),
+    as: (who) => createSupabaseApi(who === 'signedOut' ? signedOut : all[who].client, { send }),
     client: (who) => all[who].client,
     token: (who) => all[who].token,
     uid: { signedOut: crypto.randomUUID(), ...Object.fromEntries(Object.entries(all).map(([who, { uid }]) => [who, uid])) } as Record<Who, string>,
