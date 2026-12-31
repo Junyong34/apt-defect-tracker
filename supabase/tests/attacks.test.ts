@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { commonInput, defectRules, input } from '../../src/api/defectContract'
+import { eraseRules } from '../../src/api/eraseContract'
 import { floorplanRules } from '../../src/api/floorplanContract'
 import { code, memberRules, request } from '../../src/api/memberContract'
 import { photoRules } from '../../src/api/photoContract'
@@ -33,10 +34,11 @@ describe('밖에서 부를 수 있는 것', () => {
   const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 
   it('공개된 함수는 권한 시험이 있는 것뿐이고, 로그인 전에는 호수 조회 하나다', async () => {
-    // 사진을 올리고 여는 두 기능은 Worker를 거치며 함수 셋으로 나뉜다.
+    // 사진을 올리고 여는 두 기능은 Worker를 거치며 함수 셋으로 나뉜다. 남은 파일 지우기도 Worker가 한다.
     const { uploadPhoto: _upload, photoUrl: _open, ...waitingRules } = photoRules
-    const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules }).map(snake)
-    expect(await callable('authenticated')).toEqual([...names, 'begin_photo', 'finish_photo', 'open_photo', 'quick_login', 'quick_request'].sort())
+    const { adminSweepPhotos: _sweep, ...ownEraseRules } = eraseRules
+    const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules, ...ownEraseRules }).map(snake)
+    expect(await callable('authenticated')).toEqual([...names, 'admin_forget_erased_photos', 'begin_photo', 'finish_photo', 'open_photo', 'quick_login', 'quick_request'].sort())
     expect(await callable('anon')).toEqual(['lookup_unit'])
     expect(await callable('service_role')).toEqual([])
   })
@@ -64,20 +66,20 @@ describe('밖에서 부를 수 있는 것', () => {
       await tx`drop function public.forgotten_function()`
     })
   })
-  it('회원, 글, 기록을 지우는 문장이 없다', () => {
+  it('회원, 글, 기록을 지우는 문장은 완전 삭제에만 있다', () => {
     const dir = join(import.meta.dirname, '../migrations')
-    const text = readdirSync(dir).map((file) => readFileSync(join(dir, file), 'utf8')).join('\n')
+    const text = readdirSync(dir).filter((file) => !file.endsWith('_erase_member.sql')).map((file) => readFileSync(join(dir, file), 'utf8')).join('\n')
     expect(text.match(/\b(delete\s+from|truncate)\s+\S+/gi)).toEqual(['delete from private.lookup_hits', 'delete from private.quick_tries', 'delete from private.quick_tries', 'delete from private.quick_tries'])
   })
   it('표와 내부 함수를 직접 부르면 최고 관리자와 비밀 키도 거절된다', async () => {
     for (const client of [device(), world.client('residentA'), world.client('superAdmin'), secret]) {
-      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos', 'quick_accounts', 'quick_devices', 'quick_tries']) {
+      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'quick_tries']) {
         expect((await client.from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).insert({})).error).toBeTruthy()
       }
       expect((await client.schema('auth').from('users').select()).data).toBeNull()
-      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos', 'linked_uid', 'quick_device', 'is_weak_pin']) {
+      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos', 'linked_uid', 'quick_device', 'is_weak_pin', 'erase_plan', 'erase_target', 'erasing', 'can_erase']) {
         expect((await client.rpc(name, {})).error).toBeTruthy()
         expect((await client.schema('private').rpc(name, {})).error).toBeTruthy()
       }

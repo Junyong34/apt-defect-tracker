@@ -1,9 +1,11 @@
 import { assertJpeg, MAX_PHOTO_BYTES } from '../src/domain/validate'
 
-/** R2에서 쓰는 기능만 적는다. 삭제는 일부러 뺐다: 사진은 지우지 않는다. */
+/** R2에서 쓰는 기능만 적는다. 삭제는 DB가 이미 지운 사진에만 쓴다. */
 export type PhotoBucket = {
   put(key: string, body: ArrayBuffer, options: { onlyIf: { etagDoesNotMatch: string }; httpMetadata: { contentType: string } }): Promise<object | null>
   get(key: string): Promise<{ body: ReadableStream; size: number } | null>
+  /** 한 번에 1,000개까지. 없는 파일은 그냥 넘어간다. */
+  delete(keys: string[]): Promise<void>
 }
 export type Env = {
   PHOTOS: PhotoBucket
@@ -55,10 +57,12 @@ async function ask(env: Env, authorization: string, name: string, args: object):
   throw new Error(name)
 }
 
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value)
+
 /** DB가 준 값만 파일 이름으로 쓴다. 모양이 다르면 허락하지 않은 것으로 본다. */
 async function askId(env: Env, authorization: string, name: string, args: object): Promise<string> {
   const id = await ask(env, authorization, name, args)
-  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) throw new Error(name)
+  if (!isId(id)) throw new Error(name)
   return id
 }
 
@@ -76,7 +80,13 @@ async function upload(request: Request, env: Env, authorization: string): Promis
   const id = await askId(env, authorization, 'begin_photo', { bytes: file.size, is_waiting: isWaiting })
   const saved = await env.PHOTOS.put(keyOf(id), await file.arrayBuffer(), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'image/jpeg' } })
   if (!saved) throw new Error('이미 있는 파일')
-  await ask(env, authorization, 'finish_photo', { target: id })
+  try {
+    await ask(env, authorization, 'finish_photo', { target: id })
+  } catch (cause) {
+    // 올리는 사이 회원이 완전 삭제되었을 수 있다. 쓸 수 없는 사진이므로 방금 저장한 파일을 남기지 않는다.
+    if (cause instanceof Refusal) await env.PHOTOS.delete([keyOf(id)])
+    throw cause
+  }
   return json(201, { id })
 }
 
@@ -87,17 +97,33 @@ async function open(target: string, env: Env, authorization: string): Promise<Re
   return new Response(file.body, { headers: { ...baseHeaders, 'Content-Type': 'image/jpeg', 'Content-Length': String(file.size) } })
 }
 
+const MAX_DELETES = 1000
+/** 완전 삭제한 회원의 사진 파일을 지운다. 무엇을 지울지는 DB만 정하고, 요청에 적힌 값은 보지 않는다. */
+async function sweep(env: Env, authorization: string): Promise<Response> {
+  const ids = await ask(env, authorization, 'admin_erased_photos', {})
+  if (!Array.isArray(ids) || !ids.every(isId)) throw new Error('admin_erased_photos')
+  const batch = ids.slice(0, MAX_DELETES)
+  if (batch.length > 0) {
+    await env.PHOTOS.delete(batch.map(keyOf))
+    // 파일을 지운 뒤에 목록에서 뺀다. 중간에 끊기면 다음에 다시 지운다.
+    await ask(env, authorization, 'admin_forget_erased_photos', { ids: batch })
+  }
+  return json(200, { left: ids.length - batch.length })
+}
+
 async function handleApi(request: Request, env: Env): Promise<Response> {
   assertSameSite(request)
   const { pathname } = new URL(request.url)
   const photo = pathname.match(/^\/api\/photos\/([\w-]{1,64})$/)?.[1]
   const isUpload = request.method === 'POST' && pathname === '/api/photos'
   const isOpen = request.method === 'GET' && photo !== undefined
-  if (!isUpload && !isOpen) throw new Refusal(404, '없는 주소입니다.')
+  const isSweep = request.method === 'POST' && pathname === '/api/erased-photos'
+  if (!isUpload && !isOpen && !isSweep) throw new Refusal(404, '없는 주소입니다.')
 
   // 쿠키는 보지 않는다. 토큰을 직접 붙인 요청만 받아야 다른 사이트가 대신 보낼 수 없다.
   const authorization = request.headers.get('Authorization')
   if (!authorization || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) throw new Refusal(401, '로그인이 필요합니다.')
+  if (isSweep) return sweep(env, authorization)
   return isUpload ? upload(request, env, authorization) : open(photo!, env, authorization)
 }
 

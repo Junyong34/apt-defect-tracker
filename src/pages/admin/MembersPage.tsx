@@ -1,4 +1,5 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
@@ -14,11 +15,13 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import type { MemberRow } from '../../api/types'
+import { useCanOpen } from '../../auth/useCanOpen'
 import { ApprovalBadge } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { useAction } from '../../components/useAction'
 import { approvalLabel, contactOf, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
+import { EraseDialog } from './EraseDialog'
 import { MemberDialog, type MemberAction } from './MemberDialog'
 
 type Pending = { kind: 'approve' | 'reject' | 'detail' | Exclude<MemberAction, 'restore'>; member: MemberRow }
@@ -100,6 +103,8 @@ export function MembersPage() {
   const act = useAction()
   const recount = useOutletContext<() => void>()
   const query = useQuery('members', (a) => a.adminMembers())
+  const isSuper = useCanOpen('superAdmin')
+  const leftover = useQuery(`erased-photos-${isSuper}`, async (a) => (isSuper ? a.adminErasedPhotos() : []))
   const [tab, setTab] = useState('waiting')
   const [filter, setFilter] = useState<string | null>(null)
   const [words, setWords] = useState('')
@@ -180,6 +185,23 @@ export function MembersPage() {
 
   return (
     <Page title="회원" width="full">
+      {(leftover.data?.length ?? 0) > 0 && (
+        <Banner
+          status="warning"
+          title={`완전 삭제한 회원의 사진 파일 ${leftover.data!.length}개가 아직 저장소에 남아 있습니다`}
+          description="아무도 볼 수 없는 상태이지만, 파일까지 지워야 삭제가 끝납니다."
+          endContent={
+            <Button
+              label="남은 파일 지우기"
+              size="sm"
+              onClick={async () => {
+                await act(() => api.adminSweepPhotos(), '남은 사진 파일을 지웠습니다.')
+                leftover.reload()
+              }}
+            />
+          }
+        />
+      )}
       <QueryView query={query}>
         {(members) => {
           const waiting = members.filter(isWaiting)
@@ -284,7 +306,19 @@ export function MembersPage() {
           }}
         />
       )}
-      {pending && pending.kind !== 'approve' && pending.kind !== 'detail' && (
+      {pending?.kind === 'erase' && (
+        <EraseDialog
+          member={pending.member}
+          onClose={() => setPending(null)}
+          onDone={() => {
+            setPending(null)
+            query.reload()
+            leftover.reload()
+            recount()
+          }}
+        />
+      )}
+      {pending && pending.kind !== 'approve' && pending.kind !== 'detail' && pending.kind !== 'erase' && (
         <ReasonDialog
           {...reasonTexts[pending.kind]}
           actionVariant={pending.kind === 'grantAdmin' || pending.kind === 'grantSuper' ? 'permission-primary' : 'destructive'}

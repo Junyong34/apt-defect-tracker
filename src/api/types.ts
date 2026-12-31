@@ -27,6 +27,15 @@ export type MemberRow = Me & {
   /** 보는 사람이 이 회원을 정지하거나 이사 처리할 수 있는지 */
   canManage: boolean
 }
+/** 완전 삭제하면 지워질 건수. shared는 다른 사람도 쓰고 있어 지울지 골라야 하는 것이다. */
+export type ErasePreview = {
+  posts: number
+  photos: number
+  sharedPosts: number
+  sharedPhotos: number
+  /** 함께 쓰는 글이 있는 집에 지금 연결된 다른 회원 */
+  sharedWith: string[]
+}
 export type Summary = {
   waitingMembers: number
   waitingCommon: number
@@ -96,6 +105,17 @@ export type Api = {
   adminMoveOutMember(uid: string, reason: string): Promise<void>
   /** 최고 관리자만 */
   adminSetRole(uid: string, role: Role, reason: string): Promise<void>
+  /** 최고 관리자만. 승인된 회원과 관리자는 먼저 권한을 거둬야 한다. */
+  adminErasePreview(uid: string): Promise<ErasePreview>
+  /**
+   * 최고 관리자만. 가입 정보, 로그인 계정, 글, 사진, 기록의 이름을 실제로 지운다. 되돌릴 수 없다.
+   * typedName은 손으로 적은 회원 이름, seen은 화면에서 본 건수다. 함께 쓰는 것이 있으면 keepShared를 반드시 고른다.
+   */
+  adminEraseMember(uid: string, typedName: string, seen: ErasePreview, keepShared: boolean | null): Promise<void>
+  /** 최고 관리자만. DB에서는 지웠고 저장소에는 아직 남은 사진 파일 */
+  adminErasedPhotos(): Promise<string[]>
+  /** 최고 관리자만. 남은 사진 파일을 저장소에서 지운다. */
+  adminSweepPhotos(): Promise<void>
   /** 최고 관리자만 */
   adminStats(): Promise<Stats>
   /** 최고 관리자만 */

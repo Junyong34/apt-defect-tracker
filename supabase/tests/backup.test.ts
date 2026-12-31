@@ -11,7 +11,7 @@ import { approve } from '../../src/api/memberContract'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { createWorld, device, newAccount, PASSWORD, send, sql } from './local'
 
-const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'quick_accounts', 'quick_devices'].map((name) => `private.${name}`)
+const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices'].map((name) => `private.${name}`)
 const EMPTIED = [...APP_TABLES, 'private.quick_tries']
 const TABLES = ['auth.users', 'auth.identities', ...APP_TABLES]
 const TRICKY = '따옴표 \' " 역슬래시 \\. \\N 탭\t줄\r\n바꿈 \u2028 😀'
@@ -42,6 +42,7 @@ describe('백업과 복구', () => {
     const phone = device()
     await createSupabaseAuth(phone, 'http://localhost:5173').quickSignUp(quick)
     await approve(world.as('admin'), (await createSupabaseApi(phone).me()).uid)
+    await sql`insert into private.erased_photos (id) values (gen_random_uuid())`
     const before = await contents()
     for (const table of TABLES.filter((name) => name !== 'private.logs')) expect(before[table], table).not.toHaveLength(0)
 

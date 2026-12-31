@@ -81,7 +81,8 @@ export type Defect = DefectInput & {
   no: number
   /** 타입 글에서는 글쓴이의 호수. 같은 집을 두 번 세지 않는 데만 쓰고 화면에는 내려보내지 않는다. */
   unitId: string | null
-  authorUid: string
+  /** 완전 삭제한 회원이 가족에게 남긴 글은 null */
+  authorUid: string | null
   /** 타입 글을 볼 수 있는 평면 타입. 나머지는 null */
   planType: PlanType | null
   /** 같은 하자가 있다고 표시한 호수. 화면에는 세대 수만 내려보낸다. */
@@ -94,7 +95,7 @@ export type Defect = DefectInput & {
   createdOn: string
   updatedOn: string
   doneOn: string | null
-  /** 지운 날. 글과 사진은 실제로 지우지 않고 이 표시만 남긴다. 표시가 있으면 목록, 상세, 사진 어디에도 나오지 않는다. */
+  /** 지운 날. 글과 사진은 실제로 지우지 않고 이 표시만 남긴다(완전 삭제를 요청받은 회원의 것만 실제로 지운다). 표시가 있으면 목록, 상세, 사진 어디에도 나오지 않는다. */
   deletedOn: string | null
 }
 

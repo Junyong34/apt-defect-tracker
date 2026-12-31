@@ -75,7 +75,7 @@ export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUni
                 mirrored={defect.unit?.mirrored ?? data?.mirrored ?? false}
                 label={`도면에 표시한 위치: ${defect.space}`}
                 selectedRoom={defect.space}
-                pins={[{ id: defect.id, no: defect.no, status: defect.status, at: defect.pin, label: defect.space }]}
+                pins={[{ id: defect.id, no: defect.no, status: isType ? null : defect.status, at: defect.pin, label: defect.space }]}
               />
             </Card>
           </VStack>

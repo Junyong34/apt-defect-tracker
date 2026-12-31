@@ -13,6 +13,7 @@ import { StatusLabel } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { Photo } from '../../components/Photo'
 import { StatusFilter, type StatusFilterValue } from '../../components/StatusFilter'
+import { StatusLegend } from '../../components/StatusLegend'
 import { defectTitle, photoKindLabel, unitName } from '../../domain/format'
 import { loadHome } from './loadHome'
 import { pinsOf } from './pinsOf'
@@ -36,6 +37,7 @@ export function FloorplanPage() {
               <StatusFilter value={status} onChange={setStatus} />
               <Grid columns={{ minWidth: 320, max: 2 }} gap={5}>
                 <VStack gap={2}>
+                  <StatusLegend />
                   <Card padding={0}>
                     <FloorPlan
                       plan={plan}
