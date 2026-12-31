@@ -299,7 +299,8 @@ describe('사진으로 나눠 등록', () => {
     for (const name of ['사진 2', '사진 1', '사진 4']) await pick(name)
     press('3장으로 하자 등록')
     await step('어디에 있는 하자인가요?')
-    expect(screen.getAllByRole('img', { name: '고른 사진' })).toHaveLength(3)
+    // 사진은 제목이 나온 뒤에 따로 불러온다.
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '고른 사진' })).toHaveLength(3))
     fireEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByText(/공간을 골라 주세요/)).toBeTruthy()
     // jsdom에서는 도면을 누른 좌표를 얻을 수 없어 목록에서 고른다.
@@ -482,6 +483,50 @@ describe('관리자 화면', () => {
     press('관리자로 지정')
     await waitFor(() => expect(target.role).toBe('admin'))
     expect(db.logs[0]).toMatchObject({ action: '역할 변경: 일반 → 관리자', reason: '동대표', targetUid: demoUids.residentB })
+  })
+
+  it('완전 삭제는 정지한 회원에게만 나오고, 남길지 고르고 이름을 그대로 적어야 눌린다', async () => {
+    const db = createDemoDb()
+    open(paths.adminMembers, demoUids.superAdmin, db)
+    const find = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+      fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '김하늘' } })
+      press('자세히')
+    }
+    await find()
+    expect(await screen.findByText(/먼저 일시 정지해 주세요/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull()
+    cleanup()
+
+    db.members.find((m) => m.uid === demoUids.residentA)!.approval = 'suspended'
+    open(paths.adminMembers, demoUids.superAdmin, db)
+    await find()
+    fireEvent.click(await screen.findByRole('button', { name: '완전 삭제' }))
+    const name = await screen.findByRole('textbox', { name: /이름을 그대로/ })
+    const isBlocked = () => {
+      const button = screen.getByRole('button', { name: '완전히 삭제' })
+      return button.hasAttribute('disabled') || button.getAttribute('aria-disabled') === 'true'
+    }
+    fireEvent.change(name, { target: { value: '김하늘' } })
+    expect(isBlocked()).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: /누가 올렸는지만/ }))
+    expect(isBlocked()).toBe(false)
+    fireEvent.change(name, { target: { value: '김하' } })
+    expect(isBlocked()).toBe(true)
+    fireEvent.change(name, { target: { value: '김하늘' } })
+    press('완전히 삭제')
+    await waitFor(() => expect(db.members.some((m) => m.uid === demoUids.residentA)).toBe(false))
+    expect(db.defects.some((d) => d.id === 'unit-1-1')).toBe(true)
+    expect(db.defects.some((d) => d.id === 'common-2')).toBe(false)
+  })
+
+  it('관리자에게는 완전 삭제가 보이지 않는다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '한지우' } })
+    press('자세히')
+    expect(await screen.findByRole('button', { name: '정지 해제' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull()
   })
 
   it('관리자에게는 역할 지정, 통계, 세대 하자 메뉴가 보이지 않는다', async () => {

@@ -133,6 +133,14 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
     adminRestoreMember: (target) => call('admin_restore_member', { target }),
     adminMoveOutMember: (target, reason) => call('admin_move_out_member', { target, reason }),
     adminSetRole: (target, role, reason) => call('admin_set_role', { target, role, reason }),
+    adminErasePreview: (target) => call('admin_erase_preview', { target }),
+    adminEraseMember: (target, typedName, seen, keepShared) => call('admin_erase_member', { target, typed_name: typedName, seen, keep_shared: keepShared }),
+    adminErasedPhotos: () => call('admin_erased_photos'),
+    adminSweepPhotos: async () => {
+      // 한 번에 지울 수 있는 수가 정해져 있어 남은 것이 없을 때까지 되풀이한다.
+      let left = 1
+      while (left > 0) left = ((await (await sendPhoto('/api/erased-photos', { method: 'POST' })).json()) as { left: number }).left
+    },
     adminUnits: () => call('admin_units'),
     adminSetUnitPlan: (target, planType, mirrored, isWholeLine) =>
       call('admin_set_unit_plan', { target, plan_type: planType, mirrored, whole_line: isWholeLine }),

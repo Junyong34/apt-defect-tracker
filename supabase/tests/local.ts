@@ -72,10 +72,15 @@ const people = {
 } as const satisfies Record<Exclude<Who, 'signedOut'> | 'neighbor', object>
 type Person = { name: string; approval?: string; role?: string; unit?: readonly [number, number]; request?: readonly [number, number] }
 
-let accounts: Promise<Record<string, Awaited<ReturnType<typeof newAccount>>>> | undefined
+const accounts: Record<string, Awaited<ReturnType<typeof newAccount>>> = {}
+/** 한 번 만든 계정은 다시 쓰고, 완전 삭제 시험이 지운 계정만 새로 만든다. */
 async function createAccounts() {
-  const made = await Promise.all(Object.entries(people).map(async ([who, { name }]) => [who, await newAccount(name)] as const))
-  const all = Object.fromEntries(made)
+  const left = (await sql`select id from auth.users where id in ${sql(['00000000-0000-0000-0000-000000000000', ...Object.values(accounts).map(({ uid }) => uid)])}`).map(({ id }) => id)
+  const missing = Object.entries(people).filter(([who]) => !left.includes(accounts[who]?.uid))
+  await Promise.all(missing.map(async ([who, { name }]) => {
+    accounts[who] = await newAccount(name)
+  }))
+  const all = { ...accounts }
   // 인증 전에는 로그인할 수 없으므로, 로그인한 뒤에 인증을 거둔다.
   await sql`update auth.users set email_confirmed_at = null where id = ${all.unverified.uid}`
   return all
@@ -83,9 +88,9 @@ async function createAccounts() {
 
 /** 표를 비우고 초안의 가짜 자료와 같은 사람과 호수를 넣는다. */
 export async function createWorld(): Promise<PhotoWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
-  const all = await (accounts ??= createAccounts())
+  const all = await createAccounts()
   const ids = await sql.begin(async (tx) => {
-    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans, private.photos, private.quick_accounts, private.quick_devices, private.quick_tries`
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits, private.defects, private.defect_changes, private.floorplans, private.photos, private.erased_photos, private.quick_accounts, private.quick_devices, private.quick_tries`
     await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
       (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
       (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`

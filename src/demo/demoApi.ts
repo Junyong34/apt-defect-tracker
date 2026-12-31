@@ -1,5 +1,5 @@
 import { ApiError } from '../api/ApiError'
-import type { Api, Me, MemberRow, UnitStat } from '../api/types'
+import type { Api, ErasePreview, Me, MemberRow, UnitStat } from '../api/types'
 import { lineOf, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
@@ -143,6 +143,37 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     const key = ({ name }: Member) => name.normalize('NFKC').replace(/\s/g, '').toLowerCase()
     const unit = member.quickCode && member.unitRequest && findUnit(member.unitRequest)
     return unit ? db.members.find((m) => m !== member && m.quickCode && m.unitId === unit.id && key(m) === key(member)) : undefined
+  }
+
+  /** 완전 삭제할 회원과, 언제나 지울 것(own), 다른 사람도 쓰고 있어 골라야 하는 것(shared) */
+  const planErase = (memberUid: string) => {
+    const member = findMember(memberUid)
+    if (member.role !== 'resident') throw new ApiError('conflict', '관리자는 완전히 지울 수 없습니다. 먼저 일반 권한으로 바꿔 주세요.')
+    if (member.approval === 'approved') throw new ApiError('conflict', '승인된 회원은 완전히 지울 수 없습니다. 먼저 일시 정지하거나 이사 처리해 주세요.')
+    const others = (unitId: string | null) => db.members.filter((m) => m !== member && unitId !== null && m.unitId === unitId)
+    const mine = db.defects.filter((d) => d.authorUid === member.uid || (d.authorUid === null && d.scope === 'unit' && d.unitId === member.unitId))
+    const isShared = (d: Defect) => d.scope === 'unit' && others(d.unitId).length > 0
+    const own = { posts: mine.filter((d) => !isShared(d)), photos: [] as typeof db.photos }
+    const shared = { posts: mine.filter((d) => isShared(d) && d.authorUid === member.uid), photos: [] as typeof db.photos }
+    const homes = new Set(shared.posts.map((d) => d.unitId))
+    for (const photo of db.photos) {
+      const defect = db.defects.find((d) => d.id === photo.defectId)
+      const isMine = photo.ownerUid === member.uid
+      if (defect && own.posts.includes(defect)) own.photos.push(photo)
+      else if (isMine && !defect?.photos.some(({ id }) => id === photo.id)) own.photos.push(photo)
+      else if (isMine || (defect && shared.posts.includes(defect))) {
+        shared.photos.push(photo)
+        if (defect?.scope === 'unit') homes.add(defect.unitId)
+      }
+    }
+    const preview: ErasePreview = {
+      posts: own.posts.length,
+      photos: own.photos.length,
+      sharedPosts: shared.posts.length,
+      sharedPhotos: shared.photos.length,
+      sharedWith: [...homes].flatMap(others).map((m) => `${m.name} (${m.relation})`),
+    }
+    return { member, own, shared, preview, isAlone: others(member.unitId).length === 0 }
   }
 
   const liveDefects = (scope: Scope) => db.defects.filter((d) => d.deletedOn === null && d.scope === scope && (scope === 'unit' || d.review === 'approved'))
@@ -435,6 +466,34 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         member.role = role
       },
     },
+    adminErasePreview: { needs: 'superAdmin', run: async (_actor, memberUid) => planErase(memberUid).preview },
+    adminEraseMember: {
+      needs: 'superAdmin',
+      run: async (actor, memberUid, typedName, seen, keepShared) => {
+        const { member, own, shared, preview, isAlone } = planErase(memberUid)
+        const plain = (name: unknown) => String(name).replace(/\s/g, '')
+        if (plain(typedName) !== plain(member.name)) throw new ApiError('invalid', '적은 이름이 회원의 이름과 다릅니다.')
+        if ((Object.keys(preview) as (keyof ErasePreview)[]).some((key) => String(preview[key]) !== String(seen?.[key]))) throw new ApiError('conflict', '확인하는 사이 글이나 사진이 바뀌었습니다. 다시 확인해 주세요.')
+        if (shared.posts.length + shared.photos.length > 0 && typeof keepShared !== 'boolean') throw new ApiError('invalid', '함께 쓰는 글과 사진을 지울지 골라 주세요.')
+        const posts = new Set([...own.posts, ...(keepShared ? [] : shared.posts)])
+        const photos = new Set([...own.photos, ...(keepShared ? [] : shared.photos)])
+        const photoIds = new Set([...photos].map((photo) => photo.id))
+        db.defects = db.defects.filter((d) => !posts.has(d))
+        db.photos = db.photos.filter((photo) => !photos.has(photo))
+        for (const defect of db.defects) {
+          defect.photos = defect.photos.filter(({ id }) => !photoIds.has(id))
+          if (defect.authorUid === member.uid) defect.authorUid = null
+          if (isAlone) defect.sameUnitIds = defect.sameUnitIds.filter((unitId) => unitId !== member.unitId)
+        }
+        for (const photo of db.photos) if (photo.ownerUid === member.uid) photo.ownerUid = null
+        for (const entry of db.logs) if (entry.targetUid === member.uid) Object.assign(entry, { target: '삭제된 회원', targetUid: null, reason: '' })
+        db.members.splice(db.members.indexOf(member), 1)
+        log(actor, '회원 완전 삭제', '삭제된 회원', `글 ${posts.size}건, 사진 ${photos.size}장`)
+      },
+    },
+    // 초안에는 따로 지울 저장소가 없다.
+    adminErasedPhotos: { needs: 'superAdmin', run: async () => [] },
+    adminSweepPhotos: { needs: 'superAdmin', run: async () => {} },
     adminDefects: { needs: 'superAdmin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
     adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope !== 'unit') },
     adminReviewCommon: {

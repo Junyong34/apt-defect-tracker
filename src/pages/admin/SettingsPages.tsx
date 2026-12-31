@@ -296,7 +296,7 @@ export function LogsPage() {
     { key: 'reason', header: '사유', width: proportional(1.6), renderCell: (log) => log.reason || '-' },
   ]
   return (
-    <Page title="변경 기록" description="승인과 권한 변경 기록은 관리자도 고치거나 지울 수 없습니다." width="full">
+    <Page title="변경 기록" description="승인과 권한 변경 기록은 관리자도 고치거나 지울 수 없습니다. 회원을 완전히 삭제하면 그 회원의 이름만 지워집니다." width="full">
       <QueryView query={query}>
         {(logs) => (
           <VStack gap={4}>
