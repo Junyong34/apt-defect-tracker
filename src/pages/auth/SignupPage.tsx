@@ -1,5 +1,4 @@
 import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { Link } from '@astryxdesign/core/Link'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
@@ -13,6 +12,7 @@ import { paths } from '../../app/paths'
 import { useAction } from '../../components/useAction'
 import { unitName } from '../../domain/format'
 import { RELATIONS, type PlanType, type Relation, type UnitRequest } from '../../domain/types'
+import { AgreementField } from './AgreementField'
 import { AuthCard } from './AuthCard'
 import { AddressStep, TypeStep, type Found } from './UnitFlow'
 
@@ -65,14 +65,13 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
   const problems = {
     email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? '' : '이메일 주소를 확인해 주세요.',
     name: name.trim() ? '' : '이름을 적어 주세요.',
-    agreed: isAgreed ? '' : '동의해야 신청할 수 있습니다.',
   }
   const statusOf = (key: keyof typeof problems) =>
     isTried && problems[key] ? ({ type: 'error', message: problems[key] } as const) : undefined
 
   const submit = async () => {
     setIsTried(true)
-    if (Object.values(problems).some(Boolean)) return
+    if (!isAgreed || Object.values(problems).some(Boolean)) return
     await act(() => signUp({ email, name: name.trim(), relation, unit }))
   }
 
@@ -101,13 +100,7 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
           <RadioListItem key={option} value={option} label={<Text textWrap="nowrap">{option}</Text>} />
         ))}
       </RadioList>
-      <CheckboxInput
-        label="관리자가 내 이름과 동·호수를, 최고 관리자가 내가 등록한 하자까지 볼 수 있다는 데 동의합니다"
-        description="개인정보 처리 안내는 아직 쓰지 않았습니다."
-        value={isAgreed}
-        onChange={setIsAgreed}
-        status={statusOf('agreed')}
-      />
+      <AgreementField joinInfo="이름, 이메일, 동·호수, 관계" value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
       <Button label="가입 신청" variant="primary" size="lg" width="100%" clickAction={submit} />
     </FormLayout>
   )
