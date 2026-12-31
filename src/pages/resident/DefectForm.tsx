@@ -12,7 +12,9 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
-import { useId, useState } from 'react'
+import { useFunnel } from '@use-funnel/react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
 import { PhotoInput } from '../../components/PhotoInput'
@@ -33,8 +35,12 @@ import {
   type Symptom,
 } from '../../domain/types'
 import { MAX_NOTE } from '../../domain/validate'
+import { PageLoading } from '../PageLoading'
 
 type Draft = Omit<DefectInput, 'part' | 'symptom'> & { part: Part | null; symptom: Symptom | null }
+
+/** below는 새 화면에서 뒤로 갔을 때 나올 화면이다. 없으면 폼 자리에 바로 to가 들어간다. */
+export type Destination = { to: string; below?: string }
 
 type Props = {
   scope: Scope
@@ -42,10 +48,14 @@ type Props = {
   mirrored: boolean
   initial?: DefectInput
   submitLabel: string
-  onSubmit: (input: DefectInput) => Promise<unknown>
+  /** 저장에 성공하면 옮겨 갈 화면을, 실패하면 null을 돌려준다. */
+  onSubmit: (input: DefectInput) => Promise<Destination | null>
 }
 
+const stepKeys = ['where', 'what', 'photos', 'check'] as const
+type StepKey = (typeof stepKeys)[number]
 const steps = ['위치', '내용', '사진', '확인']
+type FunnelSteps = Record<StepKey, { draft?: Draft }>
 const UNKNOWN_TRADE = '잘 모름'
 
 const emptyDraft = (): Draft => ({
@@ -98,8 +108,14 @@ function Choice<T extends string>({ label, description, options, value, onChange
 }
 
 export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubmit }: Props) {
-  const [draft, setDraft] = useState<Draft>(initial ?? emptyDraft)
-  const [step, setStep] = useState(0)
+  // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
+  const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
+  const step = Math.max(0, stepKeys.indexOf(funnel.step))
+  // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), ...initial, ...funnel.context.draft }))
+  const navigate = useNavigate()
+  const destination = useRef<Destination>(null)
+  const [isLeaving, setIsLeaving] = useState(false)
   const [attempted, setAttempted] = useState(-1)
   const [isSaving, setIsSaving] = useState(false)
   const update = (change: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...change }))
@@ -119,10 +135,17 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
   const isBroken = (index: number) => Object.values(errors[index]).some(Boolean)
   const errorOf = (index: number, field: string) => (attempted >= index ? errors[index][field] || undefined : undefined)
 
+  const moveTo = (next: number) => {
+    if (next === step) return
+    const visited = funnel.historySteps.slice(0, funnel.index).findLastIndex((entry) => entry.step === stepKeys[next])
+    if (next < step && visited !== -1) funnel.history.go(visited - funnel.index)
+    else void funnel.history.push(stepKeys[next], { draft })
+  }
+
   const goTo = (next: number) => {
     setAttempted((previous) => Math.max(previous, next - 1))
     const firstBroken = steps.findIndex((_, index) => index < next && isBroken(index))
-    setStep(firstBroken === -1 ? next : firstBroken)
+    moveTo(firstBroken === -1 ? next : firstBroken)
   }
 
   const pickOnPlan = (point: Point) => {
@@ -141,9 +164,27 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
     const { part, symptom } = draft
     if (!part || !symptom) return
     setIsSaving(true)
-    await onSubmit({ ...draft, part, symptom })
+    destination.current = await onSubmit({ ...draft, part, symptom })
     setIsSaving(false)
+    if (!destination.current) return
+    setIsLeaving(true)
+    if (funnel.index > 0) funnel.history.go(-funnel.index)
   }
+
+  // 저장한 뒤 방문 기록에 폼이 남으면 뒤로 가서 같은 하자를 또 등록할 수 있다.
+  // 첫 단계로 되감고, 그 자리를 목록으로 바꾼 다음 결과 화면을 연다.
+  useEffect(() => {
+    const target = destination.current
+    if (!isLeaving || funnel.index > 0 || !target) return
+    destination.current = null
+    const leave = async () => {
+      if (target.below) await navigate(target.below, { replace: true })
+      await navigate(target.to, { replace: !target.below })
+    }
+    void leave()
+  }, [isLeaving, funnel.index, navigate])
+
+  if (isLeaving) return <PageLoading />
 
   return (
     <VStack gap={5}>
@@ -321,7 +362,7 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
       )}
 
       <HStack gap={3}>
-        {step > 0 && <Button label="이전" size="lg" onClick={() => setStep(step - 1)} />}
+        {step > 0 && <Button label="이전" size="lg" onClick={() => moveTo(step - 1)} />}
         <StackItem size="fill">
           {step < steps.length - 1 ? (
             <Button label="다음" size="lg" variant="primary" width="100%" onClick={() => goTo(step + 1)} />

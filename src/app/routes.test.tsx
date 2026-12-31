@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -89,4 +89,49 @@ it.each([paths.defect('unit-1-1'), paths.defects, paths.report])('%s: 설명에 
   open(path, demoUids.residentA, db)
   expect((await screen.findAllByText(attack, { exact: false }, { timeout: 5000 })).length).toBeGreaterThan(0)
   expect(document.querySelector('script, img[src="x"], [onerror]')).toBeNull()
+})
+
+describe('하자 등록 단계', () => {
+  const next = () => fireEvent.click(screen.getByRole('button', { name: '다음' }))
+  const step = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name }, { timeout: 4000 })
+  const start = async (path: string, db = createDemoDb()) => {
+    const { router } = open(paths.defects, demoUids.residentA, db)
+    await title('우리 집 하자')
+    void router.navigate(path)
+    await step('어디에 있는 하자인가요?')
+    return { router, db }
+  }
+
+  it('뒤로 가면 이전 단계가 나오고, 다시 앞으로 가도 쓴 내용이 남는다', async () => {
+    const { router } = await start(paths.defectEdit('unit-1-1'))
+    next()
+    await step('어떤 하자인가요?')
+    fireEvent.change(screen.getByRole('textbox', { name: /설명/ }), { target: { value: '새로 쓴 설명' } })
+    void router.navigate(-1)
+    await step('어디에 있는 하자인가요?')
+    next()
+    await step('어떤 하자인가요?')
+    expect(screen.getByDisplayValue('새로 쓴 설명')).toBeTruthy()
+    void router.navigate(-2)
+    expect(await title('우리 집 하자')).toBeTruthy()
+  })
+
+  it('등록한 뒤에는 앞뒤로 가도 폼이 다시 나오지 않아 두 번 등록되지 않는다', async () => {
+    const db = createDemoDb()
+    const before = db.defects.length
+    const { router } = await start(`${paths.commonTypeNew}?from=unit-1-1`, db)
+    for (const name of ['어떤 하자인가요?', '하자 사진을 골라 주세요', '현관 벽 긁힘']) {
+      next()
+      await step(name)
+    }
+    fireEvent.click(screen.getByRole('button', { name: '승인 요청하기' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonMine))
+    expect(db.defects).toHaveLength(before + 1)
+    await router.navigate(1)
+    expect(router.state.location.pathname).toBe(paths.commonMine)
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonType))
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.defects))
+  })
 })

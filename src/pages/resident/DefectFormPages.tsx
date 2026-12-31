@@ -1,5 +1,5 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
@@ -22,7 +22,6 @@ const inputOf = ({ space, placeDetail, part, symptom, trade, note, foundOn, pin,
 function NewDefectPage({ scope }: { scope: Scope }) {
   const api = useApi()
   const act = useAction()
-  const navigate = useNavigate()
   const from = useSearchParams()[0].get('from')
   const query = useQuery(`new-${from}`, async (a) => {
     const [home, source] = await Promise.all([loadHome(a), from && scope === 'type' ? a.getDefect(from) : null])
@@ -38,7 +37,7 @@ function NewDefectPage({ scope }: { scope: Scope }) {
       },
       scope === 'unit' ? '하자를 등록했습니다.' : '관리자에게 승인을 요청했습니다.',
     )
-    if (isSaved) navigate(scope === 'unit' ? paths.defect(id) : paths.commonMine, { replace: true })
+    return isSaved ? { to: scope === 'unit' ? paths.defect(id) : paths.commonMine, below: texts[scope].back.href } : null
   }
 
   return (
@@ -76,7 +75,6 @@ function EditDefectPage({ scope }: { scope: Scope }) {
   const { id = '' } = useParams()
   const api = useApi()
   const act = useAction()
-  const navigate = useNavigate()
   const query = useQuery(`edit-${id}`, async (a) => ({ defect: await a.getDefect(id), ...(await loadHome(a)) }))
   const detail = scope === 'unit' ? paths.defect(id) : paths.commonDefect(id)
 
@@ -101,9 +99,7 @@ function EditDefectPage({ scope }: { scope: Scope }) {
             mirrored={unit?.mirrored ?? false}
             initial={defect}
             submitLabel={scope === 'unit' ? '저장하기' : '다시 승인 요청하기'}
-            onSubmit={async (input) => {
-              if (await act(() => api.updateDefect(id, input), '저장했습니다.')) navigate(detail, { replace: true })
-            }}
+            onSubmit={async (input) => ((await act(() => api.updateDefect(id, input), '저장했습니다.')) ? { to: detail } : null)}
           />
         )}
       </QueryView>
