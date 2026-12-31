@@ -15,7 +15,10 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:db": "vitest run --config supabase/vitest.config.ts",
-    "deploy": "npm run build && npm run check:dist && node scripts/deploy.mjs"
+    "deploy": "npm run build && npm run check:dist && node scripts/deploy.mjs",
+    "backup": "node scripts/backup/run.ts",
+    "backup:setup": "node scripts/backup/setup.ts",
+    "backup:restore": "node scripts/backup/restore.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.36",
