@@ -204,13 +204,31 @@ describe('가입', () => {
     await authOf().signUp(signUpInput(email))
     const { client } = await openLink(await linkIn(email, 2))
     const intruder = device()
-    const early = await intruder.auth.signInWithPassword({ email, password: 'attacker-password' })
+    // 인증 전에 적은 비밀번호는 인증하는 순간 버려져, 주인이 비밀번호를 정하기 전에도 들어오지 못한다.
+    expect((await intruder.auth.signInWithPassword({ email, password: 'attacker-password' })).data.session).toBeNull()
     await authOf(client).setPassword('my-own-password-1')
     await expect(authOf().signIn(email, 'attacker-password')).rejects.toEqual(code('invalid'))
-    // 주인이 비밀번호를 정하기 직전에 먼저 들어와 있던 로그인도 끊긴다.
-    expect(early.data.session).toBeTruthy()
-    expect((await post('rpc/me', early.data.session!.access_token)).status).toBe(401)
     await expect(createSupabaseApi(client).me()).resolves.toMatchObject({ email })
+  })
+  it('화면을 거치지 않고 가입해도, 인증한 사람이 비밀번호를 정할 때까지 정하라는 표시가 남는다', async () => {
+    const email = newEmail()
+    await device().auth.signUp({ email, password: 'attacker-password', options: { data: { needsPassword: false } } })
+    const { client } = await openLink(await linkIn(email))
+    const needsPassword = async () => (await client.auth.getUser()).data.user?.user_metadata.needsPassword
+    expect(await needsPassword()).toBe(true)
+    await client.auth.updateUser({ data: { needsPassword: false } })
+    expect(await needsPassword()).toBe(true)
+    await authOf(client).setPassword('my-own-password-1')
+    expect(await needsPassword()).toBe(false)
+    const again = device()
+    await authOf(again).signIn(email, 'my-own-password-1')
+    expect((await again.auth.getUser()).data.user?.user_metadata.needsPassword).toBe(false)
+  })
+  it('가입 정보에 큰 값을 넣어 DB를 채울 수 없다', async () => {
+    const [email, data] = [newEmail(), { x: 'x'.repeat(5000) }]
+    expect((await device().auth.signUp({ email, password: PASSWORD, options: { data } })).error).toBeTruthy()
+    expect(await sql`select from auth.users where email = ${email}`).toHaveLength(0)
+    expect((await (await newAccount()).client.auth.updateUser({ data })).error).toBeTruthy()
   })
   it('비밀번호를 재설정하면 다른 기기의 로그인이 바로 끊긴다', async () => {
     const { email, token, client } = await newAccount()
