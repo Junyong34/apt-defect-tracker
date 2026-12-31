@@ -1,7 +1,9 @@
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { VStack } from '@astryxdesign/core/Stack'
+import { Link } from '@astryxdesign/core/Link'
 import { Text } from '@astryxdesign/core/Text'
+import { paths } from '../../app/paths'
 
 type Props = {
   /** 관리자에게 보이는 가입 정보. 가입 방법마다 받는 항목이 다르다. */
@@ -29,6 +31,10 @@ export function AgreementField({ joinInfo, value, onChange, isMissing }: Props) 
           <Text>다른 입주민: 관리자가 공개한 공용부와 타입별 글, 사진. 이름과 동·호수는 보이지 않습니다</Text>
         </VStack>
       </Collapsible>
+      {/* 적던 내용이 사라지지 않게 새 탭으로 연다. */}
+      <Link href={paths.privacy} isExternalLink newTabLabel="(새 탭)">
+        개인정보 안내 전체 보기
+      </Link>
     </VStack>
   )
 }

@@ -529,3 +529,9 @@ it('빠른 가입은 동의해야 신청되고, 누가 무엇을 보는지 펼�
   fireEvent.click(screen.getByRole('button', { name: '신청하기' }))
   expect(await screen.findByText('동의해야 신청할 수 있습니다.')).toBeTruthy()
 })
+
+it.each([null, demoUids.pending, demoUids.residentA])('개인정보 안내는 누구나 볼 수 있다 (%s)', async (uid) => {
+  open(paths.privacy, uid)
+  await title('개인정보 안내')
+  expect(screen.getByRole('link', { name: 'haja28886@gmail.com' }).getAttribute('href')).toBe('mailto:haja28886@gmail.com')
+})
