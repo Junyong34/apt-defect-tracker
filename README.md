@@ -1,6 +1,6 @@
 # 하자 관리
 
-우리 아파트 입주민이 하자를 등록하고 관리하는 웹사이트. React + Vite, Astryx UI, Firebase 로그인, Cloudflare Workers 배포.
+우리 아파트 입주민이 하자를 등록하고 관리하는 웹사이트. React + Vite, Astryx UI, Supabase 로그인, Cloudflare Workers 배포.
 
 ## 시작하기
 
@@ -16,7 +16,7 @@ Supabase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 
 
 도면은 저장소에 올리지 않는다. `private/floorplans/`에 `74A.png`, `74A-mirrored.png`, `74A.json`을 두면 초안에 나오고, 없으면 지어낸 예시 도면이 나온다.
 
-Firebase를 연결하려면 콘솔에서 웹 앱을 만들고 Authentication의 이메일/비밀번호 로그인을 켠 뒤, 설정 값을 `.env.local`에 넣는다. 승인 상태를 저장할 곳이 정해지기 전까지 로그인한 계정은 모두 승인 대기로 처리된다(`src/auth/account.ts`).
+Supabase를 연결하려면 프로젝트를 만들고 Authentication에서 이메일 로그인과 이메일 인증(Confirm email)을 켠 뒤, 설정 값을 `.env.local`에 넣는다. 이메일 인증을 끄면 남의 이메일로도 가입할 수 있으니 끄지 않는다. Supabase 기본 메일은 시간당 2통이고 팀원에게만 가므로, 입주민을 받기 전에 별도 메일 발송 서비스(SMTP)를 연결해야 한다. 키마다 찾는 곳과 공개 여부는 `.env.example`에 적혀 있다. 승인 상태를 저장할 곳이 정해지기 전까지 로그인한 계정은 모두 승인 대기로 처리된다(`src/auth/account.ts`).
 
 ## 명령
 
