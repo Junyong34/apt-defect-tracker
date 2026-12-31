@@ -306,6 +306,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         expect((await a.listDeleted()).map((d) => d.id)).toEqual([defectA])
         await a.restoreDefect(defectA)
         expect(await a.getDefect(defectA)).toEqual(before)
+        await expect(a.photoUrl(photoA)).resolves.toBeTruthy()
         expect((await admin.adminSummary()).unit).toEqual(counts.unit)
         expect((await admin.adminLogs()).slice(0, 2).map((log) => log.action)).toEqual(['글 되살리기', '글 삭제'])
       })
@@ -337,6 +338,14 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         await a.restoreDefect(world.ids.commonPending)
         await expect(a.getDefect(world.ids.commonPending)).resolves.toMatchObject({ review: 'pending' })
         await expect(b.getDefect(world.ids.commonPending)).rejects.toEqual(code('not_found'))
+      })
+      it('글에서 뺀 사진은 보이지 않지만 남아 있어 같은 글에 다시 넣을 수 있다', async () => {
+        const { defectA, photoA } = world.ids
+        const { photos } = await a.getDefect(defectA)
+        await a.updateDefect(defectA, input())
+        for (const who of ['residentA', 'admin'] as const) await expect(world.as(who).photoUrl(photoA)).rejects.toEqual(code('not_found'))
+        await a.updateDefect(defectA, input({ photos }))
+        await expect(a.photoUrl(photoA)).resolves.toBeTruthy()
       })
       it('지운 글의 번호를 새 글에 다시 쓰지 않는다', async () => {
         const id = await a.createDefect(input())

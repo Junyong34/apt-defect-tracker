@@ -14,7 +14,6 @@ import { Page, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
 import { defectTitle } from '../../domain/format'
-import { RESTORE_DAYS } from '../../domain/policy'
 import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
@@ -140,7 +139,7 @@ function DetailPage({ scope }: { scope: Scope }) {
           isOpen
           onOpenChange={() => setIsDeleting(false)}
           title="이 글을 지울까요?"
-          description={`${scope === 'unit' ? '가족에게도 보이지 않고 리포트에서도 빠집니다. ' : ''}${RESTORE_DAYS}일 안에는 '지운 글'에서 되살릴 수 있습니다.`}
+          description={`${scope === 'unit' ? '가족에게도 보이지 않고 리포트에서도 빠집니다. ' : ''}글은 보관되며 '지운 글'에서 언제든 되살릴 수 있습니다.`}
           cancelLabel="취소"
           actionLabel="삭제"
           onAction={async () => {

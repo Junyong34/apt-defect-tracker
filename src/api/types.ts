@@ -54,9 +54,12 @@ export type Api = {
   createCommon(input: DefectInput): Promise<string>
   getDefect(id: string): Promise<DefectView>
   updateDefect(id: string, input: DefectInput): Promise<void>
-  /** 우리 집 하자와, 공개되지 않은 내 공용부 글만 지운다. 관리자도 남의 글은 지우지 못한다. */
+  /**
+   * 우리 집 하자와, 공개되지 않은 내 공용부 글만 지운다. 관리자도 남의 글은 지우지 못한다.
+   * 실제로 지우지 않고 deletedOn만 채운다.
+   */
   deleteDefect(id: string): Promise<void>
-  /** 되살릴 수 있는 글. 지운 지 30일이 지나면 빠진다. */
+  /** 내가 되살릴 수 있는 지운 글 */
   listDeleted(): Promise<DefectView[]>
   restoreDefect(id: string): Promise<void>
   setDefectStatus(id: string, status: Status, donePhotoId?: string): Promise<void>
