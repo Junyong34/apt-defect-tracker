@@ -11,6 +11,7 @@ import { paths } from '../../app/paths'
 import { DefectList } from '../../components/DefectList'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
+import { StatusLegend } from '../../components/StatusLegend'
 import { StatusTiles } from '../../components/StatusTiles'
 import { unitName } from '../../domain/format'
 import { RegisterButtons } from './RegisterButtons'
@@ -58,6 +59,7 @@ export function ResidentHomePage() {
                 {unit && plan && (
                   <VStack gap={3}>
                     <SectionHeading title="도면에서 보기" href={paths.floorplan} />
+                    <StatusLegend />
                     <Card padding={0}>
                       <FloorPlan
                         plan={plan}

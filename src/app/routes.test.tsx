@@ -580,3 +580,19 @@ it.each([null, demoUids.pending, demoUids.residentA])('개인정보 안내는 �
   await title('개인정보 안내')
   expect(screen.getByRole('link', { name: 'haja28886@gmail.com' }).getAttribute('href')).toBe('mailto:haja28886@gmail.com')
 })
+
+describe('도면 번호의 색과 모양 범례', () => {
+  it.each([paths.home, paths.floorplan])('%s에 상태 세 가지가 나온다', async (path) => {
+    open(path, demoUids.residentA)
+    const legend = await screen.findByRole('group', { name: '도면 번호의 색과 모양' }, { timeout: 5000 })
+    for (const name of ['미처리', '처리 중', '완료']) expect(within(legend).getByRole('img', { name })).toBeTruthy()
+  })
+
+  it('처리 상태가 없는 우리 타입 글은 번호에도 상태를 붙이지 않는다', async () => {
+    open(paths.commonType, demoUids.residentA)
+    const plan = await screen.findByRole('group', { name: /이웃이 올린 하자 위치/ }, { timeout: 5000 })
+    const pins = within(plan).getAllByRole('button')
+    expect(pins.length).toBeGreaterThan(0)
+    for (const pin of pins) expect(pin.getAttribute('aria-label')).not.toMatch(/미처리|처리 중|완료/)
+  })
+})
