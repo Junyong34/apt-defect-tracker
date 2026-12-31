@@ -253,6 +253,75 @@ describe('사진과 도면이 아직 없을 때', () => {
   })
 })
 
+describe('공용부에 올릴 하자 고르기', () => {
+  const step = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name }, { timeout: 4000 })
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const facility = () => screen.getByRole<HTMLInputElement>('radio', { name: /아파트 시설/ })
+  const inside = () => screen.getByRole<HTMLInputElement>('radio', { name: /집 안/ })
+  const pickSpace = async (name: string) => {
+    fireEvent.click(screen.getByRole('combobox', { name: /공간/ }))
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+  const finish = async (heading: string) => {
+    press('다음')
+    await step(/사진/)
+    press('다음')
+    await step(heading)
+    press('승인 요청하기')
+  }
+
+  it('시설 탭에서 열면 고르기 전에는 넘어가지 않고, 고른 대로 올라간다', async () => {
+    const db = createDemoDb()
+    const { router } = open(paths.commonNew, demoUids.residentA, db)
+    await step('어디에 있는 하자인가요?')
+    expect([facility().checked, inside().checked]).toEqual([false, false])
+    expect(screen.queryByRole('button', { name: '주차장' })).toBeNull()
+    press('다음')
+    expect(await screen.findByText('어디에 있는 하자인지 골라 주세요.')).toBeTruthy()
+
+    fireEvent.click(inside())
+    await pickSpace('현관')
+    press('다음')
+    await step('어떤 하자인가요?')
+    press('벽')
+    press('균열')
+    await finish('현관 벽 균열')
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonMine))
+    expect(db.defects.at(-1)).toMatchObject({ scope: 'type', space: '현관' })
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonType))
+  })
+
+  it('타입 탭에서 열면 집 안이 골라져 있고, 뒤로 가서 시설로 바꾸면 집 안 위치는 지우고 내용은 남긴다', async () => {
+    const db = createDemoDb()
+    const { router } = open(paths.commonTypeNew, demoUids.residentA, db)
+    await step('어디에 있는 하자인가요?')
+    expect(inside().checked).toBe(true)
+    await pickSpace('현관')
+    press('다음')
+    await step('어떤 하자인가요?')
+    press('벽')
+    press('균열')
+    press('이전')
+    await step('어디에 있는 하자인가요?')
+    fireEvent.click(facility())
+    press('다음')
+    expect(await screen.findByText('장소를 골라 주세요.')).toBeTruthy()
+    press('주차장')
+    press('다음')
+    await step('어떤 하자인가요?')
+    await finish('주차장 벽 균열')
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.commonMine))
+    expect(db.defects.at(-1)).toMatchObject({ scope: 'common', space: '주차장', pin: null })
+  })
+
+  it('우리 집 하자를 옮겨 온 글은 모두에게 공개되는 시설 글로 바꿀 수 없다', async () => {
+    open(`${paths.commonTypeNew}?from=unit-1-1`, demoUids.residentA)
+    await step('어디에 있는 하자인가요?')
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+})
+
 describe('사용법', () => {
   const flat = (list: RouteObject[], parent = ''): string[] =>
     list.flatMap((route) => [...(route.path && route.path !== '*' && !route.path.endsWith('/*') ? [`${parent}${route.path}`] : []), ...flat(route.children ?? [], parent)])
