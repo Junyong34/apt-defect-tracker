@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { canDelete, canEdit, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor } from './policy'
+import { canDelete, canDecideRequest, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor } from './policy'
 
 const actor = (extra: Partial<Actor> = {}): Actor => ({
   uid: 'me',
@@ -21,6 +21,8 @@ const blocked: [string, Actor | null][] = [
   ['이메일 미인증 관리자', actor({ role: 'admin', emailVerified: false })],
   ['승인 대기 관리자', actor({ role: 'admin', approval: 'pending' })],
   ['정지된 관리자', actor({ role: 'admin', approval: 'suspended' })],
+  ['정지된 최고 관리자', actor({ role: 'superAdmin', approval: 'suspended' })],
+  ['승인 대기 최고 관리자', actor({ role: 'superAdmin', approval: 'pending' })],
 ]
 
 const unit = (unitId: string | null, authorUid = 'other') => ({ scope: 'unit' as const, unitId, authorUid, review: null, planType: null, deletedOn: null })
@@ -58,7 +60,10 @@ describe('승인된 사람이 아니면 어떤 글도 다루지 못한다', () =
       expect(canRestore(blockedActor, { ...targets[name], deletedOn: today })).toBe(false)
     })
     it(`${who}: 입주민, 관리자 단계를 넘지 못한다`, () => {
-      expect([meetsLevel(blockedActor, 'resident'), meetsLevel(blockedActor, 'admin')]).toEqual([false, false])
+      expect([meetsLevel(blockedActor, 'resident'), meetsLevel(blockedActor, 'admin'), meetsLevel(blockedActor, 'superAdmin')]).toEqual([false, false, false])
+      for (const role of ['resident', 'admin', 'superAdmin'] as const) {
+        expect([canManageMember(blockedActor, { uid: 'x', role }), canDecideRequest(blockedActor, { uid: 'x', role })]).toEqual([false, false])
+      }
     })
   }
 })
@@ -75,7 +80,9 @@ describe.each<{ who: string; as: Actor; read: TargetName[]; edit: TargetName[]; 
   },
   // 호수나 타입이 null인 회원과 null인 글이 서로 같다고 판단되면 안 된다.
   { who: '호수가 없는 입주민', as: actor({ unitId: null, planType: null }), read: ['공용부 승인됨', ...mineCommon], edit: mineCommon, status: [], same: [], remove: ['내 공용부 대기', '내 공용부 반려'] },
-  { who: '관리자', as: actor({ role: 'admin', unitId: null, planType: null }), read: names, edit: mineCommon, status: ['공용부 승인됨', '내 공용부 승인됨'], same: [], remove: ['내 공용부 대기', '내 공용부 반려'] },
+  { who: '관리자', as: actor({ role: 'admin', unitId: null, planType: null }), read: names.filter((name) => targets[name].scope !== 'unit'), edit: mineCommon, status: ['공용부 승인됨', '내 공용부 승인됨'], same: [], remove: ['내 공용부 대기', '내 공용부 반려'] },
+  { who: '최고 관리자', as: actor({ role: 'superAdmin', unitId: null, planType: null }), read: names, edit: mineCommon, status: ['공용부 승인됨', '내 공용부 승인됨'], same: [], remove: ['내 공용부 대기', '내 공용부 반려'] },
+  { who: '우리 집이 있는 관리자', as: actor({ role: 'admin' }), read: names.filter((name) => targets[name].scope !== 'unit' || name === '우리 집, 가족이 씀'), edit: ['우리 집, 가족이 씀', ...mineCommon], status: ['우리 집, 가족이 씀', '공용부 승인됨', '내 공용부 승인됨'], same: ['같은 타입'], remove: ['우리 집, 가족이 씀', '내 공용부 대기', '내 공용부 반려'] },
 ])('$who', ({ as, read, edit, status, same, remove }) => {
   it.each(names)('%s', (name) => {
     const target = targets[name]
@@ -97,4 +104,19 @@ describe.each<{ who: string; as: Actor; read: TargetName[]; edit: TargetName[]; 
 
 it('입주민은 관리자 단계를 넘지 못한다', () => {
   expect(meetsLevel(actor(), 'admin')).toBe(false)
+})
+
+it('관리자는 최고 관리자 단계를 넘지 못한다', () => {
+  expect([meetsLevel(actor({ role: 'admin' }), 'admin'), meetsLevel(actor({ role: 'admin' }), 'superAdmin')]).toEqual([true, false])
+  expect([meetsLevel(actor({ role: 'superAdmin' }), 'admin'), meetsLevel(actor({ role: 'superAdmin' }), 'superAdmin')]).toEqual([true, true])
+})
+
+it.each([
+  ['resident', [false, false, false], false],
+  ['admin', [true, false, false], true],
+  ['superAdmin', [true, true, true], true],
+] as const)('%s의 회원 관리 범위', (role, manage, decide) => {
+  const me = actor({ role })
+  expect((['resident', 'admin', 'superAdmin'] as const).map((target) => canManageMember(me, { uid: 'x', role: target }))).toEqual(manage)
+  expect([canDecideRequest(me, { uid: 'x', role: 'resident' }), canDecideRequest(me, { uid: me.uid, role })]).toEqual([decide, false])
 })

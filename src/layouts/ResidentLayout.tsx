@@ -10,8 +10,7 @@ import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
 import { Building2, ClipboardList, FileText, House, Map } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
 import { paths } from '../app/paths'
-import { resolveAccess } from '../auth/access'
-import { useSession } from '../auth/SessionContext'
+import { useCanOpen } from '../auth/useCanOpen'
 
 const items = [
   { label: '홈', href: paths.home, icon: House },
@@ -24,9 +23,8 @@ const items = [
 /** 휴대폰에서는 메뉴를 엄지가 닿는 아래쪽에 둔다. 데스크탑에서는 위쪽 메뉴를 쓴다. */
 export function ResidentLayout() {
   const { pathname } = useLocation()
-  const session = useSession()
   const isNarrow = useMediaQuery('(max-width: 768px)')
-  const canOpenAdmin = resolveAccess(session, 'admin').kind === 'allow'
+  const canOpenAdmin = useCanOpen('admin')
   const isSelected = (href: string) => (href === paths.home ? pathname === href : pathname.startsWith(href))
 
   return (

@@ -116,7 +116,7 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
         ))}
       </RadioList>
       <CheckboxInput
-        label="관리자가 내 동·호수와 등록한 하자를 볼 수 있다는 데 동의합니다"
+        label="관리자가 내 이름과 동·호수를, 최고 관리자가 내가 등록한 하자까지 볼 수 있다는 데 동의합니다"
         description="개인정보 처리 안내는 아직 쓰지 않았습니다."
         value={isAgreed}
         onChange={setIsAgreed}

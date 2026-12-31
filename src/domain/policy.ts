@@ -10,8 +10,10 @@ export type Actor = Pick<Member, 'uid' | 'role' | 'approval' | 'emailVerified' |
   planType: PlanType | null
 }
 
-/** public: 로그인 전에도 쓰는 기능, member: 이메일 인증까지 마친 계정, resident: 승인된 계정, admin: 승인된 관리자 */
-export type Level = 'public' | 'member' | 'resident' | 'admin'
+/** public: 로그인 전에도 쓰는 기능, member: 이메일 인증까지 마친 계정, resident: 승인된 계정, admin: 승인된 관리자와 최고 관리자, superAdmin: 승인된 최고 관리자 */
+export type Level = 'public' | 'member' | 'resident' | 'admin' | 'superAdmin'
+
+const isAdmin = ({ role }: Pick<Actor, 'role'>) => role === 'admin' || role === 'superAdmin'
 
 type Target = Pick<Defect, 'scope' | 'unitId' | 'authorUid' | 'review' | 'planType' | 'deletedOn'>
 
@@ -19,7 +21,8 @@ export function meetsLevel<T extends Omit<Actor, 'planType'>>(actor: T | null, l
   if (!actor?.emailVerified) return false
   if (level === 'member') return true
   if (actor.approval !== 'approved') return false
-  return level === 'resident' || actor.role === 'admin'
+  if (level === 'resident') return true
+  return level === 'admin' ? isAdmin(actor) : actor.role === 'superAdmin'
 }
 
 const isOwnUnit = (actor: Actor, defect: Target) =>
@@ -30,8 +33,9 @@ const isSameType = (actor: Actor, defect: Target) =>
 
 export function canRead(actor: Actor | null, defect: Target): boolean {
   if (!meetsLevel(actor, 'resident') || defect.deletedOn !== null) return false
-  if (actor.role === 'admin' || isOwnUnit(actor, defect)) return true
-  if (defect.scope === 'unit') return false
+  // 남의 집 하자는 최고 관리자만 본다. 관리자는 공용부 글만 승인하려고 본다.
+  if (defect.scope === 'unit') return actor.role === 'superAdmin' || isOwnUnit(actor, defect)
+  if (isAdmin(actor)) return true
   if (defect.authorUid === actor.uid) return true
   return defect.review === 'approved' && (defect.scope === 'common' || isSameType(actor, defect))
 }
@@ -47,7 +51,7 @@ export function canSetStatus(actor: Actor | null, defect: Target): boolean {
   if (!meetsLevel(actor, 'resident') || defect.deletedOn !== null) return false
   if (defect.scope === 'unit') return isOwnUnit(actor, defect)
   // 타입 글은 집마다 처리 상태가 달라 하나로 정하지 않는다.
-  return defect.scope === 'common' && actor.role === 'admin' && defect.review === 'approved'
+  return defect.scope === 'common' && isAdmin(actor) && defect.review === 'approved'
 }
 
 /** 같은 타입의 다른 호수만 '우리 집도 있어요'를 누른다. */
@@ -66,4 +70,16 @@ export function canDelete(actor: Actor | null, defect: Target): boolean {
 
 export function canRestore(actor: Actor | null, defect: Target): boolean {
   return meetsLevel(actor, 'resident') && defect.deletedOn !== null && ownsForDelete(actor, defect)
+}
+
+type Person = Pick<Member, 'uid' | 'role'>
+
+/** 정지, 정지 해제, 이사 처리. 관리자는 일반 회원만, 최고 관리자는 모두 다룬다. */
+export function canManageMember(actor: Omit<Actor, 'planType'> | null, member: Person): boolean {
+  return meetsLevel(actor, 'superAdmin') || (meetsLevel(actor, 'admin') && member.role === 'resident')
+}
+
+/** 가입과 호수 변경 신청의 승인·반려. 자기 신청을 스스로 승인하면 아무 집이나 자기 집으로 만들 수 있다. */
+export function canDecideRequest(actor: Omit<Actor, 'planType'> | null, member: Person): boolean {
+  return meetsLevel(actor, 'admin') && actor.uid !== member.uid
 }

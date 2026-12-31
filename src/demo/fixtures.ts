@@ -24,6 +24,7 @@ export const demoUids = {
   suspended: 'u-suspended',
   otherType: 'u-d',
   admin: 'u-admin',
+  superAdmin: 'u-super',
 } as const
 
 export function createDemoDb(): DemoDb {
@@ -88,6 +89,7 @@ export function createDemoDb(): DemoDb {
       requestedOn: '2026-12-10',
     }),
     member(demoUids.admin, '윤지호', { role: 'admin', requestedOn: '2026-11-30' }),
+    member(demoUids.superAdmin, '배시우', { role: 'superAdmin', requestedOn: '2026-11-28' }),
   ]
 
   const rooms = demoFloorplan('74A')!
@@ -197,6 +199,7 @@ export function createDemoDb(): DemoDb {
 export function initialViewer(value: string | undefined): string | null {
   if (value === 'pending') return demoUids.pending
   if (value === 'admin') return demoUids.admin
+  if (value === 'superAdmin') return demoUids.superAdmin
   if (value === 'signedOut') return null
   return demoUids.residentA
 }

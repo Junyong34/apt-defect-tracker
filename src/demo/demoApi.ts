@@ -1,7 +1,7 @@
 import { ApiError } from '../api/ApiError'
-import type { Api, Me, MemberRow } from '../api/types'
+import type { Api, Me, MemberRow, UnitStat } from '../api/types'
 import { lineOf, roleLabel, todayInSeoul, unitName } from '../domain/format'
-import { canDelete, canEdit, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
+import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
@@ -128,13 +128,21 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     return member
   }
 
-  const assertNotLastAdmin = (member: Member) => {
-    const admins = db.members.filter((m) => m.role === 'admin' && m.approval === 'approved')
-    if (admins.length === 1 && admins[0] === member) throw new ApiError('conflict', '마지막 관리자의 권한은 거둘 수 없습니다. 다른 관리자를 먼저 지정해 주세요.')
+  const assertNotLastSuperAdmin = (member: Member) => {
+    const admins = db.members.filter((m) => m.role === 'superAdmin' && m.approval === 'approved')
+    if (admins.length === 1 && admins[0] === member) throw new ApiError('conflict', '마지막 최고 관리자의 권한은 거둘 수 없습니다. 다른 최고 관리자를 먼저 지정해 주세요.')
   }
 
-  const countByStatus = (scope: Scope): Record<Status, number> => {
-    const rows = db.defects.filter((d) => d.deletedOn === null && d.scope === scope && (scope === 'unit' || d.review === 'approved'))
+  const assertCanManage = (actor: Member, member: Member) => {
+    if (!canManageMember(actor, member)) throw new ApiError('forbidden', '관리자와 최고 관리자는 최고 관리자만 바꿀 수 있습니다.')
+  }
+  const assertCanDecide = (actor: Member, member: Member) => {
+    if (!canDecideRequest(actor, member)) throw new ApiError('forbidden', '본인의 신청은 다른 관리자가 처리해야 합니다.')
+  }
+
+  const liveDefects = (scope: Scope) => db.defects.filter((d) => d.deletedOn === null && d.scope === scope && (scope === 'unit' || d.review === 'approved'))
+
+  const countByStatus = (rows: Defect[]): Record<Status, number> => {
     const count = (status: Status) => rows.filter((d) => d.status === status).length
     return { open: count('open'), doing: count('doing'), done: count('done') }
   }
@@ -291,16 +299,25 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async () => ({
         waitingMembers: db.members.filter((m) => m.emailVerified && m.unitRequest && (m.approval === 'pending' || m.approval === 'approved')).length,
         waitingCommon: db.defects.filter((d) => d.review === 'pending' && d.deletedOn === null).length,
-        unit: countByStatus('unit'),
-        common: countByStatus('common'),
-        photoBytes: db.photos.length * 550_000,
+        common: countByStatus(liveDefects('common')),
         uncheckedUnits: db.units.filter((unit) => !unit.isOrientationChecked).length,
-        openByTrade: countOpenByTrade(),
       }),
+    },
+    adminStats: {
+      needs: 'superAdmin',
+      run: async () => {
+        const defects = liveDefects('unit')
+        const units = db.units.flatMap((unit): UnitStat[] => {
+          const rows = defects.filter((d) => d.unitId === unit.id)
+          if (rows.length === 0) return []
+          return [{ unit, counts: countByStatus(rows), lastCreatedOn: rows.map((d) => d.createdOn).sort().at(-1)! }]
+        })
+        return { unitCount: db.units.length, unit: countByStatus(defects), units, photoBytes: db.photos.length * 550_000, openByTrade: countOpenByTrade() }
+      },
     },
     adminMembers: {
       needs: 'admin',
-      run: async () =>
+      run: async (actor) =>
         db.members
           .filter((m) => m.emailVerified)
           .map((m): MemberRow => {
@@ -309,13 +326,14 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
               const unit = unitOf(other.unitId)
               return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
             })
-            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest) }
+            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest), canDecide: canDecideRequest(actor, m), canManage: canManageMember(actor, m) }
           }),
     },
     adminApproveMember: {
       needs: 'admin',
       run: async (actor, memberUid) => {
         const member = findMember(memberUid)
+        assertCanDecide(actor, member)
         const request = member.unitRequest
         if (!member.emailVerified || !request || member.approval === 'suspended') throw new ApiError('conflict', '승인할 신청이 없습니다.')
         const unit = findUnit(request)
@@ -331,6 +349,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'admin',
       run: async (actor, memberUid, rawReason) => {
         const member = findMember(memberUid)
+        assertCanDecide(actor, member)
         const reason = requireReason(rawReason)
         // 정지된 회원을 반려로 바꾸면 다시 신청할 수 있게 되어 정지가 풀린 것과 같다.
         if (!member.unitRequest || member.approval === 'suspended') throw new ApiError('conflict', '반려할 신청이 없습니다.')
@@ -345,9 +364,10 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'admin',
       run: async (actor, memberUid, rawReason) => {
         const member = findMember(memberUid)
+        assertCanManage(actor, member)
         const reason = requireReason(rawReason)
         if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원만 정지할 수 있습니다.')
-        assertNotLastAdmin(member)
+        assertNotLastSuperAdmin(member)
         Object.assign(member, { approval: 'suspended', reason })
         log(actor, '일시 정지', member, reason)
       },
@@ -356,6 +376,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'admin',
       run: async (actor, memberUid) => {
         const member = findMember(memberUid)
+        assertCanManage(actor, member)
         if (member.approval !== 'suspended') throw new ApiError('conflict', '정지된 회원이 아닙니다.')
         Object.assign(member, { approval: 'approved', reason: '' })
         log(actor, '정지 해제', member)
@@ -365,8 +386,9 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'admin',
       run: async (actor, memberUid, rawReason) => {
         const member = findMember(memberUid)
+        assertCanManage(actor, member)
         const reason = requireReason(rawReason)
-        assertNotLastAdmin(member)
+        assertNotLastSuperAdmin(member)
         if (!member.unitId) throw new ApiError('conflict', '연결된 호수가 없습니다.')
         log(actor, '이사 처리', member, reason)
         // 관리자 역할을 남겨 두면 나중에 입주민으로 다시 승인할 때 관리자 권한까지 돌아온다.
@@ -374,19 +396,19 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       },
     },
     adminSetRole: {
-      needs: 'admin',
+      needs: 'superAdmin',
       run: async (actor, memberUid, role, rawReason) => {
         const member = findMember(memberUid)
         const reason = requireReason(rawReason)
-        if (role !== 'admin' && role !== 'resident') throw new ApiError('invalid', '역할이 올바르지 않습니다.')
+        if (!Object.hasOwn(roleLabel, role)) throw new ApiError('invalid', '역할이 올바르지 않습니다.')
         if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원의 역할만 바꿀 수 있습니다.')
         if (member.role === role) throw new ApiError('conflict', `이미 ${roleLabel[role]}입니다.`)
-        if (role === 'resident') assertNotLastAdmin(member)
+        assertNotLastSuperAdmin(member)
+        log(actor, `역할 변경: ${roleLabel[member.role]} → ${roleLabel[role]}`, member, reason)
         member.role = role
-        log(actor, role === 'admin' ? '관리자 지정' : '관리자 해제', member, reason)
       },
     },
-    adminDefects: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
+    adminDefects: { needs: 'superAdmin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
     adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope !== 'unit') },
     adminReviewCommon: {
       needs: 'admin',
@@ -412,9 +434,9 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         log(actor, '평면 타입 변경', `${isLine ? `${unit.dong}동 ${lineOf(unit)}호 라인 ${targets.length}세대` : unitName(unit)} ${planType}${mirrored ? ' 반전' : ''}`)
       },
     },
-    adminFloorplans: { needs: 'admin', run: async () => PLAN_TYPES.map((type) => ({ type, plan: planOf(type) })) },
+    adminFloorplans: { needs: 'superAdmin', run: async () => PLAN_TYPES.map((type) => ({ type, plan: planOf(type) })) },
     adminSetFloorplan: {
-      needs: 'admin',
+      needs: 'superAdmin',
       run: async (actor, type, image, mirroredImage) => {
         if (!PLAN_TYPES.includes(type)) throw new ApiError('invalid', '평면 타입이 올바르지 않습니다.')
         const current = planOf(type)
@@ -424,7 +446,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         log(actor, current ? '도면 교체' : '도면 등록', type)
       },
     },
-    adminLogs: { needs: 'admin', run: async () => [...db.logs] },
+    adminLogs: { needs: 'superAdmin', run: async () => [...db.logs] },
   }
 
   // 모든 호출이 이 한 곳을 지난다. 회원 상태는 매번 새로 읽어 정지와 이사가 바로 반영된다.

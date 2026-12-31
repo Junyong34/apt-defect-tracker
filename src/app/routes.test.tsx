@@ -35,10 +35,8 @@ const residentPaths = [
   paths.home, paths.defects, paths.defectNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
   paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
 ]
-const adminPaths = [
-  paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminDefects, paths.adminDefect('unit-1-1'),
-  paths.adminUnits, paths.adminFloorplans, paths.adminReports, paths.adminLogs, '/admin/unknown',
-]
+const superPaths = [paths.adminStats, paths.adminDefects, paths.adminDefect('unit-1-1'), paths.adminFloorplans, paths.adminReports, paths.adminLogs]
+const adminPaths = [paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminUnits, '/admin/unknown', ...superPaths]
 
 describe('권한이 없는 사람은 자기 자리로 돌아간다', () => {
   const db = createDemoDb()
@@ -77,6 +75,12 @@ it.each([paths.defect('unit-2-1'), paths.defectEdit('unit-2-1'), paths.commonDef
   },
 )
 
+it.each(superPaths)('관리자가 최고 관리자 화면 %s을(를) 열면 없는 주소로 보인다', async (path) => {
+  open(path, demoUids.admin)
+  expect(await title('페이지를 찾을 수 없습니다')).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/1203호|긁힘/)
+})
+
 it('승인된 사람은 화면을 볼 수 있다', async () => {
   open(paths.home, demoUids.residentA)
   expect(await title('101동 1203호')).toBeTruthy()
@@ -114,8 +118,8 @@ describe('권한에 따라 표시하는 작업', () => {
     expect(undo.getAttribute('data-variant')).toBe('permission')
   })
 
-  it('관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {
-    open(paths.adminDefect('unit-1-1'), demoUids.admin)
+  it('최고 관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {
+    open(paths.adminDefect('unit-1-1'), demoUids.superAdmin)
     await title(/현관 벽 긁힘/)
     expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
     expect(screen.queryByRole('button', { name: '완료 처리' })).toBeNull()
@@ -268,7 +272,7 @@ describe('관리자 화면', () => {
 
   it('회원을 찾아 사유를 적고 관리자로 지정한다', async () => {
     const db = createDemoDb()
-    open(paths.adminMembers, demoUids.admin, db)
+    open(paths.adminMembers, demoUids.superAdmin, db)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
     press('자세히')
@@ -280,7 +284,34 @@ describe('관리자 화면', () => {
     fireEvent.change(reason, { target: { value: '동대표' } })
     press('관리자로 지정')
     await waitFor(() => expect(target.role).toBe('admin'))
-    expect(db.logs[0]).toMatchObject({ action: '관리자 지정', reason: '동대표', targetUid: demoUids.residentB })
+    expect(db.logs[0]).toMatchObject({ action: '역할 변경: 일반 → 관리자', reason: '동대표', targetUid: demoUids.residentB })
+  })
+
+  it('관리자에게는 역할 지정, 통계, 세대 하자 메뉴가 보이지 않는다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
+    press('자세히')
+    expect(await screen.findByRole('button', { name: '일시 정지' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /지정/ })).toBeNull()
+    for (const name of ['세대별 통계', '세대 하자', '리포트', '도면', '변경 기록']) expect(screen.queryByRole('link', { name })).toBeNull()
+  })
+
+  it('관리자가 최고 관리자를 열면 바꾸는 버튼이 없다', async () => {
+    open(paths.adminMembers, demoUids.admin)
+    fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
+    fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '배시우' } })
+    press('자세히')
+    expect(await screen.findByText(/최고 관리자만 바꿉니다/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /정지|이사|지정|변경/ })).toBeNull()
+  })
+
+  it('최고 관리자는 세대별 통계를 본다', async () => {
+    open(paths.adminStats, demoUids.superAdmin)
+    await title('세대별 하자 통계')
+    const link = await screen.findByRole('link', { name: '101동 1203호' })
+    expect(link.getAttribute('href')).toContain(paths.adminDefects)
+    expect(screen.getByRole('link', { name: '세대별 통계' })).toBeTruthy()
   })
 
   it('홈에서 처리 상태를 누르면 그 상태의 시설 하자만 나온다', async () => {

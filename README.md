@@ -12,7 +12,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Firebase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 초안을 띄운다. 화면의 "초안 메뉴"에서 입주민, 승인 대기, 관리자로 바꿔 볼 수 있다. `.env.local`의 `VITE_DEV_SESSION`(`signedOut`, `pending`, `resident`, `admin`)으로 처음 볼 사람을 고른다.
+Firebase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 초안을 띄운다. 화면의 "초안 메뉴"에서 입주민, 승인 대기, 관리자, 최고 관리자로 바꿔 볼 수 있다. `.env.local`의 `VITE_DEV_SESSION`(`signedOut`, `pending`, `resident`, `admin`, `superAdmin`)으로 처음 볼 사람을 고른다.
 
 도면은 저장소에 올리지 않는다. `private/floorplans/`에 `74A.png`, `74A-mirrored.png`, `74A.json`을 두면 초안에 나오고, 없으면 지어낸 예시 도면이 나온다.
 

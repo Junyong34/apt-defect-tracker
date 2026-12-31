@@ -4,7 +4,7 @@ export const statusLabel: Record<Status, string> = { open: '미처리', doing: '
 export const isStatus = (value: string | null): value is Status => value === 'open' || value === 'doing' || value === 'done'
 export const photoKindLabel: Record<PhotoKind, string> = { far: '멀리서', near: '가까이', done: '완료 후' }
 export const reviewLabel: Record<Review, string> = { pending: '승인 대기', approved: '공개 중', rejected: '반려' }
-export const roleLabel: Record<Role, string> = { admin: '관리자', resident: '입주민' }
+export const roleLabel: Record<Role, string> = { superAdmin: '최고 관리자', admin: '관리자', resident: '일반' }
 export const approvalLabel: Record<Approval, string> = {
   pending: '승인 대기',
   approved: '승인',

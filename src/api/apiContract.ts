@@ -4,7 +4,7 @@ import type { DefectInput, UnitRequest } from '../domain/types'
 import type { Api } from './types'
 
 /** 시험에 쓰는 사람. A와 A의 배우자는 같은 호수, B는 타입이 같은 다른 호수, otherType은 평면 타입이 다르다. */
-export type Who = 'signedOut' | 'unverified' | 'pending' | 'rejected' | 'suspended' | 'suspendedAdmin' | 'residentA' | 'spouseA' | 'residentB' | 'otherType' | 'admin'
+export type Who = 'signedOut' | 'unverified' | 'pending' | 'rejected' | 'suspended' | 'suspendedAdmin' | 'residentA' | 'spouseA' | 'residentB' | 'otherType' | 'admin' | 'superAdmin'
 
 export type World = {
   as: (who: Who) => Api
@@ -71,24 +71,25 @@ const rules: { [K in keyof Api]: Rule } = {
   adminSuspendMember: { needs: 'admin', call: (api, { uid }) => api.adminSuspendMember(uid.residentB, '사유') },
   adminRestoreMember: { needs: 'admin', call: (api, { uid }) => api.adminRestoreMember(uid.suspended) },
   adminMoveOutMember: { needs: 'admin', call: (api, { uid }) => api.adminMoveOutMember(uid.residentB, '사유') },
-  adminSetRole: { needs: 'admin', call: (api, { uid }) => api.adminSetRole(uid.residentB, 'admin', '사유') },
-  adminDefects: { needs: 'admin', call: (api) => api.adminDefects() },
+  adminSetRole: { needs: 'superAdmin', call: (api, { uid }) => api.adminSetRole(uid.residentB, 'admin', '사유') },
+  adminStats: { needs: 'superAdmin', call: (api) => api.adminStats() },
+  adminDefects: { needs: 'superAdmin', call: (api) => api.adminDefects() },
   adminCommon: { needs: 'admin', call: (api) => api.adminCommon() },
   adminReviewCommon: { needs: 'admin', call: (api, { ids }) => api.adminReviewCommon(ids.commonPending, 1, true, '') },
   adminUnits: { needs: 'admin', call: (api) => api.adminUnits() },
   adminSetUnitPlan: { needs: 'admin', call: (api, { ids }) => api.adminSetUnitPlan(ids.unitA, '74A', true, true) },
-  adminFloorplans: { needs: 'admin', call: (api) => api.adminFloorplans() },
-  adminSetFloorplan: { needs: 'admin', call: async (api, world) => {
-    const { width, height } = (await world.as('admin').floorplan('74A'))!
+  adminFloorplans: { needs: 'superAdmin', call: (api) => api.adminFloorplans() },
+  adminSetFloorplan: { needs: 'superAdmin', call: async (api, world) => {
+    const { width, height } = (await world.as('superAdmin').floorplan('74A'))!
     await api.adminSetFloorplan('74A', planJpeg(width, height), planJpeg(width, height))
   } },
-  adminLogs: { needs: 'admin', call: (api) => api.adminLogs() },
+  adminLogs: { needs: 'superAdmin', call: (api) => api.adminLogs() },
 }
 const methods = Object.keys(rules) as (keyof Api)[]
 const below = (level: Level): Who[] => {
   const noMember: Who[] = ['signedOut', 'unverified']
   const noResident: Who[] = [...noMember, 'pending', 'rejected', 'suspended', 'suspendedAdmin']
-  return { public: [], member: noMember, resident: noResident, admin: [...noResident, 'residentA' as const] }[level]
+  return { public: [], member: noMember, resident: noResident, admin: [...noResident, 'residentA' as const], superAdmin: [...noResident, 'residentA' as const, 'admin' as const] }[level]
 }
 
 /**
@@ -101,17 +102,19 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
     let a: Api
     let b: Api
     let admin: Api
+    let boss: Api
     beforeEach(async () => {
       world = await createWorld()
       a = world.as('residentA')
       b = world.as('residentB')
       admin = world.as('admin')
+      boss = world.as('superAdmin')
     })
 
     describe('권한이 모자라면 기능마다 거절하고 아무것도 바꾸지 않는다', () => {
       const cases = methods.flatMap((method) => below(rules[method].needs).map((who) => [method, who] as const))
       it.each(cases)('%s ← %s', async (method, who) => {
-        const snapshot = () => Promise.all([admin.adminMembers(), admin.adminDefects(), admin.adminCommon(), admin.adminUnits(), admin.adminLogs(), admin.adminFloorplans()])
+        const snapshot = () => Promise.all([admin.adminMembers(), boss.adminDefects(), admin.adminCommon(), admin.adminUnits(), boss.adminLogs(), boss.adminFloorplans()])
         await rules[method].prepare?.(world)
         const before = await snapshot()
         await expect(rules[method].call(world.as(who), world)).rejects.toEqual(code(who === 'signedOut' ? 'unauthenticated' : 'forbidden'))
@@ -121,7 +124,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
 
     // 거절 시험이 '모두 거절'로 통과하는 일을 막는다.
     it.each(methods)('%s: 권한이 있으면 된다', async (method) => {
-      const who: Who = { public: 'signedOut', member: 'pending', resident: 'residentA', admin: 'admin' }[rules[method].needs] as Who
+      const who: Who = { public: 'signedOut', member: 'pending', resident: 'residentA', admin: 'admin', superAdmin: 'superAdmin' }[rules[method].needs] as Who
       await rules[method].prepare?.(world)
       await expect(rules[method].call(world.as(who), world)).resolves.not.toThrow()
     })
@@ -185,7 +188,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
       it('글에 붙기 전 사진은 가족과 관리자도 보지 못한다', async () => {
         const loose = await a.uploadPhoto(jpeg())
         await expect(a.photoUrl(loose)).resolves.toBeTruthy()
-        for (const who of ['spouseA', 'admin'] as const) await expect(world.as(who).photoUrl(loose)).rejects.toEqual(code('not_found'))
+        for (const who of ['spouseA', 'admin', 'superAdmin'] as const) await expect(world.as(who).photoUrl(loose)).rejects.toEqual(code('not_found'))
       })
       it('내 사진이라도 다른 글에 붙은 것은 옮길 수 없다', async () => {
         await expect(a.createCommon(commonInput({ photos: [{ id: world.ids.photoA, kind: 'far', mark: null }] }))).rejects.toEqual(code('invalid'))
@@ -295,31 +298,31 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
       it('지우면 가족, 관리자, 목록, 사진, 집계에서 모두 사라지고 되살리면 그대로 돌아온다', async () => {
         const { defectA, photoA } = world.ids
         const before = await a.getDefect(defectA)
-        const counts = await admin.adminSummary()
+        const counts = await boss.adminStats()
         await world.as('spouseA').deleteDefect(defectA)
-        for (const who of ['residentA', 'spouseA', 'admin'] as const) {
+        for (const who of ['residentA', 'spouseA', 'superAdmin'] as const) {
           await expect(world.as(who).getDefect(defectA)).rejects.toEqual(code('not_found'))
           await expect(world.as(who).photoUrl(photoA)).rejects.toEqual(code('not_found'))
         }
-        expect([...(await a.listDefects()), ...(await admin.adminDefects())].map((d) => d.id)).not.toContain(defectA)
-        expect((await admin.adminSummary()).unit).not.toEqual(counts.unit)
+        expect([...(await a.listDefects()), ...(await boss.adminDefects())].map((d) => d.id)).not.toContain(defectA)
+        expect((await boss.adminStats()).unit).not.toEqual(counts.unit)
         expect((await a.listDeleted()).map((d) => d.id)).toEqual([defectA])
         await a.restoreDefect(defectA)
         expect(await a.getDefect(defectA)).toEqual(before)
         await expect(a.photoUrl(photoA)).resolves.toBeTruthy()
-        expect((await admin.adminSummary()).unit).toEqual(counts.unit)
-        expect((await admin.adminLogs()).slice(0, 2).map((log) => log.action)).toEqual(['글 되살리기', '글 삭제'])
+        expect((await boss.adminStats()).unit).toEqual(counts.unit)
+        expect((await boss.adminLogs()).slice(0, 2).map((log) => log.action)).toEqual(['글 되살리기', '글 삭제'])
       })
       it('관리자는 세대 글과 공용부 글을 지우지 못한다', async () => {
         for (const id of [world.ids.defectA, world.ids.commonApproved, world.ids.commonPending, world.ids.typeByB]) {
-          await expect(admin.deleteDefect(id)).rejects.toEqual(code('not_found'))
+          for (const who of [admin, boss]) await expect(who.deleteDefect(id)).rejects.toEqual(code('not_found'))
           await expect(a.getDefect(id)).resolves.toBeTruthy()
         }
       })
       it('관리자와 다른 호수는 지운 글을 보거나 되살리지 못한다', async () => {
         await a.deleteDefect(world.ids.defectA)
         await a.deleteDefect(world.ids.commonPending)
-        for (const other of [admin, b, world.as('otherType')]) {
+        for (const other of [admin, boss, b, world.as('otherType')]) {
           expect(await other.listDeleted()).toEqual([])
           for (const id of [world.ids.defectA, world.ids.commonPending]) await expect(other.restoreDefect(id)).rejects.toEqual(code('not_found'))
         }
@@ -343,7 +346,7 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         const { defectA, photoA } = world.ids
         const { photos } = await a.getDefect(defectA)
         await a.updateDefect(defectA, input())
-        for (const who of ['residentA', 'admin'] as const) await expect(world.as(who).photoUrl(photoA)).rejects.toEqual(code('not_found'))
+        for (const who of ['residentA', 'superAdmin'] as const) await expect(world.as(who).photoUrl(photoA)).rejects.toEqual(code('not_found'))
         await a.updateDefect(defectA, input({ photos }))
         await expect(a.photoUrl(photoA)).resolves.toBeTruthy()
       })
@@ -361,36 +364,88 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
     })
 
     describe('관리자', () => {
-      it('세대 글은 읽기만 한다', async () => {
-        await expect(admin.getDefect(world.ids.defectA)).resolves.toMatchObject({ canEdit: false, canSetStatus: false })
-        await expect(admin.updateDefect(world.ids.defectA, input())).rejects.toEqual(code('not_found'))
-        await expect(admin.setDefectStatus(world.ids.defectA, 'done')).rejects.toEqual(code('not_found'))
+      it('최고 관리자도 세대 글은 읽기만 한다', async () => {
+        await expect(boss.getDefect(world.ids.defectA)).resolves.toMatchObject({ canEdit: false, canSetStatus: false, canDelete: false })
+        await expect(boss.photoUrl(world.ids.photoA)).resolves.toBeTruthy()
+        await expect(boss.updateDefect(world.ids.defectA, input())).rejects.toEqual(code('not_found'))
+        await expect(boss.setDefectStatus(world.ids.defectA, 'done')).rejects.toEqual(code('not_found'))
+      })
+      it('관리자는 다른 집의 글과 사진을 주소를 알아도 보지 못한다', async () => {
+        for (const id of [world.ids.defectA, world.ids.defectB, 'no-such-id']) await expect(admin.getDefect(id)).rejects.toEqual(code('not_found'))
+        for (const id of [world.ids.photoA, world.ids.photoB]) await expect(admin.photoUrl(id)).rejects.toEqual(code('not_found'))
+        expect(await admin.listDefects()).toEqual([])
+      })
+      it('관리자가 된 입주민은 자기 집 글만 계속 본다', async () => {
+        await boss.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        await expect(b.getDefect(world.ids.defectB)).resolves.toMatchObject({ canEdit: true })
+        await expect(b.getDefect(world.ids.defectA)).rejects.toEqual(code('not_found'))
+      })
+      it('통계는 세대마다 지우지 않은 글을 센다', async () => {
+        const unitA = async () => (await boss.adminStats()).units.find(({ unit }) => unit.id === world.ids.unitA)!.counts
+        const before = await unitA()
+        await a.createDefect(input())
+        expect(await unitA()).toEqual({ ...before, open: before.open + 1 })
+        const stats = await boss.adminStats()
+        for (const status of ['open', 'doing', 'done'] as const) expect(stats.units.reduce((sum, row) => sum + row.counts[status], 0)).toBe(stats.unit[status])
+      })
+      it('자기 신청은 관리자도 최고 관리자도 스스로 승인하거나 반려하지 못한다', async () => {
+        for (const [who, api, other] of [['admin', admin, boss], ['superAdmin', boss, admin]] as const) {
+          await api.requestUnit(request)
+          await expect(api.adminApproveMember(world.uid[who])).rejects.toEqual(code('forbidden'))
+          await expect(api.adminRejectMember(world.uid[who], '사유')).rejects.toEqual(code('forbidden'))
+          expect((await api.adminMembers()).find((m) => m.uid === world.uid[who])).toMatchObject({ canDecide: false, unit: null })
+          await other.adminApproveMember(world.uid[who])
+          await expect(api.me()).resolves.toMatchObject({ unit: { id: world.ids.unitA } })
+        }
+      })
+      it('관리자는 자신과 다른 관리자, 최고 관리자를 정지하거나 이사 처리하지 못한다', async () => {
+        await boss.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        const before = await boss.adminMembers()
+        for (const who of ['admin', 'residentB', 'superAdmin'] as const) {
+          await expect(admin.adminSuspendMember(world.uid[who], '사유')).rejects.toEqual(code('forbidden'))
+          await expect(admin.adminMoveOutMember(world.uid[who], '사유')).rejects.toEqual(code('forbidden'))
+        }
+        expect(await boss.adminMembers()).toEqual(before)
+      })
+      it('정지된 관리자는 최고 관리자만 풀어 준다', async () => {
+        await expect(admin.adminRestoreMember(world.uid.suspendedAdmin)).rejects.toEqual(code('forbidden'))
+        await boss.adminRestoreMember(world.uid.suspendedAdmin)
+        await expect(world.as('suspendedAdmin').adminMembers()).resolves.toBeTruthy()
+      })
+      it('최고 관리자는 여러 명일 수 있고, 한 명이 남을 때까지만 내려놓을 수 있다', async () => {
+        await boss.adminSetRole(world.uid.residentB, 'superAdmin', '회장')
+        await expect(b.adminStats()).resolves.toBeTruthy()
+        await b.adminSetRole(world.uid.superAdmin, 'admin', '교대')
+        await expect(boss.adminStats()).rejects.toEqual(code('forbidden'))
+        await expect(boss.adminMembers()).resolves.toBeTruthy()
+        for (const role of ['admin', 'resident'] as const) await expect(b.adminSetRole(world.uid.residentB, role, '사유')).rejects.toEqual(code('conflict'))
       })
       it('세대 글을 공용부 승인으로 공개할 수 없다', async () => {
         await expect(admin.adminReviewCommon(world.ids.defectA, 1, true, '')).rejects.toEqual(code('not_found'))
       })
-      it('마지막 관리자는 정지하거나 이사 처리할 수 없다', async () => {
-        await expect(admin.adminSuspendMember(world.uid.admin, '사유')).rejects.toEqual(code('conflict'))
-        await expect(admin.adminMoveOutMember(world.uid.admin, '사유')).rejects.toEqual(code('conflict'))
-        await expect(admin.adminSetRole(world.uid.admin, 'resident', '사유')).rejects.toEqual(code('conflict'))
+      it('마지막 최고 관리자는 정지하거나 이사 처리할 수 없다', async () => {
+        await expect(boss.adminSuspendMember(world.uid.superAdmin, '사유')).rejects.toEqual(code('conflict'))
+        await expect(boss.adminMoveOutMember(world.uid.superAdmin, '사유')).rejects.toEqual(code('conflict'))
+        await expect(boss.adminSetRole(world.uid.superAdmin, 'resident', '사유')).rejects.toEqual(code('conflict'))
       })
       it('관리자로 지정하면 바로 쓸 수 있고, 해제하면 바로 막히며, 둘 다 기록이 남는다', async () => {
-        await admin.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        await boss.adminSetRole(world.uid.residentB, 'admin', '동대표')
         await expect(b.adminMembers()).resolves.toBeTruthy()
-        await admin.adminSetRole(world.uid.residentB, 'resident', '임기 끝')
+        await boss.adminSetRole(world.uid.residentB, 'resident', '임기 끝')
         await expect(b.adminMembers()).rejects.toEqual(code('forbidden'))
-        const logs = (await admin.adminLogs()).slice(0, 2)
-        expect(logs.map((log) => [log.action, log.targetUid])).toEqual([['관리자 해제', world.uid.residentB], ['관리자 지정', world.uid.residentB]])
+        const logs = (await boss.adminLogs()).slice(0, 2)
+        expect(logs.map((log) => [log.action, log.targetUid])).toEqual([['역할 변경: 관리자 → 일반', world.uid.residentB], ['역할 변경: 일반 → 관리자', world.uid.residentB]])
       })
       it('승인되지 않은 회원은 관리자로 지정할 수 없고, 없는 역할은 받지 않는다', async () => {
         for (const who of ['pending', 'rejected', 'suspended', 'unverified'] as const) {
-          await expect(admin.adminSetRole(world.uid[who], 'admin', '사유')).rejects.toEqual(code('conflict'))
+          await expect(boss.adminSetRole(world.uid[who], 'admin', '사유')).rejects.toEqual(code('conflict'))
         }
-        await expect(admin.adminSetRole(world.uid.residentB, 'owner' as 'admin', '사유')).rejects.toEqual(code('invalid'))
+        await expect(boss.adminSetRole(world.uid.residentB, 'owner' as 'admin', '사유')).rejects.toEqual(code('invalid'))
+        await expect(boss.adminSetRole(world.uid.residentB, 'toString' as 'admin', '사유')).rejects.toEqual(code('invalid'))
       })
       it('이사 처리한 관리자는 다시 승인받아도 입주민으로 돌아온다', async () => {
-        await admin.adminSetRole(world.uid.residentB, 'admin', '동대표')
-        await admin.adminMoveOutMember(world.uid.residentB, '이사')
+        await boss.adminSetRole(world.uid.residentB, 'admin', '동대표')
+        await boss.adminMoveOutMember(world.uid.residentB, '이사')
         await b.requestUnit(request)
         await admin.adminApproveMember(world.uid.residentB)
         await expect(b.me()).resolves.toMatchObject({ approval: 'approved', role: 'resident' })
@@ -418,20 +473,20 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         const good = planJpeg(width, height)
         const svg = new Blob(['<svg onload=alert(1)>'], { type: 'image/jpeg' })
         const bad: [Blob, Blob][] = [[good, planJpeg(width, height + 9)], [planJpeg(width, height * 2), planJpeg(width, height * 2)], [svg, good], [good, svg], [jpeg(), jpeg()]]
-        const before = await admin.adminFloorplans()
-        for (const [image, mirrored] of bad) await expect(admin.adminSetFloorplan('74A', image, mirrored)).rejects.toEqual(code('invalid'))
-        expect(await admin.adminFloorplans()).toEqual(before)
-        await admin.adminSetFloorplan('74A', good, good)
+        const before = await boss.adminFloorplans()
+        for (const [image, mirrored] of bad) await expect(boss.adminSetFloorplan('74A', image, mirrored)).rejects.toEqual(code('invalid'))
+        expect(await boss.adminFloorplans()).toEqual(before)
+        await boss.adminSetFloorplan('74A', good, good)
         const after = await a.floorplan('74A')
         expect(after?.rooms).toEqual(before.find((row) => row.type === '74A')?.plan?.rooms)
       })
       it('권한을 거두려면 사유가 있어야 하고 기록이 남는다', async () => {
-        const setAdmin = (uid: string, reason: string) => admin.adminSetRole(uid, 'admin', reason)
+        const setAdmin = (uid: string, reason: string) => boss.adminSetRole(uid, 'admin', reason)
         for (const act of [admin.adminRejectMember, admin.adminSuspendMember, admin.adminMoveOutMember, setAdmin]) {
           await expect(act(world.uid.residentB, ' ')).rejects.toEqual(code('invalid'))
         }
         await admin.adminSuspendMember(world.uid.residentB, '확인 필요')
-        expect((await admin.adminLogs())[0]).toMatchObject({ action: '일시 정지', reason: '확인 필요' })
+        expect((await boss.adminLogs())[0]).toMatchObject({ action: '일시 정지', reason: '확인 필요' })
       })
     })
 

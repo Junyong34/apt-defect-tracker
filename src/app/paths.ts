@@ -27,6 +27,7 @@ export const paths = {
   adminMembers: '/admin/members',
   adminCommon: '/admin/common',
   adminCommonDefect: (id = ':id') => `/admin/common/${id}`,
+  adminStats: '/admin/stats',
   adminDefects: '/admin/defects',
   adminDefect: (id = ':id') => `/admin/defects/${id}`,
   adminUnits: '/admin/units',
