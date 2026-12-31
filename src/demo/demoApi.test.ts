@@ -29,6 +29,9 @@ describeApiContract('초안용 가짜 서버', () => {
       commonApproved: 'common-2',
       commonPending: 'common-4',
       commonRejected: 'common-6',
+      typeByB: 'type-74A-1',
+      typePhoto: 'photo-type-74A-1-far',
+      typePending: 'type-74A-4',
       pendingPhoto: 'photo-common-4-far',
     },
   }

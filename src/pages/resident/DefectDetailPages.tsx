@@ -1,17 +1,19 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
-import { HStack } from '@astryxdesign/core/Stack'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
+import { DefectList } from '../../components/DefectList'
 import { Page, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
 import { defectTitle } from '../../domain/format'
-import type { PhotoRef, Scope, Status } from '../../domain/types'
+import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
 
@@ -42,6 +44,35 @@ function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; on
   )
 }
 
+const backOf: Record<Scope, { label: string; href: string }> = {
+  unit: { label: '우리 집 하자', href: paths.defects },
+  common: { label: '공용부 하자', href: paths.common },
+  type: { label: '우리 타입 하자', href: paths.commonType },
+}
+
+/** 우리 집 하자와 공간, 부위가 같은 이웃 글을 찾아 준다. */
+function SameTypeSection({ defect }: { defect: DefectView }) {
+  const query = useQuery(`same-type-${defect.id}`, (api) => api.listType())
+  const matches = query.data?.filter((d) => d.space === defect.space && d.part === defect.part) ?? []
+  const planType = defect.unit?.planType
+  if (!planType || !query.data) return null
+  return (
+    <VStack gap={3}>
+      <Heading level={2}>다른 {planType} 세대는 어떤가요?</Heading>
+      {matches.length > 0 ? (
+        <DefectList defects={matches} hrefOf={(d) => paths.commonDefect(d.id)} emptyTitle="" />
+      ) : (
+        <Text color="secondary">
+          {defect.space} {defect.part}에 대한 이웃 글이 아직 없습니다.
+        </Text>
+      )}
+      <HStack>
+        <Button label={`${planType} 이웃에게 물어보기`} size="lg" href={`${paths.commonTypeNew}?from=${defect.id}`} />
+      </HStack>
+    </VStack>
+  )
+}
+
 function DetailPage({ scope }: { scope: Scope }) {
   const { id = '' } = useParams()
   const api = useApi()
@@ -50,7 +81,7 @@ function DetailPage({ scope }: { scope: Scope }) {
   const [isClosing, setIsClosing] = useState(false)
   const defect = query.data
 
-  if (query.error?.code === 'not_found' || (defect && defect.scope !== scope)) return <NotFoundPage />
+  if (query.error?.code === 'not_found' || (defect && (defect.scope === 'unit') !== (scope === 'unit'))) return <NotFoundPage />
 
   const change = async (status: Status, message: string, donePhotoId?: string) => {
     if (await act(() => api.setDefectStatus(id, status, donePhotoId), message)) query.reload()
@@ -60,7 +91,7 @@ function DetailPage({ scope }: { scope: Scope }) {
   return (
     <Page
       title={defect ? `${defect.no}. ${defectTitle(defect)}` : '하자 상세'}
-      back={scope === 'unit' ? { label: '우리 집 하자', href: paths.defects } : { label: '공용부 하자', href: paths.common }}
+      back={backOf[defect?.scope ?? scope]}
       actions={
         defect?.canEdit && (
           <Button label="수정" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
@@ -79,6 +110,23 @@ function DetailPage({ scope }: { scope: Scope }) {
             <Button label="다시 하자가 생겼어요" size="lg" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
           )}
         </HStack>
+      )}
+      {defect?.scope === 'unit' && <SameTypeSection defect={defect} />}
+      {defect?.canMarkSame && (
+        <VStack gap={2}>
+          <HStack>
+            <Button
+              label={defect.isMarkedSame ? '우리 집도 있어요 취소' : '우리 집도 있어요'}
+              size="lg"
+              variant={defect.isMarkedSame ? 'secondary' : 'primary'}
+              clickAction={async () => {
+                const message = defect.isMarkedSame ? '표시를 취소했습니다.' : '우리 집도 있다고 표시했습니다.'
+                if (await act(() => api.markSame(id, !defect.isMarkedSame), message)) query.reload()
+              }}
+            />
+          </HStack>
+          <Text type="supporting">한 집에서 여러 명이 눌러도 한 세대로 셉니다. 이웃에게는 세대 수만 보이고 동·호수는 보이지 않습니다.</Text>
+        </VStack>
       )}
       {isClosing && defect && (
         <DoneDialog

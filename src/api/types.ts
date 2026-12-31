@@ -36,7 +36,12 @@ export type Api = {
   listDefects(): Promise<DefectView[]>
   createDefect(input: DefectInput): Promise<string>
   listCommon(): Promise<DefectView[]>
-  listMyCommon(): Promise<DefectView[]>
+  /** 내가 올린 시설 글과 타입 글 */
+  listMyPosts(): Promise<DefectView[]>
+  /** 우리 집과 같은 평면 타입의 승인된 글 */
+  listType(): Promise<DefectView[]>
+  createType(input: DefectInput): Promise<string>
+  markSame(id: string, hasSame: boolean): Promise<void>
   createCommon(input: DefectInput): Promise<string>
   getDefect(id: string): Promise<DefectView>
   updateDefect(id: string, input: DefectInput): Promise<void>
@@ -52,6 +57,7 @@ export type Api = {
   adminRestoreMember(uid: string): Promise<void>
   adminMoveOutMember(uid: string, reason: string): Promise<void>
   adminDefects(): Promise<DefectView[]>
+  /** 시설 글과 타입 글 */
   adminCommon(): Promise<DefectView[]>
   adminReviewCommon(id: string, version: number, isApproved: boolean, reason: string): Promise<void>
   adminUnits(): Promise<Unit[]>

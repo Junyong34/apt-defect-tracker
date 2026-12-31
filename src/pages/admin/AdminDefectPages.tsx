@@ -57,7 +57,7 @@ export function AdminCommonPage() {
   const query = useQuery('admin-common', (api) => api.adminCommon())
   const [tab, setTab] = useState('pending')
   return (
-    <Page title="공용부 하자" width="full">
+    <Page title="공용부 하자" description="아파트 시설 글과 같은 타입끼리 나누는 글을 함께 승인합니다." width="full">
       <QueryView query={query}>
         {(defects) => {
           const waiting = defects.filter((d) => d.review === 'pending')
@@ -84,7 +84,7 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
   const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null)
   const defect = query.data
 
-  if (query.error?.code === 'not_found' || (defect && defect.scope !== scope)) return <NotFoundPage />
+  if (query.error?.code === 'not_found' || (defect && (defect.scope === 'unit') !== (scope === 'unit'))) return <NotFoundPage />
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     setDialog(null)
@@ -124,8 +124,8 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
         <AlertDialog
           isOpen
           onOpenChange={() => setDialog(null)}
-          title="모든 입주민에게 공개할까요?"
-          description="사진에 얼굴이나 차량 번호가 보이지 않는지 확인해 주세요. 작성자는 '입주민'으로만 표시됩니다."
+          title={defect.planType ? `${defect.planType} 입주민에게 공개할까요?` : '모든 입주민에게 공개할까요?'}
+          description={`${defect.planType ? '집 안 사진입니다. 얼굴, 가족사진, 우편물, 동·호수가' : '사진에 얼굴이나 차량 번호가'} 보이지 않는지 확인해 주세요. 작성자는 '입주민'으로만 표시됩니다.`}
           cancelLabel="취소"
           actionLabel="승인하고 공개"
           actionVariant="primary"

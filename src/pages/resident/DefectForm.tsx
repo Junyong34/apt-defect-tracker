@@ -103,7 +103,7 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
   const [attempted, setAttempted] = useState(-1)
   const [isSaving, setIsSaving] = useState(false)
   const update = (change: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...change }))
-  const isUnit = scope === 'unit'
+  const isUnit = scope !== 'common'
 
   const errors = [
     { space: draft.space ? '' : isUnit ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '장소를 골라 주세요.' },
@@ -265,8 +265,12 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
       {step === 2 && (
         <VStack gap={4}>
           <VStack gap={1}>
-            <Heading level={2}>사진을 두 장 찍어 주세요</Heading>
-            <Text color="secondary">멀리서 한 장, 가까이서 한 장이면 관리센터가 위치와 상태를 모두 알 수 있습니다. 나중에 추가해도 됩니다.</Text>
+            <Heading level={2}>{scope === 'type' ? '하자 사진을 골라 주세요' : '사진을 두 장 찍어 주세요'}</Heading>
+            <Text color="secondary">
+              {scope === 'type'
+                ? '이웃이 보는 사진입니다. 가족사진, 우편물, 동·호수가 보이지 않게 찍어 주세요. 사진 없이 올려도 됩니다.'
+                : '멀리서 한 장, 가까이서 한 장이면 관리센터가 위치와 상태를 모두 알 수 있습니다. 나중에 추가해도 됩니다.'}
+            </Text>
           </VStack>
           <Grid columns={{ minWidth: 260, max: 2 }} gap={4}>
             <PhotoInput
@@ -291,7 +295,11 @@ export function DefectForm({ scope, plan, mirrored, initial, submitLabel, onSubm
         <VStack gap={4}>
           <VStack gap={1}>
             <Heading level={2}>{defectTitle({ space: draft.space, part: draft.part, symptom: draft.symptom })}</Heading>
-            {!isUnit && <Text color="secondary">관리자가 승인하면 모든 입주민에게 공개됩니다. 작성자는 '입주민'으로만 보입니다.</Text>}
+            {scope !== 'unit' && (
+              <Text color="secondary">
+                관리자가 승인하면 {scope === 'type' ? '같은 타입 입주민' : '모든 입주민'}에게 공개됩니다. 작성자는 '입주민'으로만 보입니다.
+              </Text>
+            )}
           </VStack>
           <MetadataList>
             {!isUnit && <MetadataListItem label="자세한 위치">{draft.placeDetail || '-'}</MetadataListItem>}

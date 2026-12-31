@@ -25,7 +25,8 @@ export const COMMON_PLACES = ['주차장', '엘리베이터', '계단·복도', 
 
 export type Status = 'open' | 'doing' | 'done'
 export type Review = 'pending' | 'approved' | 'rejected'
-export type Scope = 'unit' | 'common'
+/** unit: 세대 안, common: 아파트 시설, type: 같은 평면 타입끼리 나누는 세대 안 하자 */
+export type Scope = 'unit' | 'common' | 'type'
 
 /** 사진과 도면 위의 위치. 크기와 무관하게 0~1 비율로 저장한다. */
 export type Point = { x: number; y: number }
@@ -49,12 +50,17 @@ export type DefectInput = {
 export type Defect = DefectInput & {
   id: string
   scope: Scope
-  /** 호수마다(공용부는 전체에서) 1번부터 붙고 바뀌지 않는다. */
+  /** 호수마다(시설은 전체, 타입 글은 타입마다) 1번부터 붙고 바뀌지 않는다. */
   no: number
+  /** 타입 글에서는 글쓴이의 호수. 같은 집을 두 번 세지 않는 데만 쓰고 화면에는 내려보내지 않는다. */
   unitId: string | null
   authorUid: string
+  /** 타입 글을 볼 수 있는 평면 타입. 나머지는 null */
+  planType: PlanType | null
+  /** 같은 하자가 있다고 표시한 호수. 화면에는 세대 수만 내려보낸다. */
+  sameUnitIds: string[]
   status: Status
-  /** 공용부 글만 승인이 필요하다. 세대 글은 null */
+  /** 시설과 타입 글만 승인이 필요하다. 세대 글은 null */
   review: Review | null
   reviewReason: string
   version: number
@@ -67,11 +73,15 @@ export type UnitLabel = { dong: number; ho: number }
 export type Unit = UnitLabel & { id: string; planType: PlanType | null; mirrored: boolean }
 
 /** 화면으로 내려가는 하자. 작성자 계정 정보는 담지 않는다. */
-export type DefectView = Omit<Defect, 'authorUid' | 'unitId'> & {
+export type DefectView = Omit<Defect, 'authorUid' | 'unitId' | 'sameUnitIds'> & {
   unit: Unit | null
   isMine: boolean
   canEdit: boolean
   canSetStatus: boolean
+  /** 같은 하자가 있는 세대 수(글쓴이 포함). 타입 글이 아니면 0 */
+  households: number
+  isMarkedSame: boolean
+  canMarkSame: boolean
 }
 
 export type Approval = 'pending' | 'approved' | 'rejected' | 'suspended'

@@ -15,6 +15,8 @@ export const paths = {
   common: '/common',
   commonNew: '/common/new',
   commonMine: '/common/mine',
+  commonType: '/common/type',
+  commonTypeNew: '/common/type/new',
   commonDefect: (id = ':id') => `/common/${id}`,
   commonEdit: (id = ':id') => `/common/${id}/edit`,
   report: '/report',

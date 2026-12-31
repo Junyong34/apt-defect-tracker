@@ -16,6 +16,15 @@ export function StatusLabel({ status }: { status: Status }) {
   )
 }
 
+/** 타입 글에는 처리 상태 대신 같은 하자가 있는 세대 수를 보여준다. */
+export function HouseholdCount({ count }: { count: number }) {
+  return (
+    <Text weight="semibold" color="accent" textWrap="nowrap">
+      {count}세대에 있음
+    </Text>
+  )
+}
+
 export function ReviewBadge({ review }: { review: Review }) {
   const variant = { pending: 'warning', approved: 'success', rejected: 'error' } as const
   return <Badge variant={variant[review]} label={reviewLabel[review]} />

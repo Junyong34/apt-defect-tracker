@@ -8,13 +8,20 @@ import { useQuery } from '../api/context'
 import { photoKindLabel, shortDate, unitName } from '../domain/format'
 import type { DefectView } from '../domain/types'
 import { FloorPlan } from './FloorPlan'
-import { StatusLabel } from './labels'
+import { HouseholdCount, StatusLabel } from './labels'
 import { Photo } from './Photo'
 
 /** 입주민과 관리자가 함께 쓰는 하자 내용. 버튼은 각 화면이 붙인다. */
 export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUnit?: boolean }) {
-  const planType = defect.unit?.planType
-  const { data: plan } = useQuery(`plan-${planType}`, async (api) => (planType ? api.floorplan(planType) : null))
+  const isType = defect.scope === 'type'
+  const planType = defect.unit?.planType ?? defect.planType
+  const { data } = useQuery(`plan-${planType}-${isType}`, async (api) => {
+    if (!planType) return null
+    // 타입 글의 위치는 보는 사람 집의 방향에 맞춰 뒤집는다.
+    const [plan, me] = await Promise.all([api.floorplan(planType), isType ? api.me() : null])
+    return { plan, mirrored: me?.unit?.mirrored ?? false }
+  })
+  const plan = data?.plan
 
   return (
     <VStack gap={5}>
@@ -37,17 +44,24 @@ export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUni
         <VStack gap={4}>
           <Text type="large">{defect.note || '설명이 없습니다.'}</Text>
           <MetadataList>
-            <MetadataListItem label="처리 상태">
-              <StatusLabel status={defect.status} />
-            </MetadataListItem>
+            {isType ? (
+              <MetadataListItem label="같은 하자">
+                <HouseholdCount count={defect.households} />
+              </MetadataListItem>
+            ) : (
+              <MetadataListItem label="처리 상태">
+                <StatusLabel status={defect.status} />
+              </MetadataListItem>
+            )}
+            {isType && <MetadataListItem label="공개 범위">{defect.planType} 입주민</MetadataListItem>}
             {showUnit && defect.unit && <MetadataListItem label="동·호수">{unitName(defect.unit)}</MetadataListItem>}
             {defect.scope === 'common' && <MetadataListItem label="자세한 위치">{defect.placeDetail || '-'}</MetadataListItem>}
-            {defect.scope === 'common' && <MetadataListItem label="작성자">{defect.isMine ? '나' : '입주민'}</MetadataListItem>}
+            {defect.scope !== 'unit' && <MetadataListItem label="작성자">{defect.isMine ? '나' : '입주민'}</MetadataListItem>}
             <MetadataListItem label="공종">{defect.trade || '잘 모름'}</MetadataListItem>
             <MetadataListItem label="발견일">{shortDate(defect.foundOn)}</MetadataListItem>
             <MetadataListItem label="등록일">{shortDate(defect.createdOn)}</MetadataListItem>
             <MetadataListItem label="수정일">{shortDate(defect.updatedOn)}</MetadataListItem>
-            <MetadataListItem label="완료일">{shortDate(defect.doneOn)}</MetadataListItem>
+            {!isType && <MetadataListItem label="완료일">{shortDate(defect.doneOn)}</MetadataListItem>}
           </MetadataList>
         </VStack>
       </Grid>
@@ -58,7 +72,7 @@ export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUni
             <Card padding={0}>
               <FloorPlan
                 plan={plan}
-                mirrored={defect.unit?.mirrored ?? false}
+                mirrored={defect.unit?.mirrored ?? data?.mirrored ?? false}
                 label={`도면에 표시한 위치: ${defect.space}`}
                 selectedRoom={defect.space}
                 pins={[{ id: defect.id, no: defect.no, status: defect.status, at: defect.pin, label: defect.space }]}

@@ -1,8 +1,8 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, Me, MemberRow } from '../api/types'
 import { todayInSeoul, unitName } from '../domain/format'
-import { canEdit, canRead, canSetStatus, meetsLevel, type Level } from '../domain/policy'
-import { PLAN_TYPES, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status } from '../domain/types'
+import { canEdit, canMarkSame, canRead, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
+import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, parseDefectInput, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
 import { demoFloorplan } from './floorplans'
@@ -32,26 +32,32 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
 
   const toMe = ({ unitId, ...member }: Member): Me => ({ ...member, unit: unitOf(unitId) })
 
-  const toView = (actor: Member, { authorUid, unitId, ...defect }: Defect): DefectView => {
+  const asActor = (member: Member): Actor => ({ ...member, planType: unitOf(member.unitId)?.planType ?? null })
+
+  const toView = (member: Member, { authorUid, unitId, sameUnitIds, ...defect }: Defect): DefectView => {
+    const actor = asActor(member)
     const target = { ...defect, authorUid, unitId }
     return {
       ...structuredClone(defect),
-      unit: unitOf(unitId),
+      unit: defect.scope === 'unit' ? unitOf(unitId) : null,
       isMine: authorUid === actor.uid,
       canEdit: canEdit(actor, target),
       canSetStatus: canSetStatus(actor, target),
+      households: defect.scope === 'type' ? new Set([unitId, ...sameUnitIds]).size : 0,
+      isMarkedSame: actor.unitId !== null && sameUnitIds.includes(actor.unitId),
+      canMarkSame: canMarkSame(actor, target),
     }
   }
 
   const readable = (actor: Member, id: string): Defect => {
     const defect = db.defects.find((d) => d.id === id)
-    if (!defect || !canRead(actor, defect)) throw notFound()
+    if (!defect || !canRead(asActor(actor), defect)) throw notFound()
     return defect
   }
 
   const list = (actor: Member, matches: (defect: Defect) => boolean) =>
     db.defects
-      .filter((defect) => canRead(actor, defect) && matches(defect))
+      .filter((defect) => canRead(asActor(actor), defect) && matches(defect))
       .sort((a, b) => b.createdOn.localeCompare(a.createdOn) || b.no - a.no)
       .map((defect) => toView(actor, defect))
 
@@ -66,28 +72,32 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     for (const photo of stored) photo!.defectId = defectId
   }
 
-  const spacesOf = (unitId: string | null) => {
-    const planType = unitOf(unitId)?.planType
+  const spacesOf = (planType: PlanType | null | undefined) => {
     return (planType && demoFloorplan(planType)?.rooms.map((room) => room.name)) || []
   }
 
   const create = (actor: Member, scope: Scope, raw: unknown): string => {
-    const unitId = scope === 'unit' ? actor.unitId : null
-    if (scope === 'unit' && !unitId) throw new ApiError('forbidden', '연결된 호수가 없습니다.')
+    const unitId = scope === 'common' ? null : actor.unitId
+    if (scope !== 'common' && !unitId) throw new ApiError('forbidden', '연결된 호수가 없습니다.')
+    const unitType = unitOf(unitId)?.planType ?? null
+    const planType = scope === 'type' ? unitType : null
+    if (scope === 'type' && !planType) throw new ApiError('forbidden', '평면 타입이 확인된 뒤에 올릴 수 있습니다.')
     const today = todayInSeoul()
-    const input = parseDefectInput(raw, scope, spacesOf(unitId), today)
+    const input = parseDefectInput(raw, scope, spacesOf(unitType), today)
     const id = newId()
     attachPhotos(actor, id, input.photos)
-    const siblings = db.defects.filter((d) => d.scope === scope && d.unitId === unitId)
+    const siblings = db.defects.filter((d) => d.scope === scope && (scope === 'type' ? d.planType === planType : d.unitId === unitId))
     db.defects.push({
       ...input,
       id,
       scope,
       unitId,
+      planType,
+      sameUnitIds: [],
       no: Math.max(0, ...siblings.map((d) => d.no)) + 1,
       authorUid: actor.uid,
       status: 'open',
-      review: scope === 'common' ? 'pending' : null,
+      review: scope === 'unit' ? null : 'pending',
       reviewReason: '',
       version: 1,
       createdOn: today,
@@ -152,9 +162,27 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'resident',
       run: async (actor) => list(actor, (d) => d.scope === 'common' && d.review === 'approved'),
     },
-    listMyCommon: {
+    listMyPosts: {
       needs: 'resident',
-      run: async (actor) => list(actor, (d) => d.scope === 'common' && d.authorUid === actor.uid),
+      run: async (actor) => list(actor, (d) => d.scope !== 'unit' && d.authorUid === actor.uid),
+    },
+    listType: {
+      needs: 'resident',
+      run: async (actor) => {
+        const { planType } = asActor(actor)
+        return list(actor, (d) => d.scope === 'type' && d.review === 'approved' && planType !== null && d.planType === planType)
+      },
+    },
+    createType: { needs: 'resident', run: async (actor, input) => create(actor, 'type', input) },
+    markSame: {
+      needs: 'resident',
+      run: async (actor, id, hasSame) => {
+        const defect = readable(actor, id)
+        if (!canMarkSame(asActor(actor), defect)) throw notFound()
+        // 사람이 아니라 호수로 세어, 부부가 각자 눌러도 한 세대다.
+        const others = defect.sameUnitIds.filter((unitId) => unitId !== actor.unitId)
+        defect.sameUnitIds = hasSame === true ? [...others, actor.unitId!] : others
+      },
     },
     createCommon: { needs: 'resident', run: async (actor, input) => create(actor, 'common', input) },
     getDefect: { needs: 'resident', run: async (actor, id) => toView(actor, readable(actor, id)) },
@@ -162,19 +190,20 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       needs: 'resident',
       run: async (actor, id, raw) => {
         const defect = readable(actor, id)
-        if (!canEdit(actor, defect)) throw notFound()
-        const input = parseDefectInput(raw, defect.scope, spacesOf(defect.unitId), todayInSeoul())
+        if (!canEdit(asActor(actor), defect)) throw notFound()
+        const input = parseDefectInput(raw, defect.scope, spacesOf(defect.planType ?? unitOf(defect.unitId)?.planType), todayInSeoul())
         attachPhotos(actor, id, input.photos)
         Object.assign(defect, input, { updatedOn: todayInSeoul(), version: defect.version + 1 })
         // 공개된 글의 내용을 바꿔치기하지 못하게 다시 승인받는다.
-        if (defect.scope === 'common') Object.assign(defect, { review: 'pending', reviewReason: '' })
+        // 다른 세대가 동의한 것은 고치기 전 내용이므로 함께 지운다.
+        if (defect.scope !== 'unit') Object.assign(defect, { review: 'pending', reviewReason: '', sameUnitIds: [] })
       },
     },
     setDefectStatus: {
       needs: 'resident',
       run: async (actor, id, status, donePhotoId) => {
         const defect = readable(actor, id)
-        if (!canSetStatus(actor, defect)) throw notFound()
+        if (!canSetStatus(asActor(actor), defect)) throw notFound()
         if (!['open', 'doing', 'done'].includes(status)) throw new ApiError('invalid', '처리 상태가 올바르지 않습니다.')
         if (donePhotoId !== undefined) {
           if (defect.photos.some((photo) => photo.id === donePhotoId)) throw new ApiError('invalid', '이미 붙어 있는 사진입니다.')
@@ -203,7 +232,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async (actor, id) => {
         const photo = db.photos.find((p) => p.id === id)
         const defect = db.defects.find((d) => d.id === photo?.defectId)
-        const isAllowed = photo && (defect ? canRead(actor, defect) : photo.ownerUid === actor.uid)
+        const isAllowed = photo && (defect ? canRead(asActor(actor), defect) : photo.ownerUid === actor.uid)
         if (!isAllowed) throw new ApiError('not_found', '없는 사진입니다.')
         return photo.url
       },
@@ -294,16 +323,16 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       },
     },
     adminDefects: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
-    adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'common') },
+    adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope !== 'unit') },
     adminReviewCommon: {
       needs: 'admin',
       run: async (actor, id, version, isApproved, rawReason) => {
         const defect = readable(actor, id)
-        if (defect.scope !== 'common') throw notFound()
+        if (defect.scope === 'unit') throw notFound()
         if (defect.version !== version) throw new ApiError('conflict', '검토하는 사이 글이 바뀌었습니다. 새 내용을 다시 확인해 주세요.')
         const reason = isApproved ? '' : requireReason(rawReason)
         Object.assign(defect, { review: isApproved ? 'approved' : 'rejected', reviewReason: reason })
-        log(actor, isApproved ? '공용부 글 승인' : '공용부 글 반려', `공용부 ${defect.no}번`, reason)
+        log(actor, isApproved ? '공용부 글 승인' : '공용부 글 반려', `${defect.planType ? `${defect.planType} 타입` : '공용부'} ${defect.no}번`, reason)
       },
     },
     adminUnits: { needs: 'admin', run: async () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho) },

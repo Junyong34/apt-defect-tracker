@@ -19,6 +19,7 @@ export const demoUids = {
   pending: 'u-pending',
   rejected: 'u-rejected',
   suspended: 'u-suspended',
+  otherType: 'u-d',
   admin: 'u-admin',
 } as const
 
@@ -29,6 +30,7 @@ export function createDemoDb(): DemoDb {
     { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false },
     { id: 'unit-2', dong: 101, ho: 1204, planType: '74A', mirrored: true },
     { id: 'unit-3', dong: 102, ho: 705, planType: '74A', mirrored: false },
+    { id: 'unit-5', dong: 104, ho: 502, planType: '59A', mirrored: false },
     { id: 'unit-4', dong: 103, ho: 302, planType: null, mirrored: false },
   ]
 
@@ -51,6 +53,7 @@ export function createDemoDb(): DemoDb {
     member(demoUids.spouseA, '이바다', { unitId: 'unit-1', relation: '배우자', requestedOn: '2026-12-05' }),
     member(demoUids.residentB, '박도윤', { unitId: 'unit-2', requestedOn: '2026-12-08' }),
     member('u-c', '송은채', { unitId: 'unit-3', relation: '세입자', requestedOn: '2026-12-11' }),
+    member(demoUids.otherType, '오세린', { unitId: 'unit-5', requestedOn: '2026-12-12' }),
     member(demoUids.pending, '최서연', {
       approval: 'pending',
       requestedOn: '2026-12-29',
@@ -88,7 +91,7 @@ export function createDemoDb(): DemoDb {
   type Seed = [space: string, part: Part, symptom: Symptom, trade: string, note: string, dates: [string, string, string?], pin?: [number, number], extra?: Partial<Defect>]
   const add = (scope: Defect['scope'], unitId: string | null, authorUid: string, no: number, seed: Seed) => {
     const [space, part, symptom, trade, note, [createdOn, updatedOn, doneOn], pin, extra] = seed
-    const id = `${scope === 'unit' ? unitId : 'common'}-${no}`
+    const id = `${scope === 'unit' ? unitId : scope === 'type' ? `type-${extra?.planType}` : 'common'}-${no}`
     const kinds: PhotoKind[] = doneOn ? ['far', 'near', 'done'] : ['far', 'near']
     const photos: DefectInput['photos'] = kinds.map((kind) => ({
       id: `photo-${id}-${kind}`,
@@ -104,6 +107,8 @@ export function createDemoDb(): DemoDb {
       no,
       unitId,
       authorUid,
+      planType: null,
+      sameUnitIds: [],
       space,
       placeDetail: '',
       part,
@@ -114,7 +119,7 @@ export function createDemoDb(): DemoDb {
       pin: pin ? pinIn(space, ...pin) : null,
       photos,
       status: doneOn ? 'done' : 'open',
-      review: scope === 'common' ? 'approved' : null,
+      review: scope === 'unit' ? null : 'approved',
       reviewReason: '',
       version: 1,
       createdOn,
@@ -155,6 +160,18 @@ export function createDemoDb(): DemoDb {
     seed[7] = { ...seed[7], placeDetail }
     add('common', null, uid, i + 1, seed)
   })
+
+  // 세대 수를 보여주려고 없는 호수 id도 섞었다.
+  const others = (count: number) => Array.from({ length: count }, (_, i) => `sample-${i}`)
+  const type = (unitId: string, uid: string, no: number, seed: Seed, extra: Partial<Defect> = {}) => {
+    seed[7] = { planType: '74A', ...extra }
+    add('type', unitId, uid, no, seed)
+  }
+  type('unit-2', demoUids.residentB, 1, ['거실', '벽', '들뜸', '도배', '창가 쪽 벽지 이음매가 떠요. 다른 집도 그런가요?', ['2026-12-11', '2026-12-11'], [0.88, 0.8]], { sameUnitIds: ['unit-3', ...others(5)] })
+  type('unit-3', 'u-c', 2, ['발코니(주방)', '천장', '누수', '', '비 온 다음 날 천장 모서리가 젖어 있어요', ['2026-12-22', '2026-12-22'], [0.6, 0.25]], { sameUnitIds: others(2) })
+  type('unit-1', demoUids.residentA, 3, ['욕실1', '바닥', '틈·단차', '줄눈', '세면대 아래에 물이 고여요', ['2026-12-14', '2026-12-14'], [0.5, 0.5]], { sameUnitIds: others(3) })
+  type('unit-3', 'u-c', 4, ['침실1', '창', '작동 불량', '창호', '창문 손잡이가 끝까지 안 돌아가요', ['2026-12-30', '2026-12-30'], [0.35, 0.9]], { review: 'pending' })
+  type('unit-5', demoUids.otherType, 1, ['거실', '바닥', '찍힘', '마루', '입주 전부터 마루가 찍혀 있어요', ['2026-12-15', '2026-12-15']], { planType: '59A' })
 
   db.logs = [
     { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '가입 반려', target: '정우진 (105동 1101호)', reason: '입주자 명부에서 이름을 찾지 못함' },

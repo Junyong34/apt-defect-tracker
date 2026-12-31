@@ -30,7 +30,7 @@ const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1
 
 const residentPaths = [
   paths.home, paths.defects, paths.defectNew, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
-  paths.commonNew, paths.commonMine, paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
+  paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
 ]
 const adminPaths = [
   paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminDefects, paths.adminDefect('unit-1-1'),
@@ -65,12 +65,12 @@ it.each(adminPaths)('입주민이 %s을(를) 열면 없는 주소와 같은 화�
   expect(missing.container.innerHTML).toBe(shown)
 })
 
-it.each([paths.defect('unit-2-1'), paths.defectEdit('unit-2-1'), paths.commonDefect('common-5'), paths.commonEdit('common-5'), paths.defect('nope')])(
+it.each([paths.defect('unit-2-1'), paths.defectEdit('unit-2-1'), paths.commonDefect('common-5'), paths.commonEdit('common-5'), paths.commonDefect('type-59A-1'), paths.commonDefect('type-74A-4'), paths.commonEdit('type-74A-1'), paths.defect('nope')])(
   '남의 글 %s은(는) 내용 없이 없는 글로 보인다',
   async (path) => {
     open(path, demoUids.residentA)
     expect(await screen.findByRole('heading', { name: /없는 글입니다|찾을 수 없습니다/ }, { timeout: 4000 })).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/소파 자리|외벽 타일/)
+    expect(document.body.textContent).not.toMatch(/소파 자리|외벽 타일|마루가 찍혀|손잡이가 끝까지|다른 집도/)
   },
 )
 

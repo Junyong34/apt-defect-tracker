@@ -10,9 +10,9 @@ import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PageLoading } from '../pages/PageLoading'
 import { UnitReportPage } from '../pages/report/ReportPage'
-import { CommonPage, MyCommonPage } from '../pages/resident/CommonPages'
+import { CommonPage, MyPostsPage, TypePage } from '../pages/resident/CommonPages'
 import { CommonDefectPage, UnitDefectPage } from '../pages/resident/DefectDetailPages'
-import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
+import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewTypeDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
 import { DefectsPage } from '../pages/resident/DefectsPage'
 import { FloorplanPage } from '../pages/resident/FloorplanPage'
 import { MePage } from '../pages/resident/MePage'
@@ -46,7 +46,9 @@ export const routes: RouteObject[] = [
           { path: paths.floorplan, Component: FloorplanPage },
           { path: paths.common, Component: CommonPage },
           { path: paths.commonNew, Component: NewCommonDefectPage },
-          { path: paths.commonMine, Component: MyCommonPage },
+          { path: paths.commonMine, Component: MyPostsPage },
+          { path: paths.commonType, Component: TypePage },
+          { path: paths.commonTypeNew, Component: NewTypeDefectPage },
           { path: paths.commonDefect(), Component: CommonDefectPage },
           { path: paths.commonEdit(), Component: EditCommonDefectPage },
           { path: paths.me, Component: MePage },

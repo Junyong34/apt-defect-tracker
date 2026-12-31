@@ -5,7 +5,7 @@ import { Text } from '@astryxdesign/core/Text'
 import type { ReactNode } from 'react'
 import { defectTitle, shortDate } from '../domain/format'
 import type { DefectView } from '../domain/types'
-import { ReviewBadge, StatusLabel } from './labels'
+import { HouseholdCount, ReviewBadge, StatusLabel } from './labels'
 import { Photo } from './Photo'
 
 type Props = {
@@ -44,12 +44,15 @@ export function DefectList({ defects, hrefOf, emptyTitle, emptyDescription, empt
             }
             description={
               <VStack gap={1}>
+                {showReview && <Text type="supporting">{defect.planType ? `${defect.planType} 타입` : '아파트 시설'}</Text>}
                 <Text color="secondary" maxLines={2} hasTruncateTooltip={false}>
                   {defect.placeDetail ? `${defect.placeDetail} · ${defect.note}` : defect.note}
                 </Text>
                 <HStack gap={3} vAlign="center" wrap="wrap">
                   {showReview && defect.review !== 'approved' && defect.review ? (
                     <ReviewBadge review={defect.review} />
+                  ) : defect.scope === 'type' ? (
+                    <HouseholdCount count={defect.households} />
                   ) : (
                     <StatusLabel status={defect.status} />
                   )}

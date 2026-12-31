@@ -3,14 +3,14 @@ import type { Level } from '../domain/policy'
 import type { DefectInput, UnitRequest } from '../domain/types'
 import type { Api } from './types'
 
-/** 시험에 쓰는 사람. A와 A의 배우자는 같은 호수, B는 다른 호수다. */
-export type Who = 'signedOut' | 'unverified' | 'pending' | 'rejected' | 'suspended' | 'suspendedAdmin' | 'residentA' | 'spouseA' | 'residentB' | 'admin'
+/** 시험에 쓰는 사람. A와 A의 배우자는 같은 호수, B는 타입이 같은 다른 호수, otherType은 평면 타입이 다르다. */
+export type Who = 'signedOut' | 'unverified' | 'pending' | 'rejected' | 'suspended' | 'suspendedAdmin' | 'residentA' | 'spouseA' | 'residentB' | 'otherType' | 'admin'
 
 export type World = {
   as: (who: Who) => Api
   uid: Record<Who, string>
   /** 준비된 자료의 id. common 글은 모두 A가 썼다. */
-  ids: { defectA: string; defectB: string; photoA: string; photoB: string; commonApproved: string; commonPending: string; commonRejected: string; pendingPhoto: string; unitA: string }
+  ids: { defectA: string; defectB: string; photoA: string; photoB: string; commonApproved: string; commonPending: string; commonRejected: string; pendingPhoto: string; unitA: string; typeByB: string; typePhoto: string; typePending: string }
 }
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
@@ -42,7 +42,10 @@ const rules: { [K in keyof Api]: Rule } = {
   listDefects: { needs: 'resident', call: (api) => api.listDefects() },
   createDefect: { needs: 'resident', call: (api) => api.createDefect(input()) },
   listCommon: { needs: 'resident', call: (api) => api.listCommon() },
-  listMyCommon: { needs: 'resident', call: (api) => api.listMyCommon() },
+  listMyPosts: { needs: 'resident', call: (api) => api.listMyPosts() },
+  listType: { needs: 'resident', call: (api) => api.listType() },
+  createType: { needs: 'resident', call: (api) => api.createType(input()) },
+  markSame: { needs: 'resident', call: (api, { ids }) => api.markSame(ids.typeByB, true) },
   createCommon: { needs: 'resident', call: (api) => api.createCommon(commonInput()) },
   getDefect: { needs: 'resident', call: (api, { ids }) => api.getDefect(ids.commonApproved) },
   updateDefect: { needs: 'resident', call: (api, { ids }) => api.updateDefect(ids.defectA, input()) },
@@ -211,6 +214,60 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         const seen = JSON.stringify([await b.getDefect(world.ids.commonApproved), await b.listCommon()])
         for (const secret of [world.uid.residentA, email, name]) expect(seen).not.toContain(secret)
         expect((await b.listCommon()).every((d) => d.unit === null)).toBe(true)
+      })
+    })
+
+    describe('타입 글', () => {
+      it('다른 타입 입주민은 글, 목록, 사진 모두 보지 못한다', async () => {
+        const other = world.as('otherType')
+        await expect(a.photoUrl(world.ids.typePhoto)).resolves.toBeTruthy()
+        expect((await a.listType()).map((d) => d.id)).toContain(world.ids.typeByB)
+        await expect(other.getDefect(world.ids.typeByB)).rejects.toEqual(code('not_found'))
+        await expect(other.photoUrl(world.ids.typePhoto)).rejects.toEqual(code('not_found'))
+        await expect(other.markSame(world.ids.typeByB, true)).rejects.toEqual(code('not_found'))
+        expect((await other.listType()).map((d) => d.id)).not.toContain(world.ids.typeByB)
+      })
+      it('타입을 끼워 넣거나 새 타입을 신청해도 우리 집 타입으로만 보고 쓴다', async () => {
+        const other = world.as('otherType')
+        await other.requestUnit(request)
+        await other.setMyPlan({ planType: '74A', mirrored: false })
+        await expect(other.getDefect(world.ids.typeByB)).rejects.toEqual(code('not_found'))
+        const id = await a.createType(input({ planType: '59A', sameUnitIds: ['x', 'y'], review: 'approved' }))
+        await expect(a.getDefect(id)).resolves.toMatchObject({ planType: '74A', households: 1, review: 'pending' })
+      })
+      it('승인 전에는 같은 타입 이웃과 가족도 보지 못한다', async () => {
+        for (const who of ['residentA', 'residentB', 'spouseA'] as const) {
+          await expect(world.as(who).getDefect(world.ids.typePending)).rejects.toEqual(code('not_found'))
+          await expect(world.as(who).markSame(world.ids.typePending, true)).rejects.toEqual(code('not_found'))
+        }
+      })
+      it('글쓴이와 동의한 집의 호수를 알리지 않는다', async () => {
+        await a.markSame(world.ids.typeByB, true)
+        const { unit: unitB, name, email } = await b.me()
+        const seen = JSON.stringify([await a.getDefect(world.ids.typeByB), await a.listType(), await b.getDefect(world.ids.typeByB)])
+        for (const secret of [unitB!.id, world.ids.unitA, name, email, world.uid.residentB, 'sameUnitIds']) expect(seen).not.toContain(`"${secret}"`)
+      })
+      it('한 집은 몇 명이 몇 번 눌러도 한 세대로 센다', async () => {
+        const count = async () => (await b.getDefect(world.ids.typeByB)).households
+        const before = await count()
+        await a.markSame(world.ids.typeByB, true)
+        await a.markSame(world.ids.typeByB, true)
+        await world.as('spouseA').markSame(world.ids.typeByB, true)
+        expect(await count()).toBe(before + 1)
+        await a.markSame(world.ids.typeByB, false)
+        expect(await count()).toBe(before)
+      })
+      it('글쓴이 집은 자기 글에 세대 수를 더하지 못한다', async () => {
+        await expect(b.markSame(world.ids.typeByB, true)).rejects.toEqual(code('not_found'))
+      })
+      it('세대 글이나 시설 글에는 표시할 수 없다', async () => {
+        await expect(a.markSame(world.ids.defectA, true)).rejects.toEqual(code('not_found'))
+        await expect(b.markSame(world.ids.commonApproved, true)).rejects.toEqual(code('not_found'))
+      })
+      it('고치면 다시 승인받고, 고치기 전에 받은 동의는 지운다', async () => {
+        await b.updateDefect(world.ids.typeByB, input({ note: '바꿔치기' }))
+        await expect(b.getDefect(world.ids.typeByB)).resolves.toMatchObject({ review: 'pending', households: 1 })
+        await expect(a.getDefect(world.ids.typeByB)).rejects.toEqual(code('not_found'))
       })
     })
 
