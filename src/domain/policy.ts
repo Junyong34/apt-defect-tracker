@@ -64,13 +64,6 @@ export function canDelete(actor: Actor | null, defect: Target): boolean {
   return meetsLevel(actor, 'resident') && defect.deletedOn === null && ownsForDelete(actor, defect)
 }
 
-export const RESTORE_DAYS = 30
-
-/** 되살릴 수 있는 남은 날. 지운 날에는 30, 기간이 끝나면 0 이하다. */
-export const restoreDaysLeft = (deletedOn: string, today: string) =>
-  RESTORE_DAYS - Math.round((Date.parse(today) - Date.parse(deletedOn)) / 86_400_000)
-
-export function canRestore(actor: Actor | null, defect: Target, today: string): boolean {
-  if (!meetsLevel(actor, 'resident') || defect.deletedOn === null) return false
-  return ownsForDelete(actor, defect) && restoreDaysLeft(defect.deletedOn, today) > 0
+export function canRestore(actor: Actor | null, defect: Target): boolean {
+  return meetsLevel(actor, 'resident') && defect.deletedOn !== null && ownsForDelete(actor, defect)
 }

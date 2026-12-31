@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { canDelete, canEdit, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, restoreDaysLeft, type Actor } from './policy'
+import { canDelete, canEdit, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor } from './policy'
 
 const actor = (extra: Partial<Actor> = {}): Actor => ({
   uid: 'me',
@@ -55,7 +55,7 @@ describe('승인된 사람이 아니면 어떤 글도 다루지 못한다', () =
     it.each(names)(`${who} → %s`, (name) => {
       const rules = [canRead, canEdit, canSetStatus, canMarkSame, canDelete].map((rule) => rule(blockedActor, targets[name]))
       expect(rules).toEqual([false, false, false, false, false])
-      expect(canRestore(blockedActor, { ...targets[name], deletedOn: today }, today)).toBe(false)
+      expect(canRestore(blockedActor, { ...targets[name], deletedOn: today })).toBe(false)
     })
     it(`${who}: 입주민, 관리자 단계를 넘지 못한다`, () => {
       expect([meetsLevel(blockedActor, 'resident'), meetsLevel(blockedActor, 'admin')]).toEqual([false, false])
@@ -90,18 +90,11 @@ describe.each<{ who: string; as: Actor; read: TargetName[]; edit: TargetName[]; 
   it.each(names)('지운 뒤 %s: 아무도 보거나 고치지 못하고, 지울 수 있던 사람만 되살린다', (name) => {
     const target = { ...targets[name], deletedOn: today }
     expect([canRead, canEdit, canSetStatus, canMarkSame, canDelete].map((rule) => rule(as, target))).toEqual([false, false, false, false, false])
-    expect(canRestore(as, target, today)).toBe(remove.includes(name))
-    expect(canRestore(as, targets[name], today)).toBe(false)
+    expect(canRestore(as, target)).toBe(remove.includes(name))
+    expect(canRestore(as, targets[name])).toBe(false)
   })
 })
 
 it('입주민은 관리자 단계를 넘지 못한다', () => {
   expect(meetsLevel(actor(), 'admin')).toBe(false)
-})
-
-it('지운 지 30일이 되면 되살릴 수 없다', () => {
-  const deleted = (deletedOn: string) => ({ ...unit('unit-1'), deletedOn })
-  expect(restoreDaysLeft('2026-12-31', today)).toBe(30)
-  expect(canRestore(actor(), deleted('2026-12-02'), today)).toBe(true)
-  expect(canRestore(actor(), deleted('2026-12-01'), today)).toBe(false)
 })

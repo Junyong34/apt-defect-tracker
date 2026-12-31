@@ -67,7 +67,7 @@ export type Defect = DefectInput & {
   createdOn: string
   updatedOn: string
   doneOn: string | null
-  /** 지운 날. 30일 동안만 되살릴 수 있고, 그동안에도 목록, 상세, 사진 어디에도 나오지 않는다. */
+  /** 지운 날. 글과 사진은 실제로 지우지 않고 이 표시만 남긴다. 표시가 있으면 목록, 상세, 사진 어디에도 나오지 않는다. */
   deletedOn: string | null
 }
 

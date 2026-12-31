@@ -82,7 +82,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       const isFresh = photo?.defectId === null && photo.ownerUid === actor.uid
       if (!photo || !(isFresh || photo.defectId === defectId)) throw new ApiError('invalid', '사진이 올바르지 않습니다.')
     }
-    db.photos = db.photos.filter((photo) => photo.defectId !== defectId || stored.includes(photo))
+    // 글에서 뺀 사진도 저장소에는 남긴다. 보여줄지는 photoUrl이 글의 사진 목록으로 정한다.
     for (const photo of stored) photo!.defectId = defectId
   }
 
@@ -236,13 +236,13 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     },
     listDeleted: {
       needs: 'resident',
-      run: async (actor) => db.defects.filter((d) => canRestore(asActor(actor), d, todayInSeoul())).map((d) => toView(actor, d)),
+      run: async (actor) => db.defects.filter((d) => canRestore(asActor(actor), d)).map((d) => toView(actor, d)),
     },
     restoreDefect: {
       needs: 'resident',
       run: async (actor, id) => {
         const defect = db.defects.find((d) => d.id === id)
-        if (!defect || !canRestore(asActor(actor), defect, todayInSeoul())) throw notFound()
+        if (!defect || !canRestore(asActor(actor), defect)) throw notFound()
         defect.deletedOn = null
         log(actor, '글 되살리기', nameOf(defect))
       },
@@ -280,7 +280,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async (actor, id) => {
         const photo = db.photos.find((p) => p.id === id)
         const defect = db.defects.find((d) => d.id === photo?.defectId)
-        const isAllowed = photo && (defect ? canRead(asActor(actor), defect) : photo.ownerUid === actor.uid)
+        const isAllowed = photo && (defect ? canRead(asActor(actor), defect) && defect.photos.some((p) => p.id === id) : photo.ownerUid === actor.uid)
         if (!isAllowed) throw new ApiError('not_found', '없는 사진입니다.')
         return photo.url
       },
