@@ -84,7 +84,6 @@ export function DemoPanel() {
       </HStack>
       <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440}>
         <Layout
-          height="auto"
           header={<DialogHeader title="초안 미리보기" subtitle={`지금 주소 ${pathname}`} onOpenChange={setIsOpen} />}
           content={
             <LayoutContent>

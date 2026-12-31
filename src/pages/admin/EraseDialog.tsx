@@ -50,7 +50,6 @@ export function EraseDialog({ member, onDone, onClose }: { member: MemberRow; on
   return (
     <Dialog isOpen onOpenChange={onClose} purpose="form" width={520}>
       <Layout
-        height="auto"
         header={<DialogHeader title={`${member.name} 님 완전 삭제`} subtitle={[contactOf(member), home && unitName(home)].filter(Boolean).join(' · ')} onOpenChange={onClose} />}
         content={
           <LayoutContent>

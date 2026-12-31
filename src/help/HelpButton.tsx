@@ -21,7 +21,6 @@ export function HelpButton({ title }: { title: string }) {
       {isOpen && (
         <Dialog isOpen onOpenChange={setIsOpen} width={480}>
           <Layout
-            height="auto"
             header={<DialogHeader title="사용법" subtitle={title} onOpenChange={setIsOpen} />}
             content={
               <LayoutContent>

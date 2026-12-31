@@ -18,7 +18,6 @@ export function ReasonDialog({ title, description, actionLabel, actionVariant = 
   return (
     <Dialog isOpen onOpenChange={onClose} purpose="form" width={440}>
       <Layout
-        height="auto"
         header={<DialogHeader title={title} onOpenChange={onClose} />}
         content={
           <LayoutContent>

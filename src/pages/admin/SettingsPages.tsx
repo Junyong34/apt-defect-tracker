@@ -34,7 +34,6 @@ function UnitDialog({ unit, onSave, onClose }: { unit: Unit; onSave: (type: Plan
   return (
     <Dialog isOpen onOpenChange={onClose} purpose="form" width={520}>
       <Layout
-        height="auto"
         header={<DialogHeader title={`${unitName(unit)} 평면`} onOpenChange={onClose} />}
         content={
           <LayoutContent>
@@ -192,7 +191,6 @@ function PlanDialog({ type, onDone, onClose }: { type: PlanType; onDone: () => v
   return (
     <Dialog isOpen onOpenChange={onClose} purpose="form" width={480}>
       <Layout
-        height="auto"
         header={<DialogHeader title={`${type} 도면`} onOpenChange={onClose} />}
         content={
           <LayoutContent>
