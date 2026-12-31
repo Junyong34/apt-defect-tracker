@@ -299,7 +299,8 @@ describe('사진으로 나눠 등록', () => {
     for (const name of ['사진 2', '사진 1', '사진 4']) await pick(name)
     press('3장으로 하자 등록')
     await step('어디에 있는 하자인가요?')
-    expect(screen.getAllByRole('img', { name: '고른 사진' })).toHaveLength(3)
+    // 사진은 제목이 나온 뒤에 따로 불러온다.
+    await waitFor(() => expect(screen.getAllByRole('img', { name: '고른 사진' })).toHaveLength(3))
     fireEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByText(/공간을 골라 주세요/)).toBeTruthy()
     // jsdom에서는 도면을 누른 좌표를 얻을 수 없어 목록에서 고른다.
