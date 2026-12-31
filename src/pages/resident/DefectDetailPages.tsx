@@ -6,7 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { useApi, usePhotosReady, useQuery } from '../../api/context'
+import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
 import { DefectList } from '../../components/DefectList'
@@ -80,7 +80,6 @@ function DetailPage({ scope }: { scope: Scope }) {
   const act = useAction()
   const query = useQuery(`defect-${id}`, (a) => a.getDefect(id))
   const navigate = useNavigate()
-  const photosReady = usePhotosReady()
   const [isDeleting, setIsDeleting] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const defect = query.data
@@ -151,7 +150,7 @@ function DetailPage({ scope }: { scope: Scope }) {
       )}
       {isClosing && defect && (
         <DoneDialog
-          canAddPhoto={photosReady && defect.photos.length < MAX_PHOTOS}
+          canAddPhoto={defect.photos.length < MAX_PHOTOS}
           onDone={(photoId) => change('done', '완료 처리했습니다.', photoId)}
           onClose={() => setIsClosing(false)}
         />

@@ -10,10 +10,6 @@ export const unavailableApi = new Proxy({} as Api, { get: () => notReady })
 export const ApiContext = createContext<Api>(unavailableApi)
 export const useApi = () => use(ApiContext)
 
-/** 사진을 올릴 곳이 있는지. 실제 서버는 R2를 붙이기 전이라 거짓이고, 화면은 사진 단계를 감춘다. */
-export const PhotosReadyContext = createContext(true)
-export const usePhotosReady = () => use(PhotosReadyContext)
-
 export const unavailableAuth: AuthActions = {
   signIn: notReady,
   signUp: notReady,

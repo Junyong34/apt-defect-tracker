@@ -4,7 +4,6 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { ToastViewport } from '@astryxdesign/core/Toast'
-import { PhotosReadyContext } from '../api/context'
 import { DemoProvider } from '../demo/DemoProvider'
 import { createDemoDb, demoUids, type DemoDb } from '../demo/fixtures'
 import { adminGuides } from '../help/adminGuides'
@@ -20,15 +19,13 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { t
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
 afterEach(cleanup)
 
-function open(path: string, viewer: string | null, db: DemoDb = createDemoDb(), photosReady = true) {
+function open(path: string, viewer: string | null, db: DemoDb = createDemoDb()) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const { container } = render(
     <LinkProvider component={Link}>
       <ToastViewport>
         <DemoProvider viewer={viewer} db={db}>
-          <PhotosReadyContext value={photosReady}>
-            <RouterProvider router={router} />
-          </PhotosReadyContext>
+          <RouterProvider router={router} />
         </DemoProvider>
       </ToastViewport>
     </LinkProvider>,
@@ -232,9 +229,9 @@ describe('사진과 도면이 아직 없을 때', () => {
   const step = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name }, { timeout: 4000 })
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
-  it('도면이 없는 타입도 공간을 목록에서 골라, 사진 단계 없이 등록한다', async () => {
+  it('도면이 없는 타입도 공간을 목록에서 골라, 사진 없이 등록한다', async () => {
     const db = createDemoDb()
-    const { router } = open(paths.defectNew, demoUids.otherType, db, false)
+    const { router } = open(paths.defectNew, demoUids.otherType, db)
     await step('어디에 있는 하자인가요?')
     expect(screen.queryByRole('group', { name: /도면/ })).toBeNull()
     press('다음')
@@ -246,19 +243,13 @@ describe('사진과 도면이 아직 없을 때', () => {
     press('벽')
     press('균열')
     press('다음')
+    await step(/사진/)
+    press('다음')
     await step('팬트리 벽 균열')
     press('등록하기')
     await waitFor(() => expect(db.defects.at(-1)).toMatchObject({ space: '팬트리', unitId: 'unit-5', photos: [], pin: null }))
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.defect(db.defects.at(-1)!.id)))
-    expect(await screen.findByText('사진 기능은 준비 중입니다.')).toBeTruthy()
-  })
-  it('사진으로 등록하는 길을 감추고, 주소로 열면 준비 중이라고 알린다', async () => {
-    open(paths.defects, demoUids.residentA, createDemoDb(), false)
-    await title('우리 집 하자')
-    expect(screen.queryByRole('link', { name: /사진으로 등록/ })).toBeNull()
-    cleanup()
-    open(paths.defectPhotos, demoUids.residentA, createDemoDb(), false)
-    await step('사진 기능을 준비하고 있습니다')
+    expect(await screen.findByText('사진이 없습니다.')).toBeTruthy()
   })
 })
 

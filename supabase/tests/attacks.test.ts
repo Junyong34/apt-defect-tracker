@@ -5,10 +5,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { commonInput, defectRules, input } from '../../src/api/defectContract'
 import { floorplanRules } from '../../src/api/floorplanContract'
 import { code, memberRules, request } from '../../src/api/memberContract'
+import { photoRules } from '../../src/api/photoContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { COMMON_PLACES, PARTS, SYMPTOMS, TRADES, UNIT_SPACES } from '../../src/domain/types'
-import { createWorld, device, local, newAccount, PASSWORD, secret, sql } from './local'
+import { PASSWORD, closeAll, createWorld, device, local, newAccount, secret, sql } from './local'
 
 /** 화면 코드를 거치지 않고 공개 키와 토큰만으로 직접 보내는 요청 */
 const post = async (path: string, token: string | null, body: object = {}, headers: object = {}) => {
@@ -24,7 +25,7 @@ let world: Awaited<ReturnType<typeof createWorld>>
 beforeEach(async () => {
   world = await createWorld()
 })
-afterAll(() => sql.end())
+afterAll(closeAll)
 
 describe('밖에서 부를 수 있는 것', () => {
   const callable = async (role: string) =>
@@ -32,7 +33,10 @@ describe('밖에서 부를 수 있는 것', () => {
   const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 
   it('공개된 함수는 권한 시험이 있는 것뿐이고, 로그인 전에는 호수 조회 하나다', async () => {
-    expect(await callable('authenticated')).toEqual(Object.keys({ ...memberRules, ...defectRules, ...floorplanRules }).map(snake).sort())
+    // 사진을 올리고 여는 두 기능은 Worker를 거치며 함수 셋으로 나뉜다.
+    const { uploadPhoto: _upload, photoUrl: _open, ...waitingRules } = photoRules
+    const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules }).map(snake)
+    expect(await callable('authenticated')).toEqual([...names, 'begin_photo', 'finish_photo', 'open_photo'].sort())
     expect(await callable('anon')).toEqual(['lookup_unit'])
     expect(await callable('service_role')).toEqual([])
   })
@@ -67,13 +71,13 @@ describe('밖에서 부를 수 있는 것', () => {
   })
   it('표와 내부 함수를 직접 부르면 최고 관리자와 비밀 키도 거절된다', async () => {
     for (const client of [device(), world.client('residentA'), world.client('superAdmin'), secret]) {
-      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans']) {
+      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos']) {
         expect((await client.from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).insert({})).error).toBeTruthy()
       }
       expect((await client.schema('auth').from('users').select()).data).toBeNull()
-      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size']) {
+      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos']) {
         expect((await client.rpc(name, {})).error).toBeTruthy()
         expect((await client.schema('private').rpc(name, {})).error).toBeTruthy()
       }
@@ -354,13 +358,6 @@ describe('하자 글', () => {
     }
     expect(await count()).toBe(before)
   })
-  it('사진이 연결되기 전에는 사진이 든 글을 받지 않는다', async () => {
-    const photos = [{ id: 'x', kind: 'far', mark: null }]
-    await expect(world.as('residentA').createDefect(input({ photos }))).rejects.toEqual(code('invalid'))
-    await expect(world.as('residentA').updateDefect(world.ids.defectA, input({ photos }))).rejects.toEqual(code('invalid'))
-    await expect(world.as('residentA').setDefectStatus(world.ids.defectA, 'done', 'x')).rejects.toEqual(code('unavailable'))
-    expect((await rowOf(world.ids.defectA)).status).toBe('open')
-  })
   it('고를 수 있는 공간, 부위, 증상, 공종이 화면과 DB에서 같다', async () => {
     const accepts = async (scope: string, extra: object) =>
       sql`select private.parse_defect(${sql.json(input({ note: 'x', ...extra }) as never)}, ${scope})`.then(() => true, () => false)
@@ -393,7 +390,7 @@ describe('하자 글', () => {
     const { doneOn } = await a.getDefect(id)
     await a.setDefectStatus(id, 'open')
     const changes = (await changesOf(id)).slice(1)
-    expect(changes.map((change) => change.old)).toEqual([{ note: 'residentA의 글' }, { status: 'open', done_on: null }, { status: 'done', done_on: doneOn }])
+    expect(changes.map((change) => change.old)).toEqual([{ note: 'residentA의 글', photos: [{ id: world.ids.photoA, kind: 'far', mark: null }] }, { status: 'open', done_on: null }, { status: 'done', done_on: doneOn }])
     expect(changes.map((change) => change.actor_uid)).toEqual([world.uid.residentA, world.uid.spouseA, world.uid.residentA])
   })
   it('이사한 뒤 들어온 새 가족은 그 집 글을 이어받고, 나간 사람은 자기가 쓴 글도 보지 못한다', async () => {

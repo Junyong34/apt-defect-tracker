@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "wrangler dev --port 8787",
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "build:demo": "vite build --mode demo --base ./ --outDir dist-demo",
@@ -14,7 +15,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:db": "vitest run --config supabase/vitest.config.ts",
-    "deploy": "npm run build && npm run check:dist && wrangler deploy"
+    "deploy": "npm run build && npm run check:dist && node scripts/deploy.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.36",

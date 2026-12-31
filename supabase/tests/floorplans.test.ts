@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeFloorplanContract, planBytes } from '../../src/api/floorplanContract'
-import { createWorld, sql } from './local'
+import { closeAll, createWorld, sql } from './local'
 
 describeFloorplanContract('실제 Supabase', createWorld)
-afterAll(() => sql.end())
+afterAll(closeAll)
 
 describe('도면 그림', () => {
   let world: Awaited<ReturnType<typeof createWorld>>

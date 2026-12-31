@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ApiError } from '../api/ApiError'
-import { ApiContext, AuthContext, PhotosReadyContext, unavailableApi, unavailableAuth } from '../api/context'
+import { ApiContext, AuthContext, unavailableApi, unavailableAuth } from '../api/context'
 import { createSupabaseApi } from '../api/supabaseApi'
 import { createSupabaseAuth } from '../api/supabaseAuth'
 import { supabase } from '../lib/supabase'
@@ -99,9 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <SessionContext value={session}>
       <AuthContext value={auth}>
-        <ApiContext value={api}>
-          <PhotosReadyContext value={false}>{children}</PhotosReadyContext>
-        </ApiContext>
+        <ApiContext value={api}>{children}</ApiContext>
       </AuthContext>
     </SessionContext>
   )

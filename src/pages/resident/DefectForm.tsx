@@ -15,7 +15,6 @@ import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton
 import { useFunnel } from '@use-funnel/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { usePhotosReady } from '../../api/context'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
 import { PickedPhoto } from '../../components/PickedPhoto'
@@ -58,8 +57,8 @@ type Props = {
   onSubmit: (input: DefectInput) => Promise<Destination | null>
 }
 
-const allSteps = ['where', 'what', 'photos', 'check'] as const
-type StepKey = (typeof allSteps)[number]
+const stepKeys = ['where', 'what', 'photos', 'check'] as const
+type StepKey = (typeof stepKeys)[number]
 const stepLabels: Record<StepKey, string> = { where: '위치', what: '내용', photos: '사진', check: '확인' }
 type FunnelSteps = Record<StepKey, { draft?: Draft }>
 const UNKNOWN_TRADE = '잘 모름'
@@ -116,8 +115,6 @@ function Choice<T extends string>({ label, description, options, value, onChange
 export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
-  const photosReady = usePhotosReady()
-  const stepKeys = allSteps.filter((key) => photosReady || key !== 'photos')
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
   const current = stepKeys[step]
   // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
@@ -408,7 +405,7 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
               ))}
             </Grid>
           ) : (
-            <Text color="secondary">{photosReady ? '사진이 없습니다.' : '사진 기능은 준비 중입니다. 준비되면 이 글을 고쳐 사진을 추가할 수 있습니다.'}</Text>
+            <Text color="secondary">사진이 없습니다.</Text>
           )}
         </VStack>
       )}

@@ -4,7 +4,7 @@ import { Grid } from '@astryxdesign/core/Grid'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { usePhotosReady, useQuery } from '../api/context'
+import { useQuery } from '../api/context'
 import { photoKindLabel, shortDate, unitName } from '../domain/format'
 import type { DefectView } from '../domain/types'
 import { FloorPlan } from './FloorPlan'
@@ -22,7 +22,6 @@ export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUni
     return { plan, mirrored: me?.unit?.mirrored ?? false }
   })
   const plan = data?.plan
-  const photosReady = usePhotosReady()
 
   return (
     <VStack gap={5}>
@@ -39,7 +38,7 @@ export function DefectDetail({ defect, showUnit }: { defect: DefectView; showUni
               ))}
             </Grid>
           ) : (
-            <Text color="secondary">{photosReady ? '사진이 없습니다.' : '사진 기능은 준비 중입니다.'}</Text>
+            <Text color="secondary">사진이 없습니다.</Text>
           )}
         </VStack>
         <VStack gap={4}>
