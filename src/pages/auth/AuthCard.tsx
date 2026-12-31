@@ -3,6 +3,7 @@ import { Center } from '@astryxdesign/core/Center'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import type { ReactNode } from 'react'
+import logo from '../../assets/luciant.svg'
 import { HelpButton } from '../../help/HelpButton'
 
 type Props = { title: string; description?: string; footer?: ReactNode; maxWidth?: number; children?: ReactNode }
@@ -11,6 +12,9 @@ export function AuthCard({ title, description, footer, maxWidth = 420, children 
   return (
     <Center role="main" minHeight="100dvh" padding={4}>
       <VStack gap={4} width="100%" maxWidth={maxWidth}>
+        <HStack hAlign="center">
+          <img src={logo} alt="LUCIANT" width={140} />
+        </HStack>
         <Card padding={6}>
           <VStack gap={5}>
             <VStack gap={1}>

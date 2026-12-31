@@ -243,6 +243,13 @@ describe('한도', () => {
     await expect(world.as('residentA').createDefect(input())).resolves.toBeTruthy()
     await expect(world.as('residentA').photoUrl(world.ids.photoA)).resolves.toBeTruthy()
   })
+  it('한 사람은 모두 합쳐 500MB까지만 올리고, 다른 사람은 막지 않는다', async () => {
+    await fill('residentA', 250, 1_999_999, "now() - interval '2 days'")
+    // 자료에 있던 사진 두 장(8바이트)을 빼면 242바이트가 남는다.
+    expect((await post('residentA', jpeg(243))).status).toBe(409)
+    expect((await post('residentA', jpeg(242))).status).toBe(201)
+    expect((await post('spouseA')).status).toBe(201)
+  })
   it('한 사람이 짧은 시간에 너무 많이 올리면 429이고, 다른 사람은 막지 않는다', async () => {
     await fill('residentA', 147, 1)
     const answers = await Promise.all(Array.from({ length: 4 }, () => post('residentA')))

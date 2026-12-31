@@ -39,6 +39,8 @@ for (const header of ['X-Robots-Tag: noindex', 'X-Frame-Options: DENY', 'X-Conte
   if (!headers.includes(header)) problems.push(`_headers: ${header} 없음`)
 }
 
+if (!readFileSync(join(dir, 'index.html'), 'utf8').includes('script-src &#39;self&#39;;')) problems.push('index.html: Content-Security-Policy 없음')
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)

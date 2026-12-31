@@ -80,6 +80,9 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 | `npm run build:demo` | 가짜 데이터로 도는 초안 빌드(`dist-demo`). 배포하지 않는다 |
 | `npm run theme` | `src/theme/aptTheme.ts`를 고친 뒤 스타일 다시 만들기 |
 | `npm run deploy` | 빌드 후 Cloudflare 배포 (`npx wrangler login` 필요) |
+| `npm run backup:setup` | 이 맥에 DB 자동 백업 켜기. 비밀번호를 바꿨을 때도 다시 실행한다 |
+| `npm run backup` | DB 백업을 지금 한 번 만들기 |
+| `npm run backup:restore -- <파일>` | 백업을 빈 프로젝트에 되돌리기 |
 
 `VITE_` 값은 빌드할 때 들어간다. Cloudflare에서 직접 빌드한다면 빌드 환경 변수에도 같은 값을 넣어야 한다.
 
@@ -92,6 +95,25 @@ GitHub의 Actions > 배포 > Run workflow를 누르면 `main`을 검사하고 �
 - Deployment branches and tags: Selected branches에 `main`만 추가한다. 다른 브랜치에서 토큰을 꺼내 쓰지 못하게 한다.
 - Environment secrets: `CLOUDFLARE_API_TOKEN`. Cloudflare의 "Edit Cloudflare Workers" 틀로 만들고 배포할 계정 하나로 좁힌다. R2 사진까지 읽을 수 있는 토큰이므로 저장소의 다른 곳이나 메시지에 적지 않는다.
 - Environment variables: `CLOUDFLARE_ACCOUNT_ID`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+## DB 백업
+
+Supabase 무료 요금제에는 자동 백업이 없어서 맥 한 대가 대신 만든다. `npm run backup:setup`을 한 번 실행하면 처음 3개월은 매일, 그다음은 7일마다 `~/apt-defect-backup`에 파일이 생긴다.
+
+- 맥이 켜져 있고 로그인되어 있을 때만 만든다. 한 시간마다 확인해서 꺼져 있던 날의 몫은 다시 켰을 때 만들고, 예정일을 이틀 넘기면 알림을 띄운다.
+- 파일에는 입주민의 이름, 이메일, 동·호수, 암호화된 비밀번호가 들어 있다. 저장소, 메신저, 공유 드라이브에 올리지 않는다. 파일 자체는 암호화하지 않으므로 맥의 FileVault가 꺼져 있으면 설정이 멈춘다.
+- DB 비밀번호는 맥의 키체인에만 있다. GitHub와 Cloudflare에는 넣지 않는다.
+- 35일이 지난 파일은 지우고 최근 5개는 늘 남긴다. 그래서 DB에서 지운 개인정보도 한동안 백업에 남는다.
+- 사진 파일은 R2에만 있고 백업에 들어가지 않는다. 표와 함수, 대시보드 설정도 들어가지 않는다.
+- 설정할 때 프로그램을 `~/Library/Application Support/apt-defect-backup`에 복사한다. `scripts/backup`을 고쳤다면 설정을 다시 실행한다. 기록은 같은 폴더의 `log.txt`에 있다.
+- 끄기: `launchctl bootout gui/$(id -u)/apt-defect-backup` 후 `~/Library/LaunchAgents/apt-defect-backup.plist` 삭제.
+
+복구는 새 Supabase 프로젝트에 한다. 내용이 있는 프로젝트에는 덮어쓰지 않는다.
+
+1. 새 프로젝트를 만들고 `npx supabase link`와 `npx supabase db push --remote`로 표를 만든다. `units.sql`과 도면은 백업에 들어 있으므로 넣지 않는다.
+2. `npm run backup:restore -- ~/apt-defect-backup/<파일>`
+3. "Supabase 연결"의 대시보드 설정을 다시 하고, `.env.local`의 주소와 공개 키를 바꿔 `npm run deploy`를 한다. 회원은 전에 쓰던 비밀번호로 다시 로그인한다.
+4. `npm run backup:setup`을 다시 실행해 새 프로젝트를 백업하게 한다.
 
 ## 구조
 
@@ -111,6 +133,7 @@ GitHub의 Actions > 배포 > Run workflow를 누르면 `main`을 검사하고 �
 | `worker/index.ts` | 사진을 올리고 내주는 Worker. `/api/*`만 받는다 |
 | `supabase/migrations/` | 표와 권한 함수. 권한은 여기서 최종 판단한다 |
 | `supabase/tests/` | 실제 Supabase에 보내는 권한 시험과 공격 시험 |
+| `scripts/backup/` | DB 백업과 복구. `supabase-ca.pem`은 Supabase 서버를 확인하는 공개 인증서 |
 | `src/demo/` | 초안용 가짜 서버와 가짜 데이터. 운영 빌드에는 들어가지 않는다 |
 | `src/layouts/`, `src/pages/` | 레이아웃과 화면 |
 | `public/_headers` | 검색엔진 색인 차단, 보안 헤더 |

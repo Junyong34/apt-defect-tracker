@@ -46,6 +46,9 @@ export async function newAccount(name = '새사람', data: object = {}) {
   const email = `${crypto.randomUUID()}@example.com`
   const { data: made, error } = await secret.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { name, ...data } })
   if (error) throw error
+  // 인증하는 순간 그 전의 비밀번호는 버려지므로(guard_account) 인증한 뒤에 정한다.
+  const updated = await secret.auth.admin.updateUserById(made.user.id, { password: PASSWORD })
+  if (updated.error) throw updated.error
   const client = device()
   const signedIn = await client.auth.signInWithPassword({ email, password: PASSWORD })
   if (signedIn.error) throw signedIn.error
