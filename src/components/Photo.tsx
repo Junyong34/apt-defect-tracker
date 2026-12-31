@@ -12,6 +12,16 @@ const frameStyle: CSSProperties = {
   borderRadius: 'var(--radius-element)',
 }
 
+/** 밝은 사진이 배경에 묻히지 않게 틀 안쪽에 선을 긋는다. 바깥 크기는 바뀌지 않아 동그라미 위치도 그대로다. */
+const imageStyle: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  objectFit: 'contain',
+  borderRadius: 'inherit',
+  outline: 'var(--border-width) solid var(--color-border)',
+  outlineOffset: 'calc(-1 * var(--border-width))',
+}
+
 type Props = {
   photo: PhotoRef
   alt: string
@@ -32,7 +42,7 @@ export function Photo({ photo, alt, caption, onMark }: Props) {
   return (
     <VStack gap={1}>
       <VStack as="figure" onClick={onMark && mark} style={{ ...frameStyle, margin: 0, cursor: onMark && 'crosshair' }}>
-        {url && <img src={url} alt={alt} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
+        {url && <img src={url} alt={alt} style={imageStyle} />}
         {error && (
           <VStack height="100%" hAlign="center" vAlign="center">
             <Text type="supporting">사진을 불러오지 못했습니다</Text>

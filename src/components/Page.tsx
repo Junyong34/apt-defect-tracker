@@ -36,7 +36,7 @@ export function Page({ title, description, back, actions, width = 'wide', childr
                 {description && <Text color="secondary">{description}</Text>}
               </VStack>
             </StackItem>
-            {actions && <HStack gap={2}>{actions}</HStack>}
+            {actions && <HStack gap={2} wrap="wrap">{actions}</HStack>}
           </HStack>
         </VStack>
         {children}

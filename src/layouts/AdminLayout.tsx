@@ -1,5 +1,6 @@
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Building2, ClipboardList, FileText, History, House, Map, UsersRound, Warehouse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
@@ -36,7 +37,7 @@ export function AdminLayout() {
           header={<SideNavHeading heading="하자 관리" subheading="관리자" headingHref={paths.admin} />}
           footer={
             <SideNavSection title="계정" isHeaderHidden>
-              <SideNavItem label="입주민 화면 보기" href={paths.home} />
+              <Button variant="permission" label="입주민 화면 보기" href={paths.home} />
               <SideNavItem label="로그아웃" onClick={() => act(signOut)} />
             </SideNavSection>
           }

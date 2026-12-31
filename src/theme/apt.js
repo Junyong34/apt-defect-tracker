@@ -417,6 +417,14 @@ export const aptTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:permission": {
+        "backgroundColor": "var(--color-background-purple)",
+        "color": "var(--color-text-purple)"
+      },
+      "variant:permission-primary": {
+        "backgroundColor": "var(--color-text-purple)",
+        "color": "var(--color-background-purple)"
       }
     },
     "badge": {

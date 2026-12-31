@@ -20,6 +20,17 @@ export const aptTheme = defineTheme({
     '--color-background-body': ['#eef2f6', '#14181d'],
   },
   components: {
+    // 권한에 따라 보이는 작업은 상태색(빨강·노랑·초록)과 구분하고, 주 작업만 진하게 표시한다.
+    button: {
+      'variant:permission': {
+        backgroundColor: 'var(--color-background-purple)',
+        color: 'var(--color-text-purple)',
+      },
+      'variant:permission-primary': {
+        backgroundColor: 'var(--color-text-purple)',
+        color: 'var(--color-background-purple)',
+      },
+    },
     // 하자 등록에서 선택지가 글자가 아니라 버튼으로 보이게 한다.
     'toggle-button': {
       base: { boxShadow: 'inset 0 0 0 1px var(--color-border-control)' },
