@@ -344,11 +344,12 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     },
     adminApproveMember: {
       needs: 'admin',
-      run: async (actor, memberUid) => {
+      run: async (actor, memberUid, seen) => {
         const member = findMember(memberUid)
         assertCanDecide(actor, member)
         const request = member.unitRequest
         if (!member.emailVerified || !request || member.approval === 'suspended') throw new ApiError('conflict', '승인할 신청이 없습니다.')
+        if ((['dong', 'ho', 'planType', 'mirrored'] as const).some((key) => request[key] !== seen?.[key])) throw new ApiError('conflict', '검토하는 사이 신청 내용이 바뀌었습니다. 새 내용을 다시 확인해 주세요.')
         const unit = findUnit(request)
         if (!unit) throw new ApiError('conflict', '단지에 없는 동·호수입니다.')
         // 신청한 사람이 고른 값으로 이미 확인된 평면을 바꾸지 않는다. 비어 있는 값만 채운다.

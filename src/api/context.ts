@@ -14,7 +14,8 @@ export const unavailableAuth: AuthActions = {
   signIn: notReady,
   signUp: notReady,
   resetPassword: notReady,
-  confirmEmail: notReady,
+  resendEmail: notReady,
+  setPassword: notReady,
   signOut: notReady,
 }
 export const AuthContext = createContext<AuthActions>(unavailableAuth)

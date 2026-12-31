@@ -19,3 +19,16 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:dist
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # 시험에 필요한 로그인, 데이터 API, DB, 메일함만 띄운다.
+      - run: npx supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
+      - run: npx supabase db lint --schema public,private --fail-on warning
+      - run: npm run test:db

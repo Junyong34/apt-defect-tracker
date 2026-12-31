@@ -10,11 +10,14 @@ import { createDemoApi } from './demoApi'
 import { DemoContext } from './DemoContext'
 import { createDemoDb, demoUids, type DemoDb } from './fixtures'
 
+/** 비밀번호를 아직 정하지 않은 사람. 초안에서는 비밀번호를 저장하지 않는다. */
+const newUids = new Set<string | null>()
+
 function sessionOf(db: DemoDb, uid: string | null): Session {
   const member = db.members.find((m) => m.uid === uid)
   if (!member) return { status: 'signedOut' }
   const { email, emailVerified, approval, role } = member
-  return { status: 'signedIn', email, emailVerified, account: { approval, role } }
+  return { status: 'signedIn', email, emailVerified, needsPassword: newUids.has(uid), account: { approval, role } }
 }
 
 export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?: string | null; db?: DemoDb; children: ReactNode }) {
@@ -53,9 +56,15 @@ export function DemoProvider({ viewer = null, db: givenDb, children }: { viewer?
           reason: '',
           requestedOn: todayInSeoul(),
         })
+        newUids.add(newUid)
         viewAs(newUid)
       },
       resetPassword: async () => {},
+      resendEmail: async () => {},
+      setPassword: async () => {
+        newUids.delete(uid)
+        refresh(uid)
+      },
       confirmEmail: async () => {
         const member = db.members.find((m) => m.uid === uid)
         if (member) member.emailVerified = true

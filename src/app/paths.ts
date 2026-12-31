@@ -3,6 +3,7 @@ export const paths = {
   login: '/login',
   signup: '/signup',
   resetPassword: '/reset-password',
+  newPassword: '/new-password',
   verifyEmail: '/verify-email',
   pending: '/pending',
 
