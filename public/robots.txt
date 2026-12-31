@@ -1,0 +1,4 @@
+# 크롤링을 막으면 검색엔진이 noindex를 읽지 못해 주소만 노출될 수 있다.
+# 색인 차단은 _headers의 X-Robots-Tag와 index.html의 robots 메타가 맡는다.
+User-agent: *
+Allow: /

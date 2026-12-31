@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "apt-defect-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // React Router가 처리하는 주소를 새로고침해도 index.html을 돌려준다.
+    "not_found_handling": "single-page-application"
+    // /api Worker(main)를 추가할 때 "run_worker_first": ["/api/*"]도 함께 넣는다.
+    // 무료 한도를 넘으면 /api만 429가 되고 화면은 계속 열린다. true로 두면 화면까지 막힌다.
+    // main 없이 넣으면 wrangler가 배포를 거부한다.
+  }
+}
