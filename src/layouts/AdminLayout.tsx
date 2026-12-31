@@ -5,6 +5,7 @@ import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdes
 import { Building2, ChartColumn, ClipboardList, FileText, History, House, Map, UsersRound, Warehouse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
 import { useAuth, useQuery } from '../api/context'
+import symbol from '../assets/symbol.svg'
 import { paths } from '../app/paths'
 import { useCanOpen } from '../auth/useCanOpen'
 import { useAction } from '../components/useAction'
@@ -38,7 +39,14 @@ export function AdminLayout() {
       contentPadding={6}
       sideNav={
         <SideNav
-          header={<SideNavHeading heading="하자 관리" subheading={isSuper ? '최고 관리자' : '관리자'} headingHref={paths.admin} />}
+          header={
+            <SideNavHeading
+              icon={<img src={symbol} alt="" width={28} height={28} />}
+              heading="하자 관리"
+              subheading={isSuper ? '최고 관리자' : '관리자'}
+              headingHref={paths.admin}
+            />
+          }
           footer={
             <SideNavSection title="계정" isHeaderHidden>
               <Button variant="permission" label="입주민 화면 보기" href={paths.home} />

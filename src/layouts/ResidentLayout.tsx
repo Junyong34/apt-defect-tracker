@@ -9,6 +9,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
 import { Building2, ClipboardList, FileText, House, Map } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
+import logo from '../assets/luciant.svg'
 import { paths } from '../app/paths'
 import { useCanOpen } from '../auth/useCanOpen'
 
@@ -33,7 +34,7 @@ export function ResidentLayout() {
       topNav={
         <TopNav
           label="입주민 메뉴"
-          heading={<TopNavHeading heading="하자 관리" headingHref={paths.home} />}
+          heading={<TopNavHeading logo={<img src={logo} alt="" width={80} />} heading="하자 관리" headingHref={paths.home} />}
           startContent={
             !isNarrow &&
             items.map((item) => <TopNavItem key={item.href} label={item.label} href={item.href} isSelected={isSelected(item.href)} />)
