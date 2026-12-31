@@ -3,7 +3,9 @@ import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import type { CSSProperties, ReactNode } from 'react'
 import { FloorPlan } from '../../components/FloorPlan'
+import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
+import { StatusLegend } from '../../components/StatusLegend'
 import { photoKindLabel, shortDate, statusLabel, todayInSeoul } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
@@ -22,21 +24,6 @@ const chunk = <T,>(items: T[], size: number): T[][] =>
 
 const nameOf = (d: DefectView) => (d.unit ? `${d.unit.dong}-${d.unit.ho}` : '공용부')
 const placeOf = (d: DefectView) => (d.placeDetail ? `${d.space} (${d.placeDetail})` : d.space)
-
-function StatusMark({ status }: { status: Status }) {
-  // 흑백으로 뽑아도 구분되도록 모양도 다르게 쓴다.
-  return (
-    <HStack gap={1} vAlign="center">
-      <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>
-        {status === 'done' ? <rect x={1} y={1} width={10} height={10} /> : <circle cx={6} cy={6} r={5} fill="none" stroke="currentColor" strokeWidth={1.5} />}
-        {status === 'doing' && <path d="M6 1A5 5 0 0 1 6 11z" />}
-      </svg>
-      <Text size="sm" weight="bold" textWrap="nowrap">
-        {statusLabel[status]}
-      </Text>
-    </HStack>
-  )
-}
 
 function Sheet({ title, page, pages, zoom, children }: { title: string; page: number; pages: number; zoom: number; children: ReactNode }) {
   return (
@@ -133,8 +120,9 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
       {plan && (
         <VStack gap={2}>
           <Heading level={2}>하자 위치</Heading>
+          <StatusLegend />
           <FloorPlan plan={plan} mirrored={unit?.mirrored ?? false} pins={pinsOf(defects)} label="하자 위치 도면" />
-          <Text size="sm">도면 번호는 뒤쪽 목록과 상세 카드의 번호와 같습니다. 동그라미는 남은 하자, 네모는 완료된 하자입니다.</Text>
+          <Text size="sm">도면 번호는 뒤쪽 목록과 상세 카드의 번호와 같습니다.</Text>
         </VStack>
       )}
     </VStack>
@@ -198,7 +186,7 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
             {placeOf(d)} · {d.part} · {d.symptom}
           </Text>
         </StackItem>
-        <StatusMark status={d.status} />
+        <StatusLabel status={d.status} />
       </HStack>
       <Grid columns={2} gap={2}>
         {photos.map((photo) => (

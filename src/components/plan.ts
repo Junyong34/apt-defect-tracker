@@ -1,6 +1,7 @@
 import type { Floorplan, Point, Status } from '../domain/types'
 
-export type Pin = { id: string; no: number; status: Status; at: Point; label: string }
+/** 우리 타입 글처럼 처리 상태가 없으면 status가 null이다. */
+export type Pin = { id: string; no: number; status: Status | null; at: Point; label: string }
 
 /** 저장한 위치는 기본 방향 기준이다. 반전 세대에서는 좌우만 뒤집는다. 두 번 하면 원래대로 돌아온다. */
 export const flipX = (point: Point, mirrored: boolean): Point => (mirrored ? { x: 1 - point.x, y: point.y } : point)

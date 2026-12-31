@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import type { Floorplan, Point, Status } from '../domain/types'
+import type { Floorplan, Point } from '../domain/types'
 import { flipX, mirrorBox, zoomBox, type Pin } from './plan'
+import { StatusShape } from './StatusMark'
 
 type Props = {
   plan: Floorplan
@@ -14,12 +15,6 @@ type Props = {
   onPinClick?: (id: string) => void
   label: string
   pinSize?: number
-}
-
-const pinColor: Record<Status, string> = {
-  open: 'var(--color-error)',
-  doing: 'var(--color-data-orange-4)',
-  done: 'var(--color-data-shamrock-4)',
 }
 
 export function FloorPlan({ plan, mirrored, pins = [], selectedPinId, selectedRoom, isZoomed, onPick, onPinClick, label, pinSize = 13 }: Props) {
@@ -112,17 +107,11 @@ export function FloorPlan({ plan, mirrored, pins = [], selectedPinId, selectedRo
             activate()
           },
         }
-        const shape = { fill: pinColor[pin.status], stroke: '#fff', strokeWidth: 2 * unit }
         return (
           <g key={pin.id} transform={`translate(${at.x * plan.width} ${at.y * plan.height})`} {...interactive}>
             {onPinClick && <circle r={Math.max(r, 20 * unit)} fill="transparent" />}
             {isSelected && <circle r={r + 5 * unit} fill="none" stroke="var(--color-accent)" strokeWidth={3 * unit} />}
-            {/* 흑백으로 인쇄해도 구분되도록 완료는 네모로 그린다. */}
-            {pin.status === 'done' ? (
-              <rect x={-r * 0.9} y={-r * 0.9} width={r * 1.8} height={r * 1.8} rx={r * 0.3} {...shape} />
-            ) : (
-              <circle r={r} {...shape} />
-            )}
+            <StatusShape status={pin.status} r={r} stroke="#fff" strokeWidth={2 * unit} />
             <text textAnchor="middle" dy="0.36em" fontSize={r * 1.1} fontWeight={700} fill="#fff">
               {pin.no > 0 ? pin.no : ''}
             </text>
