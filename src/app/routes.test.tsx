@@ -526,6 +526,8 @@ describe('승인 대기 화면', () => {
 
 describe('관리자 화면', () => {
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  /** 검색은 입력이 멈춘 뒤 서버에 묻는다. 찾은 회원 한 명만 남을 때까지 기다린다. */
+  const onlyDetail = () => screen.findByRole('button', { name: '자세히' }, { timeout: 4000 })
 
   // jsdom에는 showModal이 없다.
   beforeAll(() => {
@@ -542,7 +544,7 @@ describe('관리자 화면', () => {
     open(paths.adminMembers, demoUids.superAdmin, db)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
-    press('자세히')
+    fireEvent.click(await onlyDetail())
     fireEvent.click(await screen.findByRole('button', { name: '관리자로 지정' }))
     const target = db.members.find((m) => m.uid === demoUids.residentB)!
     const reason = await screen.findByRole('textbox', { name: /사유/ })
@@ -560,7 +562,7 @@ describe('관리자 화면', () => {
     const find = async () => {
       fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
       fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '김하늘' } })
-      press('자세히')
+      fireEvent.click(await onlyDetail())
     }
     await find()
     expect(await screen.findByText(/먼저 일시 정지해 주세요/)).toBeTruthy()
@@ -593,7 +595,7 @@ describe('관리자 화면', () => {
     open(paths.adminMembers, demoUids.admin)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '한지우' } })
-    press('자세히')
+    fireEvent.click(await onlyDetail())
     expect(await screen.findByRole('button', { name: '정지 해제' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '완전 삭제' })).toBeNull()
   })
@@ -602,7 +604,7 @@ describe('관리자 화면', () => {
     open(paths.adminMembers, demoUids.admin)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '101동 1204호' } })
-    press('자세히')
+    fireEvent.click(await onlyDetail())
     expect(await screen.findByRole('button', { name: '일시 정지' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /지정/ })).toBeNull()
     for (const name of ['세대별 통계', '세대 하자', '리포트', '도면', '변경 기록']) expect(screen.queryByRole('link', { name })).toBeNull()
@@ -612,7 +614,7 @@ describe('관리자 화면', () => {
     open(paths.adminMembers, demoUids.admin)
     fireEvent.click(await screen.findByRole('button', { name: /전체 회원/ }, { timeout: 4000 }))
     fireEvent.change(await screen.findByRole('searchbox', { name: '검색' }), { target: { value: '배시우' } })
-    press('자세히')
+    fireEvent.click(await onlyDetail())
     expect(await screen.findByText(/최고 관리자만 바꿉니다/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /정지|이사|지정|변경/ })).toBeNull()
   })
@@ -629,6 +631,45 @@ describe('관리자 화면', () => {
     open(`${paths.adminCommon}?status=doing`, demoUids.admin)
     expect(await screen.findByText(/비가 오면 물이 고여/, {}, { timeout: 4000 })).toBeTruthy()
     expect(screen.queryByText(/안쪽 문에 깊게/)).toBeNull()
+  })
+})
+
+describe('관리자 목록은 한 쪽씩 보여준다', () => {
+  const many = (count: number) => {
+    const db = createDemoDb()
+    const base = db.defects.find((d) => d.id === 'unit-1-1')!
+    db.defects = Array.from({ length: count }, (_, i) => ({ ...base, id: `many-${i + 1}`, no: i + 1, note: `설명 ${i + 1}번`, photos: [] }))
+    return db
+  }
+  const rowCount = () => screen.getAllByRole('row').length - 1
+
+  it('쪽을 넘기면 주소에 남고, 조건을 바꾸면 첫 쪽으로 돌아간다', async () => {
+    const { router } = open(paths.adminDefects, demoUids.superAdmin, many(45))
+    expect(await screen.findByText('45건 중 1~20', {}, { timeout: 5000 })).toBeTruthy()
+    expect(rowCount()).toBe(20)
+    fireEvent.click(within(screen.getByRole('navigation', { name: '쪽 이동' })).getByRole('button', { name: /3/ }))
+    expect(await screen.findByText('45건 중 41~45')).toBeTruthy()
+    expect(rowCount()).toBe(5)
+    expect(router.state.location.search).toBe('?page=3')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: '검색' }), { target: { value: '설명 45번' } })
+    expect(await screen.findByText('1건')).toBeTruthy()
+    expect(new URLSearchParams(router.state.location.search).get('page')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: '쪽 이동' })).toBeNull()
+  })
+
+  it('메뉴를 다시 눌러 조건이 풀리면 검색 칸도 비워진다', async () => {
+    const { router } = open(`${paths.adminDefects}?q=${encodeURIComponent('설명 45번')}`, demoUids.superAdmin, many(45))
+    expect(await screen.findByText('1건', {}, { timeout: 5000 })).toBeTruthy()
+    await router.navigate(paths.adminDefects)
+    expect(await screen.findByText('45건 중 1~20')).toBeTruthy()
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: '검색' }).value).toBe('')
+  })
+
+  it('화면은 전체를 한 번에 주는 기능을 부르지 않는다. 리포트만 예외다', () => {
+    const files = import.meta.glob<string>(['../pages/**/*.tsx', '../layouts/*.tsx'], { query: '?raw', import: 'default', eager: true })
+    const users = Object.entries(files).filter(([, text]) => /\.admin(Members|Units|Logs|Defects|Common)\(/.test(text)).map(([file]) => file)
+    expect(users).toEqual(['../pages/report/ReportPage.tsx'])
   })
 })
 

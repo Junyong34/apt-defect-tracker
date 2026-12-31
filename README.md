@@ -134,6 +134,7 @@ Supabase 무료 요금제에는 자동 백업이 없어서 맥 한 대가 대신
 | `src/app/paths.ts` | 화면 주소 |
 | `src/app/routes.tsx` | 입주민과 공통 라우트 |
 | `src/app/AdminApp.tsx`, `adminRoutes.tsx` | `/admin` 라우트. 관리자 화면을 열 때만 내려받는다 |
+| `src/components/PagedList.tsx` | 관리자 목록의 한 쪽과 쪽 번호. 거르기와 검색은 DB 함수(`admin_*_page`)가 하고 20줄씩만 내려온다 |
 | `src/help` | 화면마다 "사용법" 버튼에 나오는 설명. 새 주소를 추가하면 여기에도 적어야 시험이 통과한다 |
 | `src/auth/access.ts` | 권한별 화면 접근 판단 |
 | `src/domain/` | 권한 규칙과 입력 검사. DB 함수의 규칙도 이것과 같아야 한다 |

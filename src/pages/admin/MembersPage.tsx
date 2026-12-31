@@ -10,19 +10,22 @@ import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Text } from '@astryxdesign/core/Text'
 import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import type { MemberRow } from '../../api/types'
 import { useCanOpen } from '../../auth/useCanOpen'
 import { ApprovalBadge } from '../../components/labels'
-import { Page, QueryView } from '../../components/Page'
+import { Page } from '../../components/Page'
+import { PagedList } from '../../components/PagedList'
 import { ReasonDialog } from '../../components/ReasonDialog'
+import { SearchInput } from '../../components/SearchInput'
 import { useAction } from '../../components/useAction'
 import { approvalLabel, contactOf, orientationLabel, roleLabel, shortDate, unitName } from '../../domain/format'
+import type { Approval, Role } from '../../domain/types'
 import { EraseDialog } from './EraseDialog'
 import { MemberDialog, type MemberAction } from './MemberDialog'
+import { useFilters } from './useFilters'
 
 type Pending = { kind: 'approve' | 'reject' | 'detail' | Exclude<MemberAction, 'restore'>; member: MemberRow }
 
@@ -35,13 +38,11 @@ const reasonTexts = {
   revokeAdmin: { title: '일반 권한으로 변경', description: '다음 요청부터 관리자 화면이 막힙니다. 우리 집 하자는 그대로 볼 수 있습니다.', actionLabel: '일반으로 변경' },
 }
 
-const FILTERS = [
+const FILTERS: { value: Role | Approval; label: string }[] = [
   { value: 'superAdmin', label: '최고 관리자' },
   { value: 'admin', label: '관리자' },
   ...(['approved', 'pending', 'rejected', 'suspended'] as const).map((value) => ({ value, label: approvalLabel[value] })),
 ]
-
-const isWaiting = (m: MemberRow) => m.unitRequest !== null && (m.approval === 'pending' || m.approval === 'approved')
 
 /** 신청한 사람이 고른 값과 호수 표가 다른 점. 표가 틀렸을 수도 있어 막지 않고 알리기만 한다. */
 function mismatchOf({ unitRequest, requestedUnit }: MemberRow): string[] {
@@ -102,12 +103,15 @@ export function MembersPage() {
   const api = useApi()
   const act = useAction()
   const recount = useOutletContext<() => void>()
-  const query = useQuery('members', (a) => a.adminMembers())
+  const { get, page, set } = useFilters()
+  const [tab, state, words] = [get('tab') === 'all' ? 'all' : 'waiting', FILTERS.find(({ value }) => value === get('state'))?.value, get('q')]
+  const query = useQuery(
+    `members-${JSON.stringify(tab === 'waiting' ? [tab, page] : [tab, state, words, page])}`,
+    async (a) => ({ tab, ...(await a.adminMemberPage(tab === 'waiting' ? { isWaiting: true } : { state, words }, page)) }),
+    { keepsPrevious: true },
+  )
   const isSuper = useCanOpen('superAdmin')
   const leftover = useQuery(`erased-photos-${isSuper}`, async (a) => (isSuper ? a.adminErasedPhotos() : []))
-  const [tab, setTab] = useState('waiting')
-  const [filter, setFilter] = useState<string | null>(null)
-  const [words, setWords] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
   // 휴대폰과 세로 태블릿에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
   const isNarrow = useMediaQuery('(max-width: 1023px)')
@@ -183,6 +187,9 @@ export function MembersPage() {
     },
   ]
 
+  const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="빠른 가입 신청과, 이메일 인증을 마친 신청이 여기에 올라옵니다." />
+  const noMatch = <EmptyState isCompact title="조건에 맞는 회원이 없습니다" />
+
   return (
     <Page title="회원" width="full">
       {(leftover.data?.length ?? 0) > 0 && (
@@ -202,80 +209,66 @@ export function MembersPage() {
           }
         />
       )}
-      <QueryView query={query}>
-        {(members) => {
-          const waiting = members.filter(isWaiting)
-          const shown = members.filter((m) => {
-            const text = [m.name, contactOf(m), m.unit && unitName(m.unit)].join(' ')
-            const isShown = !filter || m.role === filter || m.approval === filter
-            return isShown && words.trim().split(/\s+/).every((word) => text.includes(word))
-          })
-          const noWaiting = <EmptyState isCompact title="기다리는 신청이 없습니다" description="빠른 가입 신청과, 이메일 인증을 마친 신청이 여기에 올라옵니다." />
-          const noMatch = <EmptyState isCompact title="조건에 맞는 회원이 없습니다" />
-          return (
-            <VStack gap={4}>
-              <TabList value={tab} onChange={setTab} hasDivider>
-                <Tab value="waiting" label={`승인 대기 ${waiting.length}`} />
-                <Tab value="all" label={`전체 회원 ${members.length}`} />
-              </TabList>
-              {tab === 'waiting' ? (
-                !isNarrow ? (
-                  <Table data={waiting} columns={waitingColumns} idKey="uid" emptyState={noWaiting} />
-                ) : waiting.length === 0 ? (
-                  noWaiting
-                ) : (
-                  <List hasDividers edge="flush">
-                    {waiting.map((m) => (
-                      <ListItem
-                        key={m.uid}
-                        label={memberName(m)}
-                        description={
-                          <VStack gap={2}>
-                            <Text type="supporting">{`${contactOf(m)} · ${shortDate(m.requestedOn)} 신청`}</Text>
-                            <RequestedUnit member={m} />
-                            <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ') || '없음'}`}</Text>
-                            {decide(m, 'md')}
-                          </VStack>
-                        }
-                      />
-                    ))}
-                  </List>
-                )
-              ) : (
-                <>
-                  <HStack gap={3} wrap="wrap">
-                    <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="이름, 이메일, 신청번호, 동·호수" hasClear width={260} value={words} onChange={setWords} />
-                    <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={filter} onChange={setFilter} />
-                  </HStack>
-                  {!isNarrow ? (
-                    <Table data={shown} columns={allColumns} idKey="uid" emptyState={noMatch} />
-                  ) : shown.length === 0 ? (
-                    noMatch
-                  ) : (
-                    <List hasDividers edge="flush">
-                      {shown.map((m) => (
-                        <ListItem
-                          key={m.uid}
-                          align="start"
-                          label={memberName(m)}
-                          description={
-                            <VStack gap={1}>
-                              <Text type="supporting">{contactOf(m)}</Text>
-                              <Text>{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
-                              <MemberStatus member={m} />
-                            </VStack>
-                          }
-                          endContent={openDetail(m)}
-                        />
-                      ))}
-                    </List>
-                  )}
-                </>
-              )}
-            </VStack>
-          )
-        }}
-      </QueryView>
+      <VStack gap={4}>
+        <TabList value={tab} onChange={(next) => set({ tab: next })} hasDivider>
+          <Tab value="waiting" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
+          <Tab value="all" label={`전체 회원 ${query.data?.all ?? ''}`} />
+        </TabList>
+        {tab === 'all' && (
+          <HStack gap={3} wrap="wrap">
+            <SearchInput placeholder="이름, 이메일, 신청번호, 동·호수" width={260} value={words} onChange={(value) => set({ q: value })} />
+            <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={state ?? null} onChange={(value) => set({ state: value })} />
+          </HStack>
+        )}
+        {/* 탭을 옮기는 동안 앞 탭의 회원에게 이 탭의 작업 버튼이 붙지 않게 한다. */}
+        <PagedList query={query.data?.tab === tab ? query : { ...query, data: undefined }} unit="명" onPage={(next) => set({ page: next })}>
+          {(members) => {
+            if (tab === 'waiting') {
+              if (!isNarrow) return <Table data={members} columns={waitingColumns} idKey="uid" emptyState={noWaiting} />
+              if (members.length === 0) return noWaiting
+              return (
+                <List hasDividers edge="flush">
+                  {members.map((m) => (
+                    <ListItem
+                      key={m.uid}
+                      label={memberName(m)}
+                      description={
+                        <VStack gap={2}>
+                          <Text type="supporting">{`${contactOf(m)} · ${shortDate(m.requestedOn)} 신청`}</Text>
+                          <RequestedUnit member={m} />
+                          <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ') || '없음'}`}</Text>
+                          {decide(m, 'md')}
+                        </VStack>
+                      }
+                    />
+                  ))}
+                </List>
+              )
+            }
+            if (!isNarrow) return <Table data={members} columns={allColumns} idKey="uid" emptyState={noMatch} />
+            if (members.length === 0) return noMatch
+            return (
+              <List hasDividers edge="flush">
+                {members.map((m) => (
+                  <ListItem
+                    key={m.uid}
+                    align="start"
+                    label={memberName(m)}
+                    description={
+                      <VStack gap={1}>
+                        <Text type="supporting">{contactOf(m)}</Text>
+                        <Text>{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
+                        <MemberStatus member={m} />
+                      </VStack>
+                    }
+                    endContent={openDetail(m)}
+                  />
+                ))}
+              </List>
+            )
+          }}
+        </PagedList>
+      </VStack>
       {pending?.kind === 'approve' && pending.member.unitRequest && (
         <AlertDialog
           isOpen

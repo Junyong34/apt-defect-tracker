@@ -7,13 +7,16 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { useState } from 'react'
 import { useQuery } from '../../api/context'
 import type { UnitStat } from '../../api/types'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
+import { PagedList } from '../../components/PagedList'
 import { StatusTiles } from '../../components/StatusTiles'
 import { shortDate, statusLabel, unitName } from '../../domain/format'
+import { pageOf } from '../../domain/page'
+import { DongSelector } from './DongSelector'
+import { useFilters } from './useFilters'
 
 type Row = UnitStat & { id: string; total: number; left: number }
 
@@ -56,8 +59,8 @@ const columns: TableColumn<Row>[] = [
 
 export function StatsPage() {
   const query = useQuery('admin-stats', (api) => api.adminStats())
-  const [dong, setDong] = useState<string | null>(null)
-  const [sort, setSort] = useState('left')
+  const { get, page, set } = useFilters()
+  const [dong, sort] = [get('dong'), SORTS.find(({ value }) => value === get('sort'))?.value ?? 'left']
   const isNarrow = useMediaQuery('(max-width: 1023px)')
   return (
     <Page title="세대별 하자 통계" description="최고 관리자만 볼 수 있습니다. 지운 글은 세지 않습니다." width="full">
@@ -71,39 +74,34 @@ export function StatsPage() {
               <Text>{`전체 ${stats.unitCount}세대 중 ${rows.length}세대가 하자를 등록했습니다.`}</Text>
               <StatusTiles counts={stats.unit} hrefOf={(status) => `${paths.adminDefects}?status=${status}`} />
               <HStack gap={3} wrap="wrap" vAlign="center">
-                <Selector
-                  label="동"
-                  isLabelHidden
-                  hasClear
-                  placeholder="모든 동"
-                  width={140}
-                  options={[...new Set(rows.map((row) => row.unit.dong))].sort((a, b) => a - b).map((value) => ({ value: String(value), label: `${value}동` }))}
-                  value={dong}
-                  onChange={setDong}
-                />
-                <Selector label="정렬" isLabelHidden width={190} options={SORTS} value={sort} onChange={setSort} />
-                <Text color="secondary">{`${shown.length}세대`}</Text>
+                <DongSelector dongs={[...new Set(rows.map((row) => row.unit.dong))].sort((a, b) => a - b)} value={dong} onChange={(value) => set({ dong: value })} />
+                <Selector label="정렬" isLabelHidden width={190} options={SORTS} value={sort} onChange={(value) => set({ sort: value })} />
               </HStack>
-              {!isNarrow ? (
-                <Table data={shown} columns={columns} idKey="id" hasHover emptyState={empty} />
-              ) : shown.length === 0 ? (
-                empty
-              ) : (
-                <List hasDividers edge="flush">
-                  {shown.map((row) => (
-                    <ListItem
-                      key={row.id}
-                      label={unitLink(row)}
-                      description={
-                        <VStack gap={1}>
-                          <Text type="supporting">{`${row.unit.planType ?? '타입 미정'} · 전체 ${row.total} · 미처리 ${row.counts.open} · 처리 중 ${row.counts.doing} · 완료 ${row.counts.done}`}</Text>
-                          {progress(row)}
-                        </VStack>
-                      }
-                    />
-                  ))}
-                </List>
-              )}
+              {/* 세대마다 한 줄로 센 값이라 전부 받아 정렬하고, 보여주는 것만 나눈다. */}
+              <PagedList query={{ ...query, data: pageOf(shown, page) }} unit="세대" onPage={(next) => set({ page: next })}>
+                {(units) =>
+                  !isNarrow ? (
+                    <Table data={units} columns={columns} idKey="id" hasHover emptyState={empty} />
+                  ) : units.length === 0 ? (
+                    empty
+                  ) : (
+                    <List hasDividers edge="flush">
+                      {units.map((row) => (
+                        <ListItem
+                          key={row.id}
+                          label={unitLink(row)}
+                          description={
+                            <VStack gap={1}>
+                              <Text type="supporting">{`${row.unit.planType ?? '타입 미정'} · 전체 ${row.total} · 미처리 ${row.counts.open} · 처리 중 ${row.counts.doing} · 완료 ${row.counts.done}`}</Text>
+                              {progress(row)}
+                            </VStack>
+                          }
+                        />
+                      ))}
+                    </List>
+                  )
+                }
+              </PagedList>
             </VStack>
           )
         }}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DefectInput } from '../domain/types'
-import { approve, code, describeRules, request, type MemberWorld, type Rule } from './memberContract'
+import { approve, code, describeRules, request, turnPages, type MemberWorld, type Rule } from './memberContract'
 import type { Api } from './types'
 
 export type DefectWorld = Omit<MemberWorld, 'ids'> & {
@@ -43,6 +43,8 @@ export const defectRules = {
   },
   setDefectStatus: { needs: 'resident', call: (api, { ids }) => api.setDefectStatus(ids.defectA, 'done') },
   adminStats: { needs: 'superAdmin', call: (api) => api.adminStats() },
+  adminDefectPage: { needs: 'superAdmin', call: (api) => api.adminDefectPage({}, 1) },
+  adminCommonPage: { needs: 'admin', call: (api) => api.adminCommonPage({}, 1) },
   adminDefects: { needs: 'superAdmin', call: (api) => api.adminDefects() },
   adminCommon: { needs: 'admin', call: (api) => api.adminCommon() },
   adminReviewCommon: { needs: 'admin', call: (api, { ids }) => api.adminReviewCommon(ids.commonPending, 1, true, '') },
@@ -67,6 +69,58 @@ export function describeDefectContract(name: string, createWorld: () => DefectWo
       b = world.as('residentB')
       admin = world.as('admin')
       boss = world.as('superAdmin')
+    })
+
+    describe('관리자 목록을 쪽으로 나눠 받을 때', () => {
+      type Common = Parameters<Api['adminCommonPage']>[0]
+      it('세대 하자는 같은 날 같은 번호가 많아도 겹치거나 빠지지 않고, 조건에 맞는 것만 나온다', async () => {
+        await b.setDefectStatus(world.ids.defectB, 'done')
+        // 두 집에 번호가 나란히 붙어 정렬 값이 겹친다.
+        for (let i = 0; i < 11; i += 1) await Promise.all([a.createDefect(input({ trade: i % 2 ? '도배' : '' })), b.createDefect(input({ note: `백분율 ${i}%` }))])
+        const all = await boss.adminDefects()
+        const page = (filter: Parameters<Api['adminDefectPage']>[0]) => turnPages((n) => boss.adminDefectPage(filter, n))
+        const sorted = (rows: { id: string }[]) => rows.map((d) => d.id).sort()
+        expect(all.length).toBeGreaterThan(22)
+        const paged = await page({})
+        expect(sorted(paged)).toEqual(sorted(all))
+        expect(paged.find((d) => d.id === world.ids.defectA)).toEqual(all.find((d) => d.id === world.ids.defectA))
+        expect(paged.map((d) => d.createdOn)).toEqual(all.map((d) => d.createdOn))
+        expect(sorted(await page({ status: 'done' }))).toEqual(sorted(all.filter((d) => d.status === 'done')))
+        expect(sorted(await page({ dong: 101 }))).toEqual(sorted(all.filter((d) => d.unit!.dong === 101)))
+        expect(sorted(await page({ trade: '' }))).toEqual(sorted(all.filter((d) => d.trade === '')))
+        expect(sorted(await page({ trade: '도배', words: '101동 1203호 긁힘' }))).toEqual(sorted(all.filter((d) => d.trade === '도배' && d.unit!.ho === 1203 && d.unit!.dong === 101 && d.symptom === '긁힘')))
+        expect(await page({ words: '%' })).toHaveLength(11)
+        await expect(boss.adminDefectPage({}, 999)).resolves.toMatchObject({ page: Math.ceil(all.length / 20), total: all.length })
+        await expect(boss.adminDefectPage({ words: '가'.repeat(101) }, 1)).rejects.toEqual(code('invalid'))
+      })
+      it('공용부 글은 대기 중인 것을 오래된 순서로, 나머지는 최근 순서로 준다', async () => {
+        await a.createCommon(commonInput({ placeDetail: '지하 2층', note: '새 글' }))
+        const all = await admin.adminCommon()
+        const page = (filter: Common) => turnPages((n) => admin.adminCommonPage(filter, n))
+        const waiting = all.filter((d) => d.review === 'pending')
+        expect((await page({})).map((d) => d.id).sort()).toEqual(all.map((d) => d.id).sort())
+        const queue = await page({ isWaiting: true })
+        expect(queue.map((d) => d.id).sort()).toEqual(waiting.map((d) => d.id).sort())
+        expect(queue.map((d) => d.createdOn)).toEqual(waiting.map((d) => d.createdOn).sort())
+        expect(queue.at(-1)).toMatchObject({ note: '새 글' })
+        await expect(admin.adminCommonPage({ words: '없는 말' }, 1)).resolves.toEqual({ rows: [], total: 0, page: 1, waiting: waiting.length, all: all.length })
+        expect((await page({ scope: 'type' })).every((d) => d.scope === 'type')).toBe(true)
+        expect((await page({ words: '지하 새' })).map((d) => d.note)).toEqual(['새 글'])
+        const open = await page({ status: 'open' })
+        expect(open.map((d) => d.id).sort()).toEqual(all.filter((d) => d.scope === 'common' && d.review === 'approved' && d.status === 'open').map((d) => d.id).sort())
+        await expect(admin.adminCommonPage({ words: '가'.repeat(101) }, 1)).rejects.toEqual(code('invalid'))
+      })
+      it('관리자가 공용부 목록의 조건을 꾸며도 세대 하자는 나오지 않고, 지운 글은 건수에도 들지 않는다', async () => {
+        await expect(admin.adminCommonPage({ scope: 'unit' } as unknown as Common, 1)).resolves.toMatchObject({ rows: [], total: 0 })
+        const { all } = await admin.adminCommonPage({}, 1)
+        const { total } = await boss.adminDefectPage({}, 1)
+        await a.deleteDefect(world.ids.commonPending)
+        await a.deleteDefect(world.ids.defectA)
+        await expect(admin.adminCommonPage({}, 1)).resolves.toMatchObject({ all: all - 1, total: all - 1 })
+        const left = await boss.adminDefectPage({}, 1)
+        expect(left.total).toBe(total - 1)
+        expect(left.rows.map((d) => d.id)).not.toContain(world.ids.defectA)
+      })
     })
 
     describe('다른 호수', () => {

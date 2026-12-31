@@ -1,6 +1,7 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, ErasePreview, Me, MemberRow, UnitStat } from '../api/types'
-import { lineOf, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
+import { contactOf, defectTitle, lineOf, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
+import { pageOf } from '../domain/page'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, MAX_WAITING_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
@@ -12,6 +13,12 @@ type Endpoints = {
 }
 
 const notFound = () => new ApiError('not_found', '없는 글입니다.')
+/** 서버의 has_words와 같다. 띄어 쓴 낱말이 모두 들어 있어야 한다. */
+const matchWords = (words = '') => {
+  if (words.length > 100) throw new ApiError('invalid', '검색어는 100자까지 쓸 수 있습니다.')
+  const asked = words.toLowerCase().split(/\s+/)
+  return (...texts: (string | null | undefined)[]) => asked.every((word) => texts.join(' ').toLowerCase().includes(word))
+}
 const newId = () => crypto.randomUUID()
 
 /**
@@ -192,6 +199,19 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     return [...counts].map(([trade, count]) => ({ trade, count })).sort((a, b) => b.count - a.count)
   }
 
+  const memberRows = (actor: Member): MemberRow[] =>
+    db.members
+      .filter((m) => m.emailVerified)
+      .map((m) => {
+        const target = m.unitRequest ?? unitOf(m.unitId)
+        const sameUnit = db.members.filter((other) => {
+          const unit = unitOf(other.unitId)
+          return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
+        })
+        return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest), resetsPin: m.approval === 'pending' && Boolean(sameQuick(m)), canDecide: canDecideRequest(actor, m), canManage: canManageMember(actor, m) }
+      })
+  const sortedUnits = () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho)
+
   const endpoints: Endpoints = {
     me: { needs: 'member', run: async (actor) => toMe(actor) },
     lookupUnit: {
@@ -363,19 +383,16 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         return { unitCount: db.units.length, unit: countByStatus(defects), units, photoBytes: db.photos.length * 550_000, openByTrade: countOpenByTrade() }
       },
     },
-    adminMembers: {
+    adminMembers: { needs: 'admin', run: async (actor) => memberRows(actor) },
+    adminMemberPage: {
       needs: 'admin',
-      run: async (actor) =>
-        db.members
-          .filter((m) => m.emailVerified)
-          .map((m): MemberRow => {
-            const target = m.unitRequest ?? unitOf(m.unitId)
-            const sameUnit = db.members.filter((other) => {
-              const unit = unitOf(other.unitId)
-              return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
-            })
-            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`), requestedUnit: m.unitRequest && findUnit(m.unitRequest), resetsPin: m.approval === 'pending' && Boolean(sameQuick(m)), canDecide: canDecideRequest(actor, m), canManage: canManageMember(actor, m) }
-          }),
+      run: async (actor, { isWaiting, state, words }, page) => {
+        const isMatch = matchWords(words)
+        const all = memberRows(actor)
+        const waiting = all.filter((m) => m.unitRequest && (m.approval === 'pending' || m.approval === 'approved'))
+        const found = (isWaiting ? waiting : all).filter((m) => (!state || m.role === state || m.approval === state) && isMatch(m.name, contactOf(m), m.unit && unitName(m.unit)))
+        return { ...pageOf(found, page), waiting: waiting.length, all: all.length }
+      },
     },
     adminApproveMember: {
       needs: 'admin',
@@ -496,6 +513,28 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     adminSweepPhotos: { needs: 'superAdmin', run: async () => {} },
     adminDefects: { needs: 'superAdmin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
     adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope !== 'unit') },
+    adminDefectPage: {
+      needs: 'superAdmin',
+      run: async (actor, { status, dong, trade, words }, page) => {
+        const isMatch = matchWords(words)
+        const found = list(actor, (d) => d.scope === 'unit').filter(
+          (d) => (!status || d.status === status) && (dong === undefined || d.unit?.dong === dong) && (trade === undefined || d.trade === trade) && isMatch(d.unit && unitName(d.unit), defectTitle(d), d.note),
+        )
+        return pageOf(found, page)
+      },
+    },
+    adminCommonPage: {
+      needs: 'admin',
+      run: async (actor, { isWaiting, status, scope, words }, page) => {
+        const isMatch = matchWords(words)
+        const all = list(actor, (d) => d.scope !== 'unit')
+        const waiting = all.filter((d) => d.review === 'pending').reverse()
+        const found = (isWaiting ? waiting : all).filter(
+          (d) => (!status || (d.scope === 'common' && d.review === 'approved' && d.status === status)) && (!scope || d.scope === scope) && isMatch(defectTitle(d), d.placeDetail, d.note),
+        )
+        return { ...pageOf(found, page), waiting: waiting.length, all: all.length }
+      },
+    },
     adminReviewCommon: {
       needs: 'admin',
       run: async (actor, id, version, isApproved, rawReason) => {
@@ -508,7 +547,18 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         log(actor, isApproved ? '공용부 글 승인' : wasPublic ? '공용부 글 공개 취소' : '공용부 글 반려', nameOf(defect), reason)
       },
     },
-    adminUnits: { needs: 'admin', run: async () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho) },
+    adminUnits: { needs: 'admin', run: async () => sortedUnits() },
+    adminDongs: { needs: 'admin', run: async () => [...new Set(sortedUnits().map((unit) => unit.dong))] },
+    adminUnitPage: {
+      needs: 'admin',
+      run: async (_actor, { dong, ho, isUncheckedOnly }, page) => {
+        const isMatch = matchWords(ho)
+        const found = sortedUnits().filter((unit) => (dong === undefined || unit.dong === dong) && !(isUncheckedOnly && unit.isOrientationChecked) && isMatch(String(unit.ho)))
+        const { rows, ...rest } = pageOf(found, page)
+        const peopleOf = (unitId: string) => db.members.filter((m) => m.emailVerified && m.unitId === unitId && m.approval === 'approved').map((m) => `${m.name} (${m.relation})`)
+        return { ...rest, rows: rows.map((unit) => ({ ...unit, people: peopleOf(unit.id) })) }
+      },
+    },
     adminSetUnitPlan: {
       needs: 'admin',
       run: async (actor, unitId, planType, mirrored, isWholeLine) => {
@@ -533,6 +583,14 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       },
     },
     adminLogs: { needs: 'superAdmin', run: async () => [...db.logs] },
+    adminLogPage: {
+      needs: 'superAdmin',
+      run: async (_actor, { action, words, targetUid }, page) => {
+        const isMatch = matchWords(words)
+        const found = db.logs.filter((log) => (!action || log.action === action) && (!targetUid || log.targetUid === targetUid) && isMatch(log.actor, log.target, log.reason))
+        return { ...pageOf(found, page), actions: [...new Set(db.logs.map((log) => log.action))].sort() }
+      },
+    },
   }
 
   // 모든 호출이 이 한 곳을 지난다. 회원 상태는 매번 새로 읽어 정지와 이사가 바로 반영된다.

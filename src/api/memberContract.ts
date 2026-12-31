@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Level } from '../domain/policy'
 import type { UnitRequest } from '../domain/types'
-import type { Api } from './types'
+import { PAGE_SIZE } from '../domain/page'
+import type { Api, Paged } from './types'
 
 /** 시험에 쓰는 사람. A와 A의 배우자는 같은 호수, B는 타입이 같은 다른 호수, otherType은 평면 타입이 다르다. */
 export type Who = 'signedOut' | 'unverified' | 'pending' | 'rejected' | 'suspended' | 'suspendedAdmin' | 'residentA' | 'spouseA' | 'residentB' | 'otherType' | 'admin' | 'superAdmin'
@@ -19,6 +20,21 @@ export const code = (value: string) => expect.objectContaining({ code: value })
 
 export type Rule<W> = { needs: Level; /** 부르기 전에 갖춰야 할 상태 */ prepare?: (world: W) => Promise<unknown>; call: (api: Api, world: W) => Promise<unknown> }
 
+/** 첫 쪽부터 끝까지 넘겨 모은다. 쪽마다 줄 수와 쪽 번호가 맞는지도 본다. */
+export async function turnPages<T>(load: (page: number) => Promise<Paged<T>>): Promise<T[]> {
+  const rows: T[] = []
+  for (let page = 1; ; page += 1) {
+    const got = await load(page)
+    expect(got.page).toBe(page)
+    rows.push(...got.rows)
+    if (rows.length >= got.total) {
+      expect(rows).toHaveLength(got.total)
+      return rows
+    }
+    expect(got.rows).toHaveLength(PAGE_SIZE)
+  }
+}
+
 /** 지금 올라와 있는 신청을 확인하고 승인한다. */
 export async function approve(api: Api, uid: string): Promise<void> {
   const row = (await api.adminMembers()).find((m) => m.uid === uid)
@@ -33,6 +49,7 @@ export const memberRules = {
   household: { needs: 'resident', call: (api) => api.household() },
   adminSummary: { needs: 'admin', call: (api) => api.adminSummary() },
   adminMembers: { needs: 'admin', call: (api) => api.adminMembers() },
+  adminMemberPage: { needs: 'admin', call: (api) => api.adminMemberPage({}, 1) },
   adminApproveMember: { needs: 'admin', call: (api, { uid }) => api.adminApproveMember(uid.pending, pendingRequest) },
   adminRejectMember: { needs: 'admin', call: (api, { uid }) => api.adminRejectMember(uid.pending, '사유') },
   adminSuspendMember: { needs: 'admin', call: (api, { uid }) => api.adminSuspendMember(uid.residentB, '사유') },
@@ -40,8 +57,11 @@ export const memberRules = {
   adminMoveOutMember: { needs: 'admin', call: (api, { uid }) => api.adminMoveOutMember(uid.residentB, '사유') },
   adminSetRole: { needs: 'superAdmin', call: (api, { uid }) => api.adminSetRole(uid.residentB, 'admin', '사유') },
   adminUnits: { needs: 'admin', call: (api) => api.adminUnits() },
+  adminDongs: { needs: 'admin', call: (api) => api.adminDongs() },
+  adminUnitPage: { needs: 'admin', call: (api) => api.adminUnitPage({}, 1) },
   adminSetUnitPlan: { needs: 'admin', call: (api, { ids }) => api.adminSetUnitPlan(ids.unitA, '74A', true, true) },
   adminLogs: { needs: 'superAdmin', call: (api) => api.adminLogs() },
+  adminLogPage: { needs: 'superAdmin', call: (api) => api.adminLogPage({}, 1) },
 } satisfies Partial<Record<keyof Api, Rule<MemberWorld>>>
 
 const below = (level: Level): Who[] => {
@@ -95,6 +115,61 @@ export function describeMemberContract(name: string, createWorld: () => MemberWo
       b = world.as('residentB')
       admin = world.as('admin')
       boss = world.as('superAdmin')
+    })
+
+    describe('관리자 목록을 쪽으로 나눠 받을 때', () => {
+      it('회원은 조건에 맞는 사람만 나오고, 인증하지 않은 사람은 건수에도 들지 않는다', async () => {
+        const all = await admin.adminMembers()
+        const isWaiting = (m: (typeof all)[number]) => m.unitRequest !== null && ['pending', 'approved'].includes(m.approval)
+        const uids = (rows: { uid: string }[]) => rows.map((m) => m.uid)
+        const page = (filter: Parameters<Api['adminMemberPage']>[0]) => turnPages((n) => admin.adminMemberPage(filter, n))
+        expect(await page({})).toEqual(all)
+        expect(uids(all)).not.toContain(world.uid.unverified)
+        await expect(admin.adminMemberPage({ words: '없는 사람' }, 1)).resolves.toEqual({ rows: [], total: 0, page: 1, waiting: all.filter(isWaiting).length, all: all.length })
+        expect(await page({ isWaiting: true })).toEqual(all.filter(isWaiting))
+        for (const state of ['superAdmin', 'admin', 'approved', 'pending', 'rejected', 'suspended'] as const) {
+          expect(await page({ state })).toEqual(all.filter((m) => m.role === state || m.approval === state))
+        }
+        const me = all.find((m) => m.uid === world.uid.residentB)!
+        expect(uids(await page({ words: `  ${me.name}   101동 1204호 ` }))).toEqual([me.uid])
+        expect(uids(await page({ words: me.email!.toUpperCase() }))).toEqual([me.uid])
+      })
+      it('동·호수는 동, 호, 방향 미확인으로 거르고 승인된 사람의 이름만 붙인다', async () => {
+        const all = await admin.adminUnits()
+        const page = async (filter: Parameters<Api['adminUnitPage']>[0]) => (await turnPages((n) => admin.adminUnitPage(filter, n))).map(({ people: _people, ...unit }) => unit)
+        expect(await page({})).toEqual(all)
+        expect(await page({ dong: 101, ho: '20' })).toEqual(all.filter((unit) => unit.dong === 101 && String(unit.ho).includes('20')))
+        expect(await page({ isUncheckedOnly: true })).toEqual(all.filter((unit) => !unit.isOrientationChecked))
+        expect(await admin.adminDongs()).toEqual([...new Set(all.map((unit) => unit.dong))])
+        const peopleOf = async (dong: number, ho: number) => (await admin.adminUnitPage({ dong, ho: String(ho) }, 1)).rows[0].people
+        expect(await peopleOf(101, 1203)).toHaveLength(2)
+        await admin.adminSuspendMember(world.uid.spouseA, '사유')
+        expect(await peopleOf(101, 1203)).toHaveLength(1)
+        expect(await peopleOf(101, 1301)).toEqual([])
+      })
+      it('변경 기록은 한 일, 검색어, 회원으로 거르고 최근 것부터 나온다', async () => {
+        for (let i = 0; i < 11; i += 1) {
+          await admin.adminSuspendMember(world.uid.residentB, `사유-${i}`)
+          await admin.adminRestoreMember(world.uid.residentB)
+        }
+        await admin.adminSuspendMember(world.uid.spouseA, '100% 확인')
+        const all = await boss.adminLogs()
+        const page = (filter: Parameters<Api['adminLogPage']>[0]) => turnPages((n) => boss.adminLogPage(filter, n))
+        expect(await page({})).toEqual(all)
+        expect(await page({ targetUid: world.uid.residentB })).toEqual(all.filter((log) => log.targetUid === world.uid.residentB))
+        expect(await page({ action: '일시 정지', words: '사유-10' })).toHaveLength(1)
+        // %와 _가 '아무 글자나'로 쓰이면 모든 기록이 나온다.
+        expect((await page({ words: '%' })).map((log) => log.reason)).toEqual(['100% 확인'])
+        expect(await page({ words: '사_유' })).toEqual([])
+        expect((await boss.adminLogPage({ words: '없는 말' }, 1)).actions).toEqual(expect.arrayContaining(['일시 정지', '정지 해제']))
+      })
+      it('없는 쪽을 물으면 가장 가까운 쪽을 주고, 너무 긴 검색어는 거절한다', async () => {
+        for (const [asked, page] of [[-1, 1], [0, 1], [999, 1]]) await expect(admin.adminMemberPage({ isWaiting: true }, asked)).resolves.toMatchObject({ page })
+        const words = '가'.repeat(101)
+        await expect(admin.adminMemberPage({ words }, 1)).rejects.toEqual(code('invalid'))
+        await expect(admin.adminUnitPage({ ho: words }, 1)).rejects.toEqual(code('invalid'))
+        await expect(boss.adminLogPage({ words }, 1)).rejects.toEqual(code('invalid'))
+      })
     })
 
     describe('관리자', () => {

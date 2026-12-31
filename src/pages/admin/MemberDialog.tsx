@@ -17,7 +17,7 @@ export type MemberAction = 'suspend' | 'restore' | 'moveOut' | 'grantSuper' | 'g
 /** 회원 한 명의 상태와 이력을 보고 권한을 바꾸는 창 */
 export function MemberDialog({ member, onAction, onClose }: { member: MemberRow; onAction: (action: MemberAction) => void; onClose: () => void }) {
   const isSuper = useCanOpen('superAdmin')
-  const logs = useQuery(`member-logs-${member.uid}`, async (api) => (isSuper ? (await api.adminLogs()).filter((log) => log.targetUid === member.uid) : []))
+  const logs = useQuery(`member-logs-${member.uid}`, async (api) => (isSuper ? api.adminLogPage({ targetUid: member.uid }, 1) : null))
   const isApproved = member.approval === 'approved'
   const canErase = isSuper && !isApproved && member.role === 'resident'
   return (
@@ -51,12 +51,13 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
               {!member.canManage && <Text color="secondary">관리자와 최고 관리자의 권한은 최고 관리자만 바꿉니다.</Text>}
               {isSuper && <VStack gap={2}>
                 <Heading level={3}>이력</Heading>
-                {logs.data?.length === 0 && <Text color="secondary">남은 기록이 없습니다.</Text>}
+                {logs.data?.total === 0 && <Text color="secondary">남은 기록이 없습니다.</Text>}
                 <List hasDividers density="compact">
-                  {(logs.data ?? []).map((log) => (
+                  {(logs.data?.rows ?? []).map((log) => (
                     <ListItem key={log.id} label={log.action} description={[`${log.at} ${log.actor}`, log.reason].filter(Boolean).join(' · ')} />
                   ))}
                 </List>
+                {logs.data && logs.data.total > logs.data.rows.length && <Text color="secondary">{`최근 ${logs.data.rows.length}건입니다. 이전 기록은 변경 기록에서 이름으로 찾아 주세요.`}</Text>}
               </VStack>}
             </VStack>
           </LayoutContent>

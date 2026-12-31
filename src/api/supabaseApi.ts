@@ -3,7 +3,7 @@ import { PLAN_TYPES, type Floorplan, type PlanType } from '../domain/types'
 import { assertJpeg } from '../domain/validate'
 import { ApiError, type ApiErrorCode } from './ApiError'
 import { readPlanImages, savePlanImages, type PlanImages } from './floorplanCache'
-import type { Api, Me } from './types'
+import type { Api, CommonFilter, DefectFilter, LogFilter, Me, MemberFilter, UnitFilter } from './types'
 
 /** supabase/migrations의 함수가 내는 코드. 나머지 오류에는 SQL이 섞일 수 있어 내용을 화면에 옮기지 않는다. */
 const ownCodes: Record<string, ApiErrorCode> = {
@@ -42,6 +42,9 @@ async function readFailure(response: Response | null): Promise<{ code: string; m
   if (response?.status === 429) return { code: 'PT429', message: '오늘 사진을 주고받을 수 있는 양을 다 썼습니다. 오전 9시 이후에 다시 시도해 주세요.' }
   return { code: '', message: '' }
 }
+
+/** 고르지 않은 조건은 DB에 null로 보낸다. 빠뜨리면 DB가 함수를 찾지 못한다. */
+type Loose<T> = { [K in keyof T]: T[K] | null }
 
 type Watch = {
   /** 내 정보를 읽을 때마다 부른다. */
@@ -126,6 +129,7 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
     requestUnit: (request) => call('request_unit', { request }),
     household: () => call('household'),
 
+    adminMemberPage: ({ isWaiting = false, state = null, words = '' }: Loose<MemberFilter>, page) => call('admin_member_page', { is_waiting: isWaiting, state, words, page }),
     adminMembers: () => call('admin_members'),
     adminApproveMember: (target, seen) => call('admin_approve_member', { target, seen }),
     adminRejectMember: (target, reason) => call('admin_reject_member', { target, reason }),
@@ -141,9 +145,12 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
       let left = 1
       while (left > 0) left = ((await (await sendPhoto('/api/erased-photos', { method: 'POST' })).json()) as { left: number }).left
     },
+    adminDongs: () => call('admin_dongs'),
+    adminUnitPage: ({ dong = null, ho = '', isUncheckedOnly = false }: Loose<UnitFilter>, page) => call('admin_unit_page', { dong, ho, is_unchecked_only: isUncheckedOnly, page }),
     adminUnits: () => call('admin_units'),
     adminSetUnitPlan: (target, planType, mirrored, isWholeLine) =>
       call('admin_set_unit_plan', { target, plan_type: planType, mirrored, whole_line: isWholeLine }),
+    adminLogPage: ({ action = null, words = '', targetUid = null }: Loose<LogFilter>, page) => call('admin_log_page', { action, words, target: targetUid, page }),
     adminLogs: () => call('admin_logs'),
 
     listDefects: () => call('list_defects'),
@@ -162,6 +169,8 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
     markSame: (target, hasSame) => call('mark_same', { target, has_same: hasSame }),
 
     adminSummary: () => call('admin_summary'),
+    adminDefectPage: ({ status = null, dong = null, trade = null, words = '' }: Loose<DefectFilter>, page) => call('admin_defect_page', { status, dong, trade, words, page }),
+    adminCommonPage: ({ isWaiting = false, status = null, scope = null, words = '' }: Loose<CommonFilter>, page) => call('admin_common_page', { is_waiting: isWaiting, status, scope, words, page }),
     adminCommon: () => call('admin_common'),
     adminReviewCommon: (target, version, isApproved, reason) => call('admin_review_common', { target, version, is_approved: isApproved, reason }),
     adminDefects: () => call('admin_defects'),
