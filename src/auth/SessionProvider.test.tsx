@@ -116,6 +116,11 @@ it('서버 오류의 내용을 그대로 옮기지 않는다', async () => {
   await expect(api.household()).rejects.not.toThrow(/private/)
 })
 
+it('DB까지 가지 못한 답(code 없음)도 연결 실패로 알린다', async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: 'upstream error' } })
+  await expect(api.household()).rejects.toEqual(expect.objectContaining({ code: 'unavailable' }))
+})
+
 describe('빠른 가입', () => {
   const session = { user: { id: 'device', is_anonymous: true } } as AuthSession
   const quick = { dong: 101, ho: 1203, nickname: '별빛맘', pin: '730518' }

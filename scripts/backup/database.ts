@@ -14,7 +14,7 @@ const END = '\\.'
 /** 로그인에 필요한 것만. 로그인 상태(sessions)는 담지 않으므로 복구하면 모두 다시 로그인한다. */
 const AUTH_TABLES = ['users', 'identities']
 /** 접속 횟수 제한용 기록. IP가 들어 있고 복구할 이유가 없다. */
-const SKIPPED = 'private.lookup_hits'
+const SKIPPED = ['private.lookup_hits', 'private.quick_tries']
 
 async function listTables(sql: Sql): Promise<TableHead[]> {
   // 앱의 표는 이름을 적어 두지 않고 모두 찾는다. 표를 추가해도 백업에서 빠지지 않는다. 계산되는 열은 넣을 수 없어 뺀다.
@@ -23,7 +23,7 @@ async function listTables(sql: Sql): Promise<TableHead[]> {
     from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid
     where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
       and (n.nspname in ('private', 'public') or (n.nspname = 'auth' and c.relname in ${sql(AUTH_TABLES)}))
-      and n.nspname || '.' || c.relname <> ${SKIPPED}
+      and n.nspname || '.' || c.relname not in ${sql(SKIPPED)}
     group by 1, 2 order by n.nspname = 'auth' desc, 1, 2`
 }
 const migrationsOf = async (sql: Sql) =>
