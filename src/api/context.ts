@@ -23,10 +23,10 @@ export const unavailableAuth: AuthActions = {
 export const AuthContext = createContext<AuthActions>(unavailableAuth)
 export const useAuth = () => use(AuthContext)
 
-export type QueryState<T> = { data?: T; error?: ApiError; reload: () => void }
+export type QueryState<T> = { data?: T; error?: ApiError; /** data가 아직 이전 key의 것이다. */ isStale?: boolean; reload: () => void }
 
-/** key가 바뀌면 다시 읽는다. 이전 key의 늦은 응답은 버린다. */
-export function useQuery<T>(key: string, load: (api: Api) => Promise<T>): QueryState<T> {
+/** key가 바뀌면 다시 읽는다. 이전 key의 늦은 응답은 버린다. keepsPrevious면 새 값이 올 때까지 이전 값을 보여준다. */
+export function useQuery<T>(key: string, load: (api: Api) => Promise<T>, { keepsPrevious = false } = {}): QueryState<T> {
   const api = useApi()
   const [tick, setTick] = useState(0)
   const [result, setResult] = useState<{ api: Api; key: string; data?: T; error?: ApiError }>()
@@ -49,5 +49,7 @@ export function useQuery<T>(key: string, load: (api: Api) => Promise<T>): QueryS
   }, [api, key, tick])
 
   const isFresh = result?.api === api && result.key === key
-  return { data: isFresh ? result.data : undefined, error: isFresh ? result.error : undefined, reload }
+  // 다른 사람으로 로그인하면 api가 바뀐다. 그때는 이전 사람의 자료를 남기지 않는다.
+  const isStale = keepsPrevious && !isFresh && result?.api === api && result.data !== undefined
+  return { data: isFresh || isStale ? result?.data : undefined, error: isFresh ? result.error : undefined, isStale, reload }
 }

@@ -1,4 +1,5 @@
 import type {
+  Approval,
   DefectInput,
   DefectView,
   Floorplan,
@@ -56,6 +57,24 @@ export type Stats = {
 }
 export type FloorplanRow = { type: PlanType; plan: Floorplan | null }
 
+/** 목록의 한 쪽. 거르기와 검색은 서버가 하고 PAGE_SIZE만큼만 내려온다. */
+export type Paged<T> = {
+  rows: T[]
+  /** 조건에 맞는 전체 건수 */
+  total: number
+  /** 실제로 내려온 쪽. 없는 쪽을 물으면 가장 가까운 쪽이 온다. */
+  page: number
+}
+/** 조건과 상관없이 센, 승인을 기다리는 건수와 전체 건수 */
+type QueueCounts = { waiting: number; all: number }
+export type DefectFilter = { status?: Status; dong?: number; /** 빈 문자열이면 공종을 모르는 것만 */ trade?: string; words?: string }
+/** status를 고르면 공개된 시설 글만 나온다. */
+export type CommonFilter = { isWaiting?: boolean; status?: Status; scope?: 'common' | 'type'; words?: string }
+export type MemberFilter = { isWaiting?: boolean; state?: Role | Approval; words?: string }
+export type UnitFilter = { dong?: number; /** 호수에 들어 있는 숫자 */ ho?: string; isUncheckedOnly?: boolean }
+export type LogFilter = { action?: string; words?: string; targetUid?: string }
+export type UnitRow = Unit & { /** 승인된 사람 */ people: string[] }
+
 /** 화면이 쓰는 유일한 데이터 통로. 권한은 이 인터페이스를 구현하는 쪽에서 검사한다. */
 export type Api = {
   me(): Promise<Me>
@@ -96,6 +115,9 @@ export type Api = {
   photoUrl(id: string): Promise<string>
 
   adminSummary(): Promise<Summary>
+  /** 오래 기다린 신청부터 */
+  adminMemberPage(filter: MemberFilter, page: number): Promise<Paged<MemberRow> & QueueCounts>
+  /** 전체를 한 번에 준다. 아직 배포하지 않은 이전 화면만 부르며, 화면을 배포한 뒤 DB 함수와 함께 없앤다. */
   adminMembers(): Promise<MemberRow[]>
   /** seen은 관리자가 화면에서 본 신청이다. 그사이 신청이 바뀌었으면 승인하지 않고 conflict를 낸다. */
   adminApproveMember(uid: string, seen: UnitRequest): Promise<void>
@@ -119,17 +141,27 @@ export type Api = {
   /** 최고 관리자만 */
   adminStats(): Promise<Stats>
   /** 최고 관리자만 */
+  adminDefectPage(filter: DefectFilter, page: number): Promise<Paged<DefectView>>
+  /** 시설 글과 타입 글. 승인 대기만 볼 때는 오래된 글부터, 아니면 최근 글부터 */
+  adminCommonPage(filter: CommonFilter, page: number): Promise<Paged<DefectView> & QueueCounts>
+  /** 최고 관리자만. 전체를 한 번에 주므로 모아서 인쇄하는 리포트에서만 쓴다. */
   adminDefects(): Promise<DefectView[]>
-  /** 시설 글과 타입 글 */
+  /** 시설 글과 타입 글 전체. 역시 리포트에서만 쓴다. */
   adminCommon(): Promise<DefectView[]>
   adminReviewCommon(id: string, version: number, isApproved: boolean, reason: string): Promise<void>
+  /** 단지에 있는 동 번호 */
+  adminDongs(): Promise<number[]>
+  adminUnitPage(filter: UnitFilter, page: number): Promise<Paged<UnitRow>>
+  /** adminMembers처럼 이전 화면만 부른다. */
   adminUnits(): Promise<Unit[]>
   /** isWholeLine이면 같은 동 같은 라인의 모든 층에 적용한다. */
   adminSetUnitPlan(unitId: string, planType: PlanType, mirrored: boolean, isWholeLine: boolean): Promise<void>
   adminFloorplans(): Promise<FloorplanRow[]>
   /** 최고 관리자만. 기본 방향과 좌우 반전 그림(JPEG)을 함께 바꾼다. */
   adminSetFloorplan(type: PlanType, image: Blob, mirroredImage: Blob): Promise<void>
-  /** 최고 관리자만 */
+  /** 최고 관리자만. 최근 기록부터. actions는 기록에 있는 '한 일'의 종류 */
+  adminLogPage(filter: LogFilter, page: number): Promise<Paged<LogEntry> & { actions: string[] }>
+  /** 최고 관리자만. adminMembers처럼 이전 화면만 부른다. */
   adminLogs(): Promise<LogEntry[]>
 }
 

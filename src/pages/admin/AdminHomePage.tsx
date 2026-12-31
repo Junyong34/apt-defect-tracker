@@ -86,8 +86,8 @@ function SuperSections({ stats, logs }: { stats: Stats; logs: LogEntry[] }) {
 export function AdminHomePage() {
   const isSuper = useCanOpen('superAdmin')
   const query = useQuery(`admin-home-${isSuper}`, async (api) => {
-    const [summary, detail] = await Promise.all([api.adminSummary(), isSuper ? Promise.all([api.adminStats(), api.adminLogs()]) : null])
-    return { summary, detail: detail && { stats: detail[0], logs: detail[1].slice(0, RECENT) } }
+    const [summary, detail] = await Promise.all([api.adminSummary(), isSuper ? Promise.all([api.adminStats(), api.adminLogPage({}, 1)]) : null])
+    return { summary, detail: detail && { stats: detail[0], logs: detail[1].rows.slice(0, RECENT) } }
   })
   return (
     <Page title="관리자 홈" width="full">

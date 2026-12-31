@@ -15,16 +15,19 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Switch } from '@astryxdesign/core/Switch'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
+import type { UnitRow } from '../../api/types'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
+import { PagedList } from '../../components/PagedList'
+import { SearchInput } from '../../components/SearchInput'
 import { useAction } from '../../components/useAction'
 import { lineOf, orientationLabel, unitName } from '../../domain/format'
 import { PLAN_TYPES, type LogEntry, type PlanType, type Unit } from '../../domain/types'
 import { shrinkPhoto } from '../../lib/shrinkPhoto'
+import { DongSelector } from './DongSelector'
+import { useFilters } from './useFilters'
 
 function UnitDialog({ unit, onSave, onClose }: { unit: Unit; onSave: (type: PlanType, mirrored: boolean, isWholeLine: boolean) => void; onClose: () => void }) {
   const [planType, setPlanType] = useState(unit.planType)
@@ -74,24 +77,18 @@ function UnitDialog({ unit, onSave, onClose }: { unit: Unit; onSave: (type: Plan
   )
 }
 
-type UnitRow = Unit & { people: string[] }
-
 export function UnitsPage() {
   const api = useApi()
   const act = useAction()
-  const [params, setParams] = useSearchParams()
-  const isUncheckedOnly = params.get('only') === 'unchecked'
-  const [ho, setHo] = useState('')
-  const query = useQuery('units', async (a) => {
-    const [units, members] = await Promise.all([a.adminUnits(), a.adminMembers()])
-    const people = Map.groupBy(
-      members.filter((m) => m.unit && m.approval === 'approved'),
-      (m) => m.unit!.id,
-    )
-    return units.map((unit): UnitRow => ({ ...unit, people: (people.get(unit.id) ?? []).map((m) => `${m.name} (${m.relation})`) }))
-  })
+  const { get, page, set } = useFilters()
+  const [dong, ho, isUncheckedOnly] = [get('dong'), get('ho'), get('only') === 'unchecked']
+  const dongs = useQuery('admin-dongs', (a) => a.adminDongs())
+  const query = useQuery(
+    `units-${JSON.stringify([dong, ho, isUncheckedOnly, page])}`,
+    (a) => a.adminUnitPage({ dong: Number(dong) || undefined, ho, isUncheckedOnly }, page),
+    { keepsPrevious: true },
+  )
   const [editing, setEditing] = useState<Unit | null>(null)
-  const [dong, setDong] = useState<number | null>(null)
   // 휴대폰에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
   const isNarrow = useMediaQuery('(max-width: 768px)')
   const orientationOf = (unit: Unit) => `${orientationLabel(unit.mirrored)}${unit.isOrientationChecked ? '' : ' (추정)'}`
@@ -109,54 +106,41 @@ export function UnitsPage() {
       renderCell: openEdit,
     },
   ]
+  const noMatch = <EmptyState isCompact title="조건에 맞는 호수가 없습니다" />
   return (
     <Page title="동·호수" description="평면 타입은 사람이 아니라 호수에 저장됩니다. 같은 집 가족은 같은 도면을 봅니다.">
-      <QueryView query={query}>
-        {(units) => {
-          const dongs = [...new Set(units.map((unit) => unit.dong))]
-          const selected = dong ?? dongs[0]
-          const shown = units.filter((unit) => unit.dong === selected && String(unit.ho).includes(ho.trim()) && !(isUncheckedOnly && unit.isOrientationChecked))
-          const noMatch = <EmptyState isCompact title="조건에 맞는 호수가 없습니다" />
-          return (
-            <VStack gap={4}>
-              <HStack gap={3} wrap="wrap" vAlign="center">
-                <Selector
-                  label="동"
-                  isLabelHidden
-                  width={140}
-                  options={dongs.map((value) => ({ value: String(value), label: `${value}동` }))}
-                  value={String(selected)}
-                  onChange={(value) => setDong(Number(value))}
-                />
-                <TextInput label="호" isLabelHidden type="search" startIcon="search" placeholder="호수" inputMode="numeric" hasClear width={140} value={ho} onChange={setHo} />
-                <Switch label="방향 미확인만" value={isUncheckedOnly} onChange={(isOn) => setParams(isOn ? { only: 'unchecked' } : {}, { replace: true })} />
-                <Text color="secondary">{`${shown.length}세대`}</Text>
-              </HStack>
-              {!isNarrow ? (
-                <Table data={shown} columns={columns} idKey="id" emptyState={noMatch} />
-              ) : shown.length === 0 ? (
-                noMatch
-              ) : (
-                <List hasDividers edge="flush">
-                  {shown.map((unit) => (
-                    <ListItem
-                      key={unit.id}
-                      label={<Text weight="semibold">{unitName(unit)}</Text>}
-                      description={
-                        <VStack>
-                          <Text type="supporting">{`${unit.planType ?? '타입 미정'} · ${orientationOf(unit)}`}</Text>
-                          <Text type="supporting">{`가입한 사람: ${unit.people.join(', ') || '없음'}`}</Text>
-                        </VStack>
-                      }
-                      endContent={openEdit(unit)}
-                    />
-                  ))}
-                </List>
-              )}
-            </VStack>
-          )
-        }}
-      </QueryView>
+      <VStack gap={4}>
+        <HStack gap={3} wrap="wrap" vAlign="center">
+          <DongSelector dongs={dongs.data ?? []} value={dong} onChange={(value) => set({ dong: value })} />
+          <SearchInput label="호" placeholder="호수" inputMode="numeric" width={140} value={ho} onChange={(value) => set({ ho: value })} />
+          <Switch label="방향 미확인만" value={isUncheckedOnly} onChange={(isOn) => set({ only: isOn ? 'unchecked' : null })} />
+        </HStack>
+        <PagedList query={query} unit="세대" onPage={(next) => set({ page: next })}>
+          {(units) =>
+            !isNarrow ? (
+              <Table data={units} columns={columns} idKey="id" emptyState={noMatch} />
+            ) : units.length === 0 ? (
+              noMatch
+            ) : (
+              <List hasDividers edge="flush">
+                {units.map((unit) => (
+                  <ListItem
+                    key={unit.id}
+                    label={<Text weight="semibold">{unitName(unit)}</Text>}
+                    description={
+                      <VStack>
+                        <Text type="supporting">{`${unit.planType ?? '타입 미정'} · ${orientationOf(unit)}`}</Text>
+                        <Text type="supporting">{`가입한 사람: ${unit.people.join(', ') || '없음'}`}</Text>
+                      </VStack>
+                    }
+                    endContent={openEdit(unit)}
+                  />
+                ))}
+              </List>
+            )
+          }
+        </PagedList>
+      </VStack>
       {editing && (
         <UnitDialog
           unit={editing}
@@ -283,9 +267,9 @@ export function FloorplansPage() {
 }
 
 export function LogsPage() {
-  const query = useQuery('logs', (api) => api.adminLogs())
-  const [action, setAction] = useState<string | null>(null)
-  const [words, setWords] = useState('')
+  const { get, page, set } = useFilters()
+  const [action, words] = [get('action'), get('q')]
+  const query = useQuery(`logs-${JSON.stringify([action, words, page])}`, (api) => api.adminLogPage({ action: action || undefined, words }, page), { keepsPrevious: true })
   const columns: TableColumn<LogEntry>[] = [
     { key: 'at', header: '시간', width: pixel(160) },
     { key: 'actor', header: '처리한 사람', width: pixel(110) },
@@ -295,22 +279,15 @@ export function LogsPage() {
   ]
   return (
     <Page title="변경 기록" description="승인과 권한 변경 기록은 관리자도 고치거나 지울 수 없습니다. 회원을 완전히 삭제하면 그 회원의 이름만 지워집니다." width="full">
-      <QueryView query={query}>
-        {(logs) => (
-          <VStack gap={4}>
-            <HStack gap={3} wrap="wrap">
-              <Selector label="한 일" isLabelHidden hasClear placeholder="모든 일" width={190} options={[...new Set(logs.map((log) => log.action))].sort()} value={action} onChange={setAction} />
-              <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="사람, 대상, 사유" hasClear width={240} value={words} onChange={setWords} />
-            </HStack>
-            <Table
-              data={logs.filter((log) => (!action || log.action === action) && [log.actor, log.target, log.reason].join(' ').includes(words.trim()))}
-              columns={columns}
-              idKey="id"
-              emptyState={<EmptyState isCompact title="조건에 맞는 기록이 없습니다" />}
-            />
-          </VStack>
-        )}
-      </QueryView>
+      <VStack gap={4}>
+        <HStack gap={3} wrap="wrap">
+          <Selector label="한 일" isLabelHidden hasClear placeholder="모든 일" width={190} options={query.data?.actions ?? []} value={action || null} onChange={(value) => set({ action: value })} />
+          <SearchInput placeholder="사람, 대상, 사유" width={240} value={words} onChange={(value) => set({ q: value })} />
+        </HStack>
+        <PagedList query={query} onPage={(next) => set({ page: next })}>
+          {(logs) => <Table data={logs} columns={columns} idKey="id" emptyState={<EmptyState isCompact title="조건에 맞는 기록이 없습니다" />} />}
+        </PagedList>
+      </VStack>
     </Page>
   )
 }

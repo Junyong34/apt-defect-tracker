@@ -3,150 +3,107 @@ import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
-import { useOutletContext, useParams, useSearchParams } from 'react-router'
+import { useOutletContext, useParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
 import { Page, QueryView } from '../../components/Page'
+import { PagedList } from '../../components/PagedList'
 import { ReasonDialog } from '../../components/ReasonDialog'
-import { StatusFilter } from '../../components/StatusFilter'
+import { SearchInput } from '../../components/SearchInput'
+import { StatusFilter, type StatusFilterValue } from '../../components/StatusFilter'
 import { useAction } from '../../components/useAction'
 import { defectTitle, isStatus, unitName } from '../../domain/format'
-import { TRADES, type DefectView, type Scope, type Status } from '../../domain/types'
+import { TRADES, type Scope, type Status } from '../../domain/types'
 import { NotFoundPage } from '../NotFoundPage'
 import { DefectTable } from './DefectTable'
+import { DongSelector } from './DongSelector'
+import { useFilters } from './useFilters'
 
 const TRADE_NAMES = [...new Set(Object.values(TRADES).flat())].sort()
+/** 주소에서 '공종을 모르는 것만'을 뜻하는 값 */
+const UNKNOWN = 'unknown'
 
-const matches = (defect: DefectView, words: string) => {
-  const text = [defect.unit && unitName(defect.unit), defectTitle(defect), defect.placeDetail, defect.note].join(' ')
-  return words.split(/\s+/).every((word) => text.includes(word))
-}
-
-/** 고른 조건을 주소에 남겨, 상세를 보고 돌아와도 그대로다. */
-function useFilters() {
-  const [params, setParams] = useSearchParams()
-  const status = params.get('status')
-  return {
-    get: (name: string) => params.get(name) ?? '',
-    status: isStatus(status) ? status : ('all' as const),
-    set: (name: string, value: string | null) =>
-      setParams(
-        (previous) => {
-          if (value && value !== 'all') previous.set(name, value)
-          else previous.delete(name)
-          return previous
-        },
-        { replace: true },
-      ),
-  }
-}
+const statusOf = (value: string) => (isStatus(value) ? value : undefined)
+const clearAll = (value: StatusFilterValue) => (value === 'all' ? null : value)
 
 export function AdminDefectsPage() {
-  const query = useQuery('admin-defects', (api) => api.adminDefects())
-  const { get, set, status } = useFilters()
-  const [dong, trade, words] = [get('dong'), get('trade'), get('q')]
+  const { get, page, set } = useFilters()
+  const [status, dong, trade, words] = [statusOf(get('status')), get('dong'), get('trade'), get('q')]
+  const dongs = useQuery('admin-dongs', (api) => api.adminDongs())
+  const query = useQuery(
+    `admin-defects-${JSON.stringify([status, dong, trade, words, page])}`,
+    (api) => api.adminDefectPage({ status, dong: Number(dong) || undefined, trade: trade === UNKNOWN ? '' : trade || undefined, words }, page),
+    { keepsPrevious: true },
+  )
   return (
     <Page title="세대 하자" description="볼 수만 있고 내용은 고칠 수 없습니다." width="full">
-      <QueryView query={query}>
-        {(defects) => (
-          <VStack gap={4}>
-            <HStack gap={3} wrap="wrap">
-              <StatusFilter value={status} onChange={(next) => set('status', next)} />
-              <Selector
-                label="동"
-                isLabelHidden
-                hasClear
-                placeholder="모든 동"
-                width={140}
-                options={[...new Set(defects.map((d) => String(d.unit?.dong)))].sort().map((value) => ({ value, label: `${value}동` }))}
-                value={dong || null}
-                onChange={(value) => set('dong', value)}
-              />
-              <Selector
-                label="공종"
-                isLabelHidden
-                hasClear
-                placeholder="모든 공종"
-                width={140}
-                options={[...TRADE_NAMES, { value: 'unknown', label: '모름' }]}
-                value={trade || null}
-                onChange={(value) => set('trade', value)}
-              />
-              <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="동·호수, 위치, 내용" hasClear width={240} value={words} onChange={(value) => set('q', value)} />
-            </HStack>
-            <DefectTable
-              scope="unit"
-              defects={defects.filter(
-                (d) =>
-                  (status === 'all' || d.status === status) &&
-                  (!dong || String(d.unit?.dong) === dong) &&
-                  (!trade || (d.trade || 'unknown') === trade) &&
-                  matches(d, words.trim()),
-              )}
-              hrefOf={paths.adminDefect}
-            />
-          </VStack>
-        )}
-      </QueryView>
+      <VStack gap={4}>
+        <HStack gap={3} wrap="wrap">
+          <StatusFilter value={status ?? 'all'} onChange={(next) => set({ status: clearAll(next) })} />
+          <DongSelector dongs={dongs.data ?? []} value={dong} onChange={(value) => set({ dong: value })} />
+          <Selector
+            label="공종"
+            isLabelHidden
+            hasClear
+            placeholder="모든 공종"
+            width={140}
+            options={[...TRADE_NAMES, { value: UNKNOWN, label: '모름' }]}
+            value={trade || null}
+            onChange={(value) => set({ trade: value })}
+          />
+          <SearchInput placeholder="동·호수, 위치, 내용" width={240} value={words} onChange={(value) => set({ q: value })} />
+        </HStack>
+        <PagedList query={query} onPage={(next) => set({ page: next })}>
+          {(defects) => <DefectTable scope="unit" defects={defects} hrefOf={paths.adminDefect} />}
+        </PagedList>
+      </VStack>
     </Page>
   )
 }
 
 export function AdminCommonPage() {
-  const query = useQuery('admin-common', (api) => api.adminCommon())
-  const { get, set, status } = useFilters()
-  const [kind, words] = [get('kind'), get('q')]
+  const { get, page, set } = useFilters()
+  const [status, words] = [statusOf(get('status')), get('q')]
+  const scope = (['common', 'type'] as const).find((value) => value === get('kind'))
   // 홈에서 처리 상태를 눌러 들어오면 전체 목록부터 보여준다.
-  const tab = get('tab') || (status === 'all' ? 'pending' : 'all')
+  const tab = get('tab') || (status ? 'all' : 'pending')
+  const query = useQuery(
+    `admin-common-${JSON.stringify(tab === 'pending' ? [tab, page] : [tab, status, scope, words, page])}`,
+    async (api) => ({ tab, ...(await api.adminCommonPage(tab === 'pending' ? { isWaiting: true } : { status, scope, words }, page)) }),
+    { keepsPrevious: true },
+  )
   return (
     <Page title="공용부 하자" description="아파트 시설 글과 같은 타입끼리 나누는 글을 함께 승인합니다." width="full">
-      <QueryView query={query}>
-        {(defects) => {
-          const waiting = defects.filter((d) => d.review === 'pending')
-          const shown = defects.filter(
-            (d) =>
-              // 타입 글에는 처리 상태가 없다.
-              (status === 'all' || (d.scope === 'common' && d.review === 'approved' && d.status === status)) && (!kind || d.scope === kind) && matches(d, words.trim()),
-          )
-          return (
-            <VStack gap={4}>
-              <TabList value={tab} onChange={(next) => set('tab', next)} hasDivider>
-                <Tab value="pending" label={`승인 대기 ${waiting.length}`} />
-                <Tab value="all" label={`전체 ${defects.length}`} />
-              </TabList>
-              {tab === 'all' && (
-                <HStack gap={3} wrap="wrap">
-                  <StatusFilter
-                    value={status}
-                    onChange={(next) => {
-                      set('tab', 'all')
-                      set('status', next)
-                    }}
-                  />
-                  <Selector
-                    label="구분"
-                    isLabelHidden
-                    hasClear
-                    placeholder="시설과 타입"
-                    width={150}
-                    options={[
-                      { value: 'common', label: '아파트 시설' },
-                      { value: 'type', label: '평면 타입' },
-                    ]}
-                    value={kind || null}
-                    onChange={(value) => set('kind', value)}
-                  />
-                  <TextInput label="검색" isLabelHidden type="search" startIcon="search" placeholder="위치, 내용" hasClear width={240} value={words} onChange={(value) => set('q', value)} />
-                </HStack>
-              )}
-              <DefectTable scope="common" defects={tab === 'pending' ? waiting : shown} hrefOf={paths.adminCommonDefect} />
-            </VStack>
-          )
-        }}
-      </QueryView>
+      <VStack gap={4}>
+        <TabList value={tab} onChange={(next) => set({ tab: next })} hasDivider>
+          <Tab value="pending" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
+          <Tab value="all" label={`전체 ${query.data?.all ?? ''}`} />
+        </TabList>
+        {tab === 'all' && (
+          <HStack gap={3} wrap="wrap">
+            <StatusFilter value={status ?? 'all'} onChange={(next) => set({ tab: 'all', status: clearAll(next) })} />
+            <Selector
+              label="구분"
+              isLabelHidden
+              hasClear
+              placeholder="시설과 타입"
+              width={150}
+              options={[
+                { value: 'common', label: '아파트 시설' },
+                { value: 'type', label: '평면 타입' },
+              ]}
+              value={scope ?? null}
+              onChange={(value) => set({ tab: 'all', kind: value })}
+            />
+            <SearchInput placeholder="위치, 내용" width={240} value={words} onChange={(value) => set({ tab: 'all', q: value })} />
+          </HStack>
+        )}
+        <PagedList query={query.data?.tab === tab ? query : { ...query, data: undefined }} onPage={(next) => set({ page: next })}>
+          {(defects) => <DefectTable scope="common" defects={defects} hrefOf={paths.adminCommonDefect} />}
+        </PagedList>
+      </VStack>
     </Page>
   )
 }
@@ -160,8 +117,8 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
   const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null)
   const defect = query.data
   // 하나를 처리하면 목록으로 돌아가지 않고 다음 글을 바로 검토할 수 있게 한다.
-  const waiting = useQuery(`admin-next-${id}-${defect?.review}`, async (a) => (scope === 'common' ? (await a.adminCommon()).filter((d) => d.review === 'pending' && d.id !== id) : []))
-  const next = defect?.review === 'pending' ? undefined : waiting.data?.at(-1)
+  const waiting = useQuery(`admin-next-${id}-${defect?.review}`, async (a) => (scope === 'common' ? (await a.adminCommonPage({ isWaiting: true }, 1)).rows.filter((d) => d.id !== id) : []))
+  const next = defect?.review === 'pending' ? undefined : waiting.data?.[0]
 
   if (query.error?.code === 'not_found' || (defect && (defect.scope === 'unit') !== (scope === 'unit'))) return <NotFoundPage />
 
