@@ -154,6 +154,13 @@ export function createDemoDb(): DemoDb {
   ]
   unitA.forEach((seed, i) => add('unit', 'unit-1', i === 2 ? demoUids.spouseA : demoUids.residentA, i + 1, seed))
 
+  // 사진이 네 장인 하자. 리포트와 도면에서 "더 있음"을 볼 수 있다.
+  const withMore = db.defects.find((d) => d.id === 'unit-1-5')!
+  for (const id of ['photo-unit-1-5-near-2', 'photo-unit-1-5-near-3']) {
+    withMore.photos.push({ id, kind: 'near', mark: null })
+    db.photos.push({ id, ownerUid: withMore.authorUid, defectId: withMore.id, url: drawPhoto(withMore.part, withMore.symptom, 'near') })
+  }
+
   const unitB: Seed[] = [
     ['거실', '바닥', '긁힘', '마루', '소파 자리 마루가 긁혀 있음', ['2026-12-09', '2026-12-09'], [0.3, 0.7]],
     ['침실2', '문', '틈·단차', '문', '문을 닫아도 위쪽이 벌어짐', ['2026-12-13', '2026-12-13'], [0.75, 0.08]],

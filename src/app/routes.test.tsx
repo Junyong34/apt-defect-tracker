@@ -165,6 +165,12 @@ describe('휴대폰의 관리자 화면은 표 대신 목록에 작업 버튼을
   })
 })
 
+it('리포트는 사진이 더 있는 하자에만 남은 장수를 적고, 완료 사진은 세지 않는다', async () => {
+  open(paths.report, demoUids.residentA)
+  expect(await screen.findAllByText(/더 있음/)).toHaveLength(1)
+  expect(screen.getByText('사진 2장 더 있음')).toBeTruthy()
+})
+
 it.each([paths.defect('unit-1-1'), paths.defects, paths.report])('%s: 설명에 넣은 태그를 글자로만 보여준다', async (path) => {
   const attack = '<img src=x onerror=alert(1)><script>alert(1)</script>'
   const db = createDemoDb()

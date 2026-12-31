@@ -186,6 +186,7 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
 function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: Floorplan | null; showUnit: boolean }) {
   const photos = d.photos.filter((p) => p.kind !== 'done').slice(0, 2)
   const donePhoto = d.photos.find((p) => p.kind === 'done')
+  const hiddenPhotos = d.photos.length - photos.length - (donePhoto ? 1 : 0)
   return (
     <VStack gap={2} style={{ border: line, borderRadius: 6, padding: 10, height: 322, overflow: 'hidden' }}>
       <HStack gap={2} vAlign="center">
@@ -204,6 +205,11 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
           <Photo key={photo.id} photo={photo} alt={photoKindLabel[photo.kind]} />
         ))}
       </Grid>
+      {hiddenPhotos > 0 && (
+        <Text size="xsm" weight="bold">
+          사진 {hiddenPhotos}장 더 있음
+        </Text>
+      )}
       <HStack gap={2}>
         <StackItem size="fill">
           <VStack gap={0.5}>
@@ -222,13 +228,13 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
           </VStack>
         </StackItem>
         {donePhoto ? (
-          <VStack width={150}>
+          <VStack width={150} style={{ flexShrink: 0 }}>
             <Photo photo={donePhoto} alt="완료 후" />
           </VStack>
         ) : (
           plan &&
           d.pin && (
-            <VStack width={150}>
+            <VStack width={150} style={{ flexShrink: 0 }}>
               <FloorPlan plan={plan} mirrored={d.unit?.mirrored ?? false} pins={pinsOf([d])} pinSize={8} label="도면 위치" />
             </VStack>
           )

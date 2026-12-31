@@ -60,6 +60,7 @@ export function FloorplanPage() {
                         <Photo key={photo.id} photo={photo} alt={photoKindLabel[photo.kind]} caption={photoKindLabel[photo.kind]} />
                       ))}
                     </Grid>
+                    {selected.photos.length > 2 && <Text type="supporting">사진 {selected.photos.length - 2}장 더 있음</Text>}
                     <HStack gap={2}>
                       <Button label="자세히 보기" variant="primary" href={paths.defect(selected.id)} />
                       <Button label="목록으로" variant="ghost" onClick={() => setSelectedId(null)} />
