@@ -2,10 +2,20 @@ import { lazy, Suspense } from 'react'
 import type { RouteObject } from 'react-router'
 import { RequireArea } from '../auth/RequireArea'
 import { ResidentLayout } from '../layouts/ResidentLayout'
-import { LoginPage } from '../pages/LoginPage'
+import { LoginPage } from '../pages/auth/LoginPage'
+import { PendingPage } from '../pages/auth/PendingPage'
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
+import { SignupPage } from '../pages/auth/SignupPage'
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PageLoading } from '../pages/PageLoading'
-import { PendingPage } from '../pages/PendingPage'
+import { UnitReportPage } from '../pages/report/ReportPage'
+import { CommonPage, MyCommonPage } from '../pages/resident/CommonPages'
+import { CommonDefectPage, UnitDefectPage } from '../pages/resident/DefectDetailPages'
+import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
+import { DefectsPage } from '../pages/resident/DefectsPage'
+import { FloorplanPage } from '../pages/resident/FloorplanPage'
+import { MePage } from '../pages/resident/MePage'
 import { ResidentHomePage } from '../pages/resident/ResidentHomePage'
 import { paths } from './paths'
 
@@ -14,16 +24,35 @@ const AdminApp = lazy(() => import('./AdminApp'))
 export const routes: RouteObject[] = [
   {
     element: <RequireArea area="guest" />,
-    children: [{ path: paths.login, Component: LoginPage }],
+    children: [
+      { path: paths.login, Component: LoginPage },
+      { path: paths.signup, Component: SignupPage },
+      { path: paths.resetPassword, Component: ResetPasswordPage },
+    ],
   },
-  {
-    element: <RequireArea area="pending" />,
-    children: [{ path: paths.pending, Component: PendingPage }],
-  },
+  { element: <RequireArea area="verify" />, children: [{ path: paths.verifyEmail, Component: VerifyEmailPage }] },
+  { element: <RequireArea area="pending" />, children: [{ path: paths.pending, Component: PendingPage }] },
   {
     element: <RequireArea area="resident" />,
     children: [
-      { Component: ResidentLayout, children: [{ path: paths.home, Component: ResidentHomePage }] },
+      {
+        Component: ResidentLayout,
+        children: [
+          { path: paths.home, Component: ResidentHomePage },
+          { path: paths.defects, Component: DefectsPage },
+          { path: paths.defectNew, Component: NewUnitDefectPage },
+          { path: paths.defect(), Component: UnitDefectPage },
+          { path: paths.defectEdit(), Component: EditUnitDefectPage },
+          { path: paths.floorplan, Component: FloorplanPage },
+          { path: paths.common, Component: CommonPage },
+          { path: paths.commonNew, Component: NewCommonDefectPage },
+          { path: paths.commonMine, Component: MyCommonPage },
+          { path: paths.commonDefect(), Component: CommonDefectPage },
+          { path: paths.commonEdit(), Component: EditCommonDefectPage },
+          { path: paths.me, Component: MePage },
+        ],
+      },
+      { path: paths.report, Component: UnitReportPage },
     ],
   },
   {

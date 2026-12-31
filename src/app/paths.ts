@@ -1,7 +1,33 @@
-/** 주소는 계획문서에서 확정한다. 코드에서는 항상 이 상수를 쓴다. */
+/** 주소는 계획문서의 '화면별 URL'을 따른다. 코드에서는 항상 이 상수를 쓴다. */
 export const paths = {
   login: '/login',
+  signup: '/signup',
+  resetPassword: '/reset-password',
+  verifyEmail: '/verify-email',
   pending: '/pending',
+
   home: '/',
+  defects: '/defects',
+  defectNew: '/defects/new',
+  defect: (id = ':id') => `/defects/${id}`,
+  defectEdit: (id = ':id') => `/defects/${id}/edit`,
+  floorplan: '/floorplan',
+  common: '/common',
+  commonNew: '/common/new',
+  commonMine: '/common/mine',
+  commonDefect: (id = ':id') => `/common/${id}`,
+  commonEdit: (id = ':id') => `/common/${id}/edit`,
+  report: '/report',
+  me: '/me',
+
   admin: '/admin',
+  adminMembers: '/admin/members',
+  adminCommon: '/admin/common',
+  adminCommonDefect: (id = ':id') => `/admin/common/${id}`,
+  adminDefects: '/admin/defects',
+  adminDefect: (id = ':id') => `/admin/defects/${id}`,
+  adminUnits: '/admin/units',
+  adminFloorplans: '/admin/floorplans',
+  adminReports: '/admin/reports',
+  adminLogs: '/admin/logs',
 } as const

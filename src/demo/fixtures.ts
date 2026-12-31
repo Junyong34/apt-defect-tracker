@@ -1,0 +1,174 @@
+import type { Defect, DefectInput, LogEntry, Member, Part, PhotoKind, Symptom, Unit } from '../domain/types'
+import { demoFloorplan } from './floorplans'
+import { drawPhoto } from './photos'
+
+export type StoredPhoto = { id: string; ownerUid: string; defectId: string | null; url: string }
+export type DemoDb = {
+  members: Member[]
+  units: Unit[]
+  defects: Defect[]
+  photos: StoredPhoto[]
+  logs: LogEntry[]
+}
+
+/** 사람, 동·호수, 하자는 모두 지어낸 것이다. */
+export const demoUids = {
+  residentA: 'u-a',
+  spouseA: 'u-a2',
+  residentB: 'u-b',
+  pending: 'u-pending',
+  rejected: 'u-rejected',
+  suspended: 'u-suspended',
+  admin: 'u-admin',
+} as const
+
+export function createDemoDb(): DemoDb {
+  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [] }
+
+  db.units = [
+    { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false },
+    { id: 'unit-2', dong: 101, ho: 1204, planType: '74A', mirrored: true },
+    { id: 'unit-3', dong: 102, ho: 705, planType: '74A', mirrored: false },
+    { id: 'unit-4', dong: 103, ho: 302, planType: null, mirrored: false },
+  ]
+
+  const member = (uid: string, name: string, extra: Partial<Member>): Member => ({
+    uid,
+    name,
+    email: `${uid.slice(2)}@example.com`,
+    relation: '소유자',
+    role: 'resident',
+    approval: 'approved',
+    emailVerified: true,
+    unitId: null,
+    unitRequest: null,
+    reason: '',
+    requestedOn: '2026-12-20',
+    ...extra,
+  })
+  db.members = [
+    member(demoUids.residentA, '김하늘', { unitId: 'unit-1', requestedOn: '2026-12-03' }),
+    member(demoUids.spouseA, '이바다', { unitId: 'unit-1', relation: '배우자', requestedOn: '2026-12-05' }),
+    member(demoUids.residentB, '박도윤', { unitId: 'unit-2', requestedOn: '2026-12-08' }),
+    member('u-c', '송은채', { unitId: 'unit-3', relation: '세입자', requestedOn: '2026-12-11' }),
+    member(demoUids.pending, '최서연', {
+      approval: 'pending',
+      requestedOn: '2026-12-29',
+      unitRequest: { dong: 101, ho: 1301, planType: '74A', mirrored: null },
+    }),
+    member('u-pending2', '강민재', {
+      approval: 'pending',
+      relation: '가족',
+      requestedOn: '2026-12-30',
+      unitRequest: { dong: 101, ho: 1203, planType: '74A', mirrored: false },
+    }),
+    member(demoUids.rejected, '정우진', {
+      approval: 'rejected',
+      reason: '입주자 명부에서 이름을 찾지 못했습니다. 동·호수를 확인해 다시 신청해 주세요.',
+      requestedOn: '2026-12-18',
+      unitRequest: { dong: 105, ho: 1101, planType: null, mirrored: null },
+    }),
+    member(demoUids.suspended, '한지우', {
+      approval: 'suspended',
+      reason: '이사 여부 확인이 필요합니다.',
+      unitId: 'unit-4',
+      requestedOn: '2026-12-10',
+    }),
+    member(demoUids.admin, '윤지호', { role: 'admin', requestedOn: '2026-11-30' }),
+  ]
+
+  const rooms = demoFloorplan('74A')!
+  const pinIn = (space: string, dx: number, dy: number) => {
+    const room = rooms.rooms.find((r) => r.name === space)
+    if (!room) return null
+    const [x0, y0, x1, y1] = room.rects[0]
+    return { x: (x0 + (x1 - x0) * dx) / rooms.width, y: (y0 + (y1 - y0) * dy) / rooms.height }
+  }
+
+  type Seed = [space: string, part: Part, symptom: Symptom, trade: string, note: string, dates: [string, string, string?], pin?: [number, number], extra?: Partial<Defect>]
+  const add = (scope: Defect['scope'], unitId: string | null, authorUid: string, no: number, seed: Seed) => {
+    const [space, part, symptom, trade, note, [createdOn, updatedOn, doneOn], pin, extra] = seed
+    const id = `${scope === 'unit' ? unitId : 'common'}-${no}`
+    const kinds: PhotoKind[] = doneOn ? ['far', 'near', 'done'] : ['far', 'near']
+    const photos: DefectInput['photos'] = kinds.map((kind) => ({
+      id: `photo-${id}-${kind}`,
+      kind,
+      mark: kind === 'done' ? null : { x: 0.5, y: 0.5 },
+    }))
+    for (const photo of photos) {
+      db.photos.push({ id: photo.id, ownerUid: authorUid, defectId: id, url: drawPhoto(part, symptom, photo.kind) })
+    }
+    db.defects.push({
+      id,
+      scope,
+      no,
+      unitId,
+      authorUid,
+      space,
+      placeDetail: '',
+      part,
+      symptom,
+      trade,
+      note,
+      foundOn: createdOn,
+      pin: pin ? pinIn(space, ...pin) : null,
+      photos,
+      status: doneOn ? 'done' : 'open',
+      review: scope === 'common' ? 'approved' : null,
+      reviewReason: '',
+      version: 1,
+      createdOn,
+      updatedOn,
+      doneOn: doneOn ?? null,
+      ...extra,
+    })
+  }
+
+  const unitA: Seed[] = [
+    ['현관', '벽', '긁힘', '도장', '신발장 옆 벽 페인트가 길게 긁혀 있음', ['2026-12-04', '2026-12-04'], [0.25, 0.4]],
+    ['욕실1', '바닥', '틈·단차', '줄눈', '세면대 아래 줄눈이 비어 물이 고임', ['2026-12-04', '2026-12-12'], [0.6, 0.45], { status: 'doing' }],
+    ['거실', '벽', '들뜸', '도배', '창가 쪽 이음매가 손바닥만큼 떠 있음', ['2026-12-04', '2026-12-04'], [0.9, 0.82]],
+    ['주방/식당', '가구', '작동 불량', '가구', '싱크대 두 번째 서랍이 끝까지 닫히지 않음', ['2026-12-05', '2026-12-18', '2026-12-18'], [0.4, 0.15]],
+    ['침실1', '창', '작동 불량', '창호', '손잡이가 뻑뻑해 잠기지 않음', ['2026-12-05', '2026-12-15'], [0.35, 0.9], { status: 'doing' }],
+    ['침실3', '바닥', '찍힘', '마루', '문 앞 마루 한 장이 파여 있음', ['2026-12-09', '2026-12-09'], [0.7, 0.2]],
+    ['발코니(주방)', '천장', '누수', '', '비 온 다음 날 천장에 물 자국이 생김', ['2026-12-21', '2026-12-28'], [0.45, 0.3]],
+    ['욕실2', '설비', '작동 불량', '설비', '환풍기를 켜면 떨리는 소리가 남', ['2026-12-10', '2026-12-22', '2026-12-22'], [0.3, 0.7]],
+  ]
+  unitA.forEach((seed, i) => add('unit', 'unit-1', i === 2 ? demoUids.spouseA : demoUids.residentA, i + 1, seed))
+
+  const unitB: Seed[] = [
+    ['거실', '바닥', '긁힘', '마루', '소파 자리 마루가 긁혀 있음', ['2026-12-09', '2026-12-09'], [0.3, 0.7]],
+    ['침실2', '문', '틈·단차', '문', '문을 닫아도 위쪽이 벌어짐', ['2026-12-13', '2026-12-13'], [0.75, 0.08]],
+  ]
+  unitB.forEach((seed, i) => add('unit', 'unit-2', demoUids.residentB, i + 1, seed))
+  add('unit', 'unit-3', 'u-c', 1, ['침실1', '천장', '균열', '도장', '조명 옆에 실금이 있음', ['2026-12-14', '2026-12-14'], [0.5, 0.5]])
+
+  const common: [string, string, Seed][] = [
+    ['지하 1층 A구역 기둥 옆', demoUids.residentB, ['주차장', '바닥', '누수', '', '비가 오면 물이 고여 미끄러움', ['2026-12-10', '2026-12-16'], undefined, { status: 'doing' }]],
+    ['101동 1~2호 라인', demoUids.residentA, ['엘리베이터', '문', '긁힘', '도장', '안쪽 문에 깊게 긁힌 자국', ['2026-12-12', '2026-12-12']]],
+    ['102동 3층 계단참', 'u-c', ['계단·복도', '벽', '균열', '', '창문 아래로 금이 길게 이어짐', ['2026-12-15', '2026-12-26', '2026-12-26']]],
+    ['103동 앞 화단', demoUids.residentA, ['조경', '설비', '작동 불량', '전기', '보행로 조명 세 개가 켜지지 않음', ['2026-12-27', '2026-12-27'], undefined, { review: 'pending' }]],
+    ['101동 출입구 위', demoUids.residentB, ['외벽', '벽', '들뜸', '', '외벽 타일이 들떠 떨어질 것 같음', ['2026-12-30', '2026-12-30'], undefined, { review: 'pending' }]],
+    ['지하 2층', demoUids.residentA, ['주차장', '벽', '오염', '', '벽에 낙서가 있음', ['2026-12-11', '2026-12-13'], undefined, { review: 'rejected', reviewReason: '하자가 아니라 훼손이어서 관리사무소에 전달했습니다.' }]],
+  ]
+  common.forEach(([placeDetail, uid, seed], i) => {
+    seed[7] = { ...seed[7], placeDetail }
+    add('common', null, uid, i + 1, seed)
+  })
+
+  db.logs = [
+    { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '가입 반려', target: '정우진 (105동 1101호)', reason: '입주자 명부에서 이름을 찾지 못함' },
+    { id: 'log-3', at: '2026-12-16 09:40', actor: '윤지호', action: '일시 정지', target: '한지우 (103동 302호)', reason: '이사 여부 확인 필요' },
+    { id: 'log-2', at: '2026-12-13 14:05', actor: '윤지호', action: '공용부 글 반려', target: '공용부 6번', reason: '하자가 아니라 훼손' },
+    { id: 'log-1', at: '2026-12-08 11:20', actor: '윤지호', action: '가입 승인', target: '박도윤 (101동 1204호)', reason: '' },
+  ]
+  return db
+}
+
+/** .env.local의 VITE_DEV_SESSION으로 처음 볼 사람을 고른다. */
+export function initialViewer(value: string | undefined): string | null {
+  if (value === 'pending') return demoUids.pending
+  if (value === 'admin') return demoUids.admin
+  if (value === 'signedOut') return null
+  return demoUids.residentA
+}

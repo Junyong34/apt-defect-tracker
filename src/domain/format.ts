@@ -1,0 +1,19 @@
+import type { Approval, DefectInput, PhotoKind, Review, Status, UnitLabel } from './types'
+
+export const statusLabel: Record<Status, string> = { open: '미처리', doing: '처리 중', done: '완료' }
+export const isStatus = (value: string | null): value is Status => value === 'open' || value === 'doing' || value === 'done'
+export const photoKindLabel: Record<PhotoKind, string> = { far: '멀리서', near: '가까이', done: '완료 후' }
+export const reviewLabel: Record<Review, string> = { pending: '승인 대기', approved: '공개 중', rejected: '반려' }
+export const approvalLabel: Record<Approval, string> = {
+  pending: '승인 대기',
+  approved: '승인',
+  rejected: '반려',
+  suspended: '정지',
+}
+
+export const unitName = (unit: UnitLabel) => `${unit.dong}동 ${unit.ho}호`
+export const defectTitle = (d: Pick<DefectInput, 'space' | 'part' | 'symptom'>) => `${d.space} ${d.part} ${d.symptom}`
+export const shortDate = (iso: string | null) => (iso ? iso.replaceAll('-', '.') : '-')
+
+/** 한국 시간 기준 오늘(YYYY-MM-DD) */
+export const todayInSeoul = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())

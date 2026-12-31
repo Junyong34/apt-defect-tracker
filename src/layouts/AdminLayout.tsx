@@ -1,17 +1,66 @@
 import { AppShell } from '@astryxdesign/core/AppShell'
-import { SideNav, SideNavHeading, SideNavItem } from '@astryxdesign/core/SideNav'
+import { Badge } from '@astryxdesign/core/Badge'
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import { Building2, ClipboardList, FileText, History, House, Map, UsersRound, Warehouse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
+import { useAuth, useQuery } from '../api/context'
 import { paths } from '../app/paths'
+import { useAction } from '../components/useAction'
+
+const items = [
+  { label: '관리자 홈', href: paths.admin, icon: House },
+  { label: '회원', href: paths.adminMembers, icon: UsersRound, count: 'waitingMembers' },
+  { label: '공용부 하자', href: paths.adminCommon, icon: Building2, count: 'waitingCommon' },
+  { label: '세대 하자', href: paths.adminDefects, icon: ClipboardList },
+  { label: '리포트', href: paths.adminReports, icon: FileText },
+] as const
+const settings = [
+  { label: '동·호수', href: paths.adminUnits, icon: Warehouse },
+  { label: '도면', href: paths.adminFloorplans, icon: Map },
+  { label: '변경 기록', href: paths.adminLogs, icon: History },
+]
 
 export function AdminLayout() {
   const { pathname } = useLocation()
+  const { signOut } = useAuth()
+  const act = useAction()
+  // 화면을 옮길 때마다 대기 건수를 다시 센다.
+  const { data } = useQuery(`nav-${pathname}`, (api) => api.adminSummary())
+  const isSelected = (href: string) => (href === paths.admin ? pathname === href : pathname.startsWith(href))
+
   return (
     <AppShell
       contentPadding={6}
       sideNav={
-        <SideNav header={<SideNavHeading heading="하자 관리" subheading="관리자" headingHref={paths.admin} />}>
-          <SideNavItem label="관리자 홈" href={paths.admin} isSelected={pathname === paths.admin} />
-          <SideNavItem label="입주민 화면 보기" href={paths.home} />
+        <SideNav
+          header={<SideNavHeading heading="하자 관리" subheading="관리자" headingHref={paths.admin} />}
+          footer={
+            <SideNavSection title="계정" isHeaderHidden>
+              <SideNavItem label="입주민 화면 보기" href={paths.home} />
+              <SideNavItem label="로그아웃" onClick={() => act(signOut)} />
+            </SideNavSection>
+          }
+        >
+          <SideNavSection title="처리" isHeaderHidden>
+            {items.map((item) => {
+              const count = 'count' in item ? data?.[item.count] : 0
+              return (
+                <SideNavItem
+                  key={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  href={item.href}
+                  isSelected={isSelected(item.href)}
+                  endContent={count ? <Badge variant="error" label={count} /> : undefined}
+                />
+              )
+            })}
+          </SideNavSection>
+          <SideNavSection title="설정과 기록">
+            {settings.map((item) => (
+              <SideNavItem key={item.href} label={item.label} icon={item.icon} href={item.href} isSelected={isSelected(item.href)} />
+            ))}
+          </SideNavSection>
         </SideNav>
       }
     >

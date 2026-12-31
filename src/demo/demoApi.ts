@@ -1,0 +1,335 @@
+import { ApiError } from '../api/ApiError'
+import type { Api, Me, MemberRow } from '../api/types'
+import { todayInSeoul, unitName } from '../domain/format'
+import { canEdit, canRead, canSetStatus, meetsLevel, type Level } from '../domain/policy'
+import { PLAN_TYPES, type Defect, type DefectInput, type DefectView, type Member, type Scope, type Status } from '../domain/types'
+import { assertJpeg, MAX_PHOTOS, parseDefectInput, parseUnitRequest, requireReason } from '../domain/validate'
+import type { DemoDb } from './fixtures'
+import { demoFloorplan } from './floorplans'
+
+type Endpoints = {
+  [K in keyof Api]: { needs: Level; run: (actor: Member, ...args: Parameters<Api[K]>) => ReturnType<Api[K]> }
+}
+
+const notFound = () => new ApiError('not_found', '없는 글입니다.')
+const newId = () => crypto.randomUUID()
+
+/**
+ * 브라우저 안에서 도는 가짜 서버. 초안을 눌러 보는 용도이며 아무것도 보호하지 않는다.
+ * 진짜 서버와 같은 규칙(domain/policy, domain/validate)을 써서 규칙 자체를 먼저 시험한다.
+ */
+export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => void = () => {}): Api {
+  const unitOf = (unitId: string | null) => db.units.find((unit) => unit.id === unitId) ?? null
+  const memberName = (member: Member) => {
+    const unit = unitOf(member.unitId) ?? member.unitRequest
+    return unit ? `${member.name} (${unitName(unit)})` : member.name
+  }
+
+  const log = (actor: Member, action: string, target: string, reason = '') => {
+    const time = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date())
+    db.logs.unshift({ id: newId(), at: `${todayInSeoul()} ${time}`, actor: actor.name, action, target, reason })
+  }
+
+  const toMe = ({ unitId, ...member }: Member): Me => ({ ...member, unit: unitOf(unitId) })
+
+  const toView = (actor: Member, { authorUid, unitId, ...defect }: Defect): DefectView => {
+    const target = { ...defect, authorUid, unitId }
+    return {
+      ...structuredClone(defect),
+      unit: unitOf(unitId),
+      isMine: authorUid === actor.uid,
+      canEdit: canEdit(actor, target),
+      canSetStatus: canSetStatus(actor, target),
+    }
+  }
+
+  const readable = (actor: Member, id: string): Defect => {
+    const defect = db.defects.find((d) => d.id === id)
+    if (!defect || !canRead(actor, defect)) throw notFound()
+    return defect
+  }
+
+  const list = (actor: Member, matches: (defect: Defect) => boolean) =>
+    db.defects
+      .filter((defect) => canRead(actor, defect) && matches(defect))
+      .sort((a, b) => b.createdOn.localeCompare(a.createdOn) || b.no - a.no)
+      .map((defect) => toView(actor, defect))
+
+  /** 본인이 올렸거나 이미 이 글에 붙어 있는 사진만 쓸 수 있다. */
+  const attachPhotos = (actor: Member, defectId: string, photos: DefectInput['photos']) => {
+    const stored = photos.map(({ id }) => db.photos.find((photo) => photo.id === id))
+    for (const photo of stored) {
+      const isFresh = photo?.defectId === null && photo.ownerUid === actor.uid
+      if (!photo || !(isFresh || photo.defectId === defectId)) throw new ApiError('invalid', '사진이 올바르지 않습니다.')
+    }
+    db.photos = db.photos.filter((photo) => photo.defectId !== defectId || stored.includes(photo))
+    for (const photo of stored) photo!.defectId = defectId
+  }
+
+  const spacesOf = (unitId: string | null) => {
+    const planType = unitOf(unitId)?.planType
+    return (planType && demoFloorplan(planType)?.rooms.map((room) => room.name)) || []
+  }
+
+  const create = (actor: Member, scope: Scope, raw: unknown): string => {
+    const unitId = scope === 'unit' ? actor.unitId : null
+    if (scope === 'unit' && !unitId) throw new ApiError('forbidden', '연결된 호수가 없습니다.')
+    const today = todayInSeoul()
+    const input = parseDefectInput(raw, scope, spacesOf(unitId), today)
+    const id = newId()
+    attachPhotos(actor, id, input.photos)
+    const siblings = db.defects.filter((d) => d.scope === scope && d.unitId === unitId)
+    db.defects.push({
+      ...input,
+      id,
+      scope,
+      unitId,
+      no: Math.max(0, ...siblings.map((d) => d.no)) + 1,
+      authorUid: actor.uid,
+      status: 'open',
+      review: scope === 'common' ? 'pending' : null,
+      reviewReason: '',
+      version: 1,
+      createdOn: today,
+      updatedOn: today,
+      doneOn: null,
+    })
+    return id
+  }
+
+  const findMember = (memberUid: string): Member => {
+    const member = db.members.find((m) => m.uid === memberUid)
+    if (!member) throw new ApiError('not_found', '없는 회원입니다.')
+    return member
+  }
+
+  const assertNotLastAdmin = (member: Member) => {
+    const admins = db.members.filter((m) => m.role === 'admin' && m.approval === 'approved')
+    if (admins.length === 1 && admins[0] === member) throw new ApiError('conflict', '마지막 관리자는 정지하거나 이사 처리할 수 없습니다.')
+  }
+
+  const countByStatus = (scope: Scope): Record<Status, number> => {
+    const rows = db.defects.filter((d) => d.scope === scope && (scope === 'unit' || d.review === 'approved'))
+    const count = (status: Status) => rows.filter((d) => d.status === status).length
+    return { open: count('open'), doing: count('doing'), done: count('done') }
+  }
+
+  const endpoints: Endpoints = {
+    me: { needs: 'member', run: async (actor) => toMe(actor) },
+    setMyPlan: {
+      needs: 'member',
+      run: async (actor, choice) => {
+        if (!actor.unitRequest) throw new ApiError('forbidden', '신청 중인 호수가 없습니다.')
+        const { planType, mirrored } = parseUnitRequest({ ...actor.unitRequest, ...choice })
+        actor.unitRequest = { ...actor.unitRequest, planType, mirrored }
+      },
+    },
+    floorplan: { needs: 'member', run: async (_actor, type) => demoFloorplan(type) },
+
+    household: {
+      needs: 'resident',
+      run: async (actor) =>
+        db.members
+          .filter((m) => actor.unitId && m.unitId === actor.unitId && m.approval === 'approved')
+          .map((m) => `${m.name} (${m.relation})`),
+    },
+    requestUnit: {
+      needs: 'member',
+      run: async (actor, request) => {
+        if (actor.approval === 'suspended') throw new ApiError('forbidden', '정지된 계정은 신청할 수 없습니다.')
+        actor.unitRequest = parseUnitRequest(request)
+        // 승인된 회원은 새 호수가 승인될 때까지 기존 호수만 쓴다.
+        if (actor.approval === 'rejected') Object.assign(actor, { approval: 'pending', reason: '' })
+        actor.requestedOn = todayInSeoul()
+      },
+    },
+    listDefects: {
+      needs: 'resident',
+      run: async (actor) => list(actor, (d) => d.scope === 'unit' && actor.unitId !== null && d.unitId === actor.unitId),
+    },
+    createDefect: { needs: 'resident', run: async (actor, input) => create(actor, 'unit', input) },
+    listCommon: {
+      needs: 'resident',
+      run: async (actor) => list(actor, (d) => d.scope === 'common' && d.review === 'approved'),
+    },
+    listMyCommon: {
+      needs: 'resident',
+      run: async (actor) => list(actor, (d) => d.scope === 'common' && d.authorUid === actor.uid),
+    },
+    createCommon: { needs: 'resident', run: async (actor, input) => create(actor, 'common', input) },
+    getDefect: { needs: 'resident', run: async (actor, id) => toView(actor, readable(actor, id)) },
+    updateDefect: {
+      needs: 'resident',
+      run: async (actor, id, raw) => {
+        const defect = readable(actor, id)
+        if (!canEdit(actor, defect)) throw notFound()
+        const input = parseDefectInput(raw, defect.scope, spacesOf(defect.unitId), todayInSeoul())
+        attachPhotos(actor, id, input.photos)
+        Object.assign(defect, input, { updatedOn: todayInSeoul(), version: defect.version + 1 })
+        // 공개된 글의 내용을 바꿔치기하지 못하게 다시 승인받는다.
+        if (defect.scope === 'common') Object.assign(defect, { review: 'pending', reviewReason: '' })
+      },
+    },
+    setDefectStatus: {
+      needs: 'resident',
+      run: async (actor, id, status, donePhotoId) => {
+        const defect = readable(actor, id)
+        if (!canSetStatus(actor, defect)) throw notFound()
+        if (!['open', 'doing', 'done'].includes(status)) throw new ApiError('invalid', '처리 상태가 올바르지 않습니다.')
+        if (donePhotoId !== undefined) {
+          if (defect.photos.some((photo) => photo.id === donePhotoId)) throw new ApiError('invalid', '이미 붙어 있는 사진입니다.')
+          const photos = [...defect.photos, { id: donePhotoId, kind: 'done' as const, mark: null }]
+          if (photos.length > MAX_PHOTOS) throw new ApiError('invalid', `사진은 ${MAX_PHOTOS}장까지 올릴 수 있습니다.`)
+          attachPhotos(actor, id, photos)
+          defect.photos = photos
+        }
+        defect.status = status
+        defect.doneOn = status === 'done' ? todayInSeoul() : null
+        defect.updatedOn = todayInSeoul()
+        log(actor, `처리 상태: ${status}`, `${defect.scope === 'unit' ? unitName(unitOf(defect.unitId)!) : '공용부'} ${defect.no}번`)
+      },
+    },
+    uploadPhoto: {
+      needs: 'resident',
+      run: async (actor, file) => {
+        await assertJpeg(file)
+        const id = newId()
+        db.photos.push({ id, ownerUid: actor.uid, defectId: null, url: URL.createObjectURL(file) })
+        return id
+      },
+    },
+    photoUrl: {
+      needs: 'resident',
+      run: async (actor, id) => {
+        const photo = db.photos.find((p) => p.id === id)
+        const defect = db.defects.find((d) => d.id === photo?.defectId)
+        const isAllowed = photo && (defect ? canRead(actor, defect) : photo.ownerUid === actor.uid)
+        if (!isAllowed) throw new ApiError('not_found', '없는 사진입니다.')
+        return photo.url
+      },
+    },
+
+    adminSummary: {
+      needs: 'admin',
+      run: async () => ({
+        waitingMembers: db.members.filter((m) => m.emailVerified && (m.approval === 'pending' || (m.approval === 'approved' && m.unitRequest))).length,
+        waitingCommon: db.defects.filter((d) => d.review === 'pending').length,
+        unit: countByStatus('unit'),
+        common: countByStatus('common'),
+        photoBytes: db.photos.length * 550_000,
+      }),
+    },
+    adminMembers: {
+      needs: 'admin',
+      run: async () =>
+        db.members
+          .filter((m) => m.emailVerified)
+          .map((m): MemberRow => {
+            const target = m.unitRequest ?? unitOf(m.unitId)
+            const sameUnit = db.members.filter((other) => {
+              const unit = unitOf(other.unitId)
+              return other !== m && other.approval === 'approved' && target && unit?.dong === target.dong && unit.ho === target.ho
+            })
+            return { ...toMe(m), sameUnitNames: sameUnit.map((other) => `${other.name} (${other.relation})`) }
+          }),
+    },
+    adminApproveMember: {
+      needs: 'admin',
+      run: async (actor, memberUid) => {
+        const member = findMember(memberUid)
+        const request = member.unitRequest
+        if (!member.emailVerified || !request || member.approval === 'suspended') throw new ApiError('conflict', '승인할 신청이 없습니다.')
+        let unit = db.units.find((u) => u.dong === request.dong && u.ho === request.ho)
+        if (!unit) {
+          unit = { id: newId(), dong: request.dong, ho: request.ho, planType: request.planType, mirrored: request.mirrored ?? false }
+          db.units.push(unit)
+        }
+        Object.assign(member, { approval: 'approved', unitId: unit.id, unitRequest: null, reason: '' })
+        log(actor, '가입 승인', memberName(member))
+      },
+    },
+    adminRejectMember: {
+      needs: 'admin',
+      run: async (actor, memberUid, rawReason) => {
+        const member = findMember(memberUid)
+        const reason = requireReason(rawReason)
+        // 정지된 회원을 반려로 바꾸면 다시 신청할 수 있게 되어 정지가 풀린 것과 같다.
+        if (!member.unitRequest || member.approval === 'suspended') throw new ApiError('conflict', '반려할 신청이 없습니다.')
+        log(actor, '신청 반려', memberName(member), reason)
+        // 이미 승인된 회원의 호수 변경 신청이면 기존 권한은 그대로 둔다.
+        if (member.approval === 'approved') member.unitRequest = null
+        else member.approval = 'rejected'
+        member.reason = reason
+      },
+    },
+    adminSuspendMember: {
+      needs: 'admin',
+      run: async (actor, memberUid, rawReason) => {
+        const member = findMember(memberUid)
+        const reason = requireReason(rawReason)
+        if (member.approval !== 'approved') throw new ApiError('conflict', '승인된 회원만 정지할 수 있습니다.')
+        assertNotLastAdmin(member)
+        Object.assign(member, { approval: 'suspended', reason })
+        log(actor, '일시 정지', memberName(member), reason)
+      },
+    },
+    adminRestoreMember: {
+      needs: 'admin',
+      run: async (actor, memberUid) => {
+        const member = findMember(memberUid)
+        if (member.approval !== 'suspended') throw new ApiError('conflict', '정지된 회원이 아닙니다.')
+        Object.assign(member, { approval: 'approved', reason: '' })
+        log(actor, '정지 해제', memberName(member))
+      },
+    },
+    adminMoveOutMember: {
+      needs: 'admin',
+      run: async (actor, memberUid, rawReason) => {
+        const member = findMember(memberUid)
+        const reason = requireReason(rawReason)
+        assertNotLastAdmin(member)
+        if (!member.unitId) throw new ApiError('conflict', '연결된 호수가 없습니다.')
+        log(actor, '이사 처리', memberName(member), reason)
+        Object.assign(member, { approval: 'rejected', unitId: null, unitRequest: null, reason })
+      },
+    },
+    adminDefects: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'unit') },
+    adminCommon: { needs: 'admin', run: async (actor) => list(actor, (d) => d.scope === 'common') },
+    adminReviewCommon: {
+      needs: 'admin',
+      run: async (actor, id, version, isApproved, rawReason) => {
+        const defect = readable(actor, id)
+        if (defect.scope !== 'common') throw notFound()
+        if (defect.version !== version) throw new ApiError('conflict', '검토하는 사이 글이 바뀌었습니다. 새 내용을 다시 확인해 주세요.')
+        const reason = isApproved ? '' : requireReason(rawReason)
+        Object.assign(defect, { review: isApproved ? 'approved' : 'rejected', reviewReason: reason })
+        log(actor, isApproved ? '공용부 글 승인' : '공용부 글 반려', `공용부 ${defect.no}번`, reason)
+      },
+    },
+    adminUnits: { needs: 'admin', run: async () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho) },
+    adminSetUnitPlan: {
+      needs: 'admin',
+      run: async (actor, unitId, planType, mirrored) => {
+        const unit = unitOf(unitId)
+        if (!unit || !PLAN_TYPES.includes(planType)) throw new ApiError('invalid', '호수나 평면 타입이 올바르지 않습니다.')
+        Object.assign(unit, { planType, mirrored: mirrored === true })
+        log(actor, '평면 타입 변경', `${unitName(unit)} ${planType}${mirrored ? ' 반전' : ''}`)
+      },
+    },
+    adminFloorplans: { needs: 'admin', run: async () => PLAN_TYPES.map((type) => ({ type, plan: demoFloorplan(type) })) },
+    adminLogs: { needs: 'admin', run: async () => [...db.logs] },
+  }
+
+  // 모든 호출이 이 한 곳을 지난다. 회원 상태는 매번 새로 읽어 정지와 이사가 바로 반영된다.
+  const call = async (name: keyof Api, args: unknown[]) => {
+    const { needs, run } = endpoints[name]
+    const actor = db.members.find((m) => m.uid === uid) ?? null
+    if (!actor) throw new ApiError('unauthenticated', '로그인이 필요합니다.')
+    if (!meetsLevel(actor, needs)) throw new ApiError('forbidden', '권한이 없습니다.')
+    const result = await (run as (actor: Member, ...rest: unknown[]) => Promise<unknown>)(actor, ...args)
+    onChange()
+    return structuredClone(result)
+  }
+  const names = Object.keys(endpoints) as (keyof Api)[]
+  return Object.fromEntries(names.map((name) => [name, (...args: unknown[]) => call(name, args)])) as Api
+}
