@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Level } from '../domain/policy'
 import type { DefectInput, UnitRequest } from '../domain/types'
+import { MAX_WAITING_PHOTOS } from '../domain/validate'
 import type { Api } from './types'
 
 /** 시험에 쓰는 사람. A와 A의 배우자는 같은 호수, B는 타입이 같은 다른 호수, otherType은 평면 타입이 다르다. */
@@ -63,6 +64,8 @@ const rules: { [K in keyof Api]: Rule } = {
   },
   setDefectStatus: { needs: 'resident', call: (api, { ids }) => api.setDefectStatus(ids.defectA, 'done') },
   uploadPhoto: { needs: 'resident', call: (api) => api.uploadPhoto(jpeg()) },
+  listWaitingPhotos: { needs: 'resident', call: (api) => api.listWaitingPhotos() },
+  dropWaitingPhotos: { needs: 'resident', call: (api) => api.dropWaitingPhotos([]) },
   photoUrl: { needs: 'resident', call: (api, { ids }) => api.photoUrl(ids.photoA) },
   adminSummary: { needs: 'admin', call: (api) => api.adminSummary() },
   adminMembers: { needs: 'admin', call: (api) => api.adminMembers() },
@@ -189,6 +192,47 @@ export function describeApiContract(name: string, createWorld: () => World | Pro
         const loose = await a.uploadPhoto(jpeg())
         await expect(a.photoUrl(loose)).resolves.toBeTruthy()
         for (const who of ['spouseA', 'admin', 'superAdmin'] as const) await expect(world.as(who).photoUrl(loose)).rejects.toEqual(code('not_found'))
+      })
+      it('미리 올린 사진은 올린 사람에게만 보인다', async () => {
+        const id = await a.uploadPhoto(jpeg(), true)
+        expect(await a.listWaitingPhotos()).toContain(id)
+        for (const who of ['spouseA', 'residentB', 'admin', 'superAdmin'] as const) {
+          expect(await world.as(who).listWaitingPhotos()).not.toContain(id)
+          await expect(world.as(who).photoUrl(id)).rejects.toEqual(code('not_found'))
+          await world.as(who).dropWaitingPhotos([id])
+        }
+        await expect(b.createDefect(input({ photos: [{ id, kind: 'far', mark: null }] }))).rejects.toEqual(code('invalid'))
+        expect(await a.listWaitingPhotos()).toContain(id)
+      })
+      it('미리 올린 사진을 하자에 쓰면 목록에서 빠지고 다른 하자에 또 쓰지 못한다', async () => {
+        const [id, rest] = [await a.uploadPhoto(jpeg(), true), await a.uploadPhoto(jpeg(), true)]
+        const photos = [{ id, kind: 'far', mark: null }]
+        const defectId = await a.createDefect(input({ photos }))
+        const waiting = await a.listWaitingPhotos()
+        expect(waiting).not.toContain(id)
+        expect(waiting).toContain(rest)
+        await expect(a.createDefect(input({ photos }))).rejects.toEqual(code('invalid'))
+        await a.updateDefect(defectId, input())
+        await a.deleteDefect(defectId)
+        expect(await a.listWaitingPhotos()).not.toContain(id)
+      })
+      it('등록에 실패하면 사진이 목록에 남는다', async () => {
+        const id = await a.uploadPhoto(jpeg(), true)
+        await expect(a.createDefect(input({ space: '없는 방', photos: [{ id, kind: 'far', mark: null }] }))).rejects.toEqual(code('invalid'))
+        expect(await a.listWaitingPhotos()).toContain(id)
+      })
+      it('목록에서 뺀 사진과 바로 붙이려고 올린 사진은 목록에 나오지 않는다', async () => {
+        const [id, direct] = [await a.uploadPhoto(jpeg(), true), await a.uploadPhoto(jpeg())]
+        await a.dropWaitingPhotos([id])
+        const waiting = await a.listWaitingPhotos()
+        expect(waiting).not.toContain(id)
+        expect(waiting).not.toContain(direct)
+      })
+      it('미리 올려 두는 사진 수를 제한한다', async () => {
+        const count = MAX_WAITING_PHOTOS - (await a.listWaitingPhotos()).length
+        for (let i = 0; i < count; i += 1) await a.uploadPhoto(jpeg(), true)
+        await expect(a.uploadPhoto(jpeg(), true)).rejects.toEqual(code('conflict'))
+        await expect(a.uploadPhoto(jpeg())).resolves.toBeTruthy()
       })
       it('내 사진이라도 다른 글에 붙은 것은 옮길 수 없다', async () => {
         await expect(a.createCommon(commonInput({ photos: [{ id: world.ids.photoA, kind: 'far', mark: null }] }))).rejects.toEqual(code('invalid'))

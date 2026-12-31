@@ -25,6 +25,7 @@ const resident = [
   ['홈', paths.home],
   ['우리 집 하자 목록', paths.defects],
   ['하자 등록', paths.defectNew],
+  ['사진으로 나눠 등록', paths.defectPhotos],
   ['하자 상세', paths.defect('unit-1-2')],
   ['지운 글', paths.defectsDeleted],
   ['우리 집 도면', paths.floorplan],

@@ -12,11 +12,12 @@ import { PageLoading } from '../pages/PageLoading'
 import { UnitReportPage } from '../pages/report/ReportPage'
 import { CommonPage, MyPostsPage, TypePage } from '../pages/resident/CommonPages'
 import { CommonDefectPage, UnitDefectPage } from '../pages/resident/DefectDetailPages'
-import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewTypeDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
+import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewDefectFromPhotosPage, NewTypeDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
 import { DeletedPage } from '../pages/resident/DeletedPage'
 import { DefectsPage } from '../pages/resident/DefectsPage'
 import { FloorplanPage } from '../pages/resident/FloorplanPage'
 import { MePage } from '../pages/resident/MePage'
+import { PhotosPage } from '../pages/resident/PhotosPage'
 import { ResidentHomePage } from '../pages/resident/ResidentHomePage'
 import { paths } from './paths'
 
@@ -42,6 +43,8 @@ export const routes: RouteObject[] = [
           { path: paths.home, Component: ResidentHomePage },
           { path: paths.defects, Component: DefectsPage },
           { path: paths.defectNew, Component: NewUnitDefectPage },
+          { path: paths.defectPhotos, Component: PhotosPage },
+          { path: paths.defectPhotosNew, Component: NewDefectFromPhotosPage },
           { path: paths.defectsDeleted, Component: DeletedPage },
           { path: paths.defect(), Component: UnitDefectPage },
           { path: paths.defectEdit(), Component: EditUnitDefectPage },

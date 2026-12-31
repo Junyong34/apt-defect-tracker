@@ -11,6 +11,7 @@ import { paths } from '../../app/paths'
 import { QueryView } from '../../components/Page'
 import { StatusFilter, type StatusFilterValue } from '../../components/StatusFilter'
 import { unitName } from '../../domain/format'
+import { HelpButton } from '../../help/HelpButton'
 import type { DefectView, Floorplan, PlanType } from '../../domain/types'
 import { ReportSheets, SHEET_WIDTH } from './ReportSheets'
 
@@ -55,6 +56,7 @@ function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: 
         <StackItem size="fill">
           <Heading level={1}>리포트</Heading>
         </StackItem>
+        <HelpButton title="리포트" />
         {filters}
         <Button label="인쇄 또는 PDF 저장" variant="primary" isDisabled={ordered.length === 0} onClick={() => window.print()} />
       </HStack>

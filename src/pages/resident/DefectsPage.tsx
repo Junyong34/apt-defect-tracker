@@ -1,4 +1,3 @@
-import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Link } from '@astryxdesign/core/Link'
 import { HStack } from '@astryxdesign/core/Stack'
@@ -11,6 +10,7 @@ import { DefectList } from '../../components/DefectList'
 import { Page, QueryView } from '../../components/Page'
 import { StatusFilter } from '../../components/StatusFilter'
 import { isStatus } from '../../domain/format'
+import { RegisterButtons } from './RegisterButtons'
 
 export function DefectsPage() {
   const query = useQuery('defects', (api) => api.listDefects())
@@ -20,7 +20,7 @@ export function DefectsPage() {
   const status = isStatus(wanted) ? wanted : 'all'
 
   return (
-    <Page title="우리 집 하자" actions={<Button label="하자 등록" variant="primary" size="lg" href={paths.defectNew} />}>
+    <Page title="우리 집 하자" actions={<RegisterButtons />}>
       <QueryView query={query}>
         {(defects) => (
           <>

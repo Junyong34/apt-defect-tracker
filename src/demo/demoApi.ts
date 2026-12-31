@@ -3,7 +3,7 @@ import type { Api, Me, MemberRow, UnitStat } from '../api/types'
 import { lineOf, roleLabel, todayInSeoul, unitName } from '../domain/format'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
-import { assertJpeg, MAX_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
+import { assertJpeg, MAX_PHOTOS, MAX_WAITING_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
 import { demoFloorplan } from './floorplans'
 
@@ -85,6 +85,8 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     // 글에서 뺀 사진도 저장소에는 남긴다. 보여줄지는 photoUrl이 글의 사진 목록으로 정한다.
     for (const photo of stored) photo!.defectId = defectId
   }
+
+  const waitingPhotos = (actor: Member) => db.photos.filter((photo) => photo.isWaiting && photo.ownerUid === actor.uid && photo.defectId === null)
 
   const spacesOf = (planType: PlanType | null | undefined) => {
     return (planType && planOf(planType)?.rooms.map((room) => room.name)) || []
@@ -276,11 +278,22 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     },
     uploadPhoto: {
       needs: 'resident',
-      run: async (actor, file) => {
+      run: async (actor, file, isWaiting) => {
         await assertJpeg(file)
+        if (isWaiting === true && waitingPhotos(actor).length >= MAX_WAITING_PHOTOS) {
+          throw new ApiError('conflict', `미리 올려 두는 사진은 ${MAX_WAITING_PHOTOS}장까지입니다. 먼저 하자를 등록해 주세요.`)
+        }
         const id = newId()
-        db.photos.push({ id, ownerUid: actor.uid, defectId: null, url: URL.createObjectURL(file) })
+        db.photos.push({ id, ownerUid: actor.uid, defectId: null, isWaiting: isWaiting === true, url: URL.createObjectURL(file) })
         return id
+      },
+    },
+    listWaitingPhotos: { needs: 'resident', run: async (actor) => waitingPhotos(actor).map((photo) => photo.id) },
+    dropWaitingPhotos: {
+      needs: 'resident',
+      run: async (actor, ids) => {
+        if (!Array.isArray(ids)) throw new ApiError('invalid', '사진이 올바르지 않습니다.')
+        for (const photo of waitingPhotos(actor)) if (ids.includes(photo.id)) photo.isWaiting = false
       },
     },
     photoUrl: {

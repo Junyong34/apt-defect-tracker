@@ -10,6 +10,16 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 휴대폰에서는 아래쪽 메뉴 위에 띄운다. */
+:root {
+  --photo-bar-bottom: var(--spacing-4);
+}
+@media (max-width: 768px) {
+  :root {
+    --photo-bar-bottom: calc(var(--spacing-10) + var(--spacing-8) + env(safe-area-inset-bottom));
+  }
+}
+
 /* 초안 전환 버튼이 계정 메뉴나 표의 작업 버튼을 가리지 않게 별도 줄을 둔다. */
 @media screen {
   .demo-launcher {

@@ -9,6 +9,9 @@ export const paths = {
   home: '/',
   defects: '/defects',
   defectNew: '/defects/new',
+  /** 미리 올린 사진에서 골라 하자를 나눠 등록한다. */
+  defectPhotos: '/defects/photos',
+  defectPhotosNew: '/defects/photos/new',
   defectsDeleted: '/defects/deleted',
   defect: (id = ':id') => `/defects/${id}`,
   defectEdit: (id = ':id') => `/defects/${id}/edit`,

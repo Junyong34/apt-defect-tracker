@@ -1,4 +1,3 @@
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
@@ -14,6 +13,7 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
 import { StatusTiles } from '../../components/StatusTiles'
 import { unitName } from '../../domain/format'
+import { RegisterButtons } from './RegisterButtons'
 import { loadHome } from './loadHome'
 import { pinsOf } from './pinsOf'
 
@@ -39,7 +39,7 @@ export function ResidentHomePage() {
   return (
     <Page
       title={data?.unit ? unitName(data.unit) : '홈'}
-      actions={data?.unit && <Button label="하자 등록" variant="primary" size="lg" href={paths.defectNew} />}
+      actions={data?.unit && <RegisterButtons />}
     >
       <QueryView query={query}>
         {({ unit, plan, defects, common }) => {

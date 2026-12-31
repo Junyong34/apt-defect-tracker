@@ -13,6 +13,10 @@ import {
 } from './types'
 
 export const MAX_PHOTOS = 5
+/** 처음 등록할 때 고르는 사진. 완료 사진을 붙일 한 자리를 남긴다. */
+export const MAX_PICKED_PHOTOS = MAX_PHOTOS - 1
+/** 미리 올려 두고 아직 하자에 붙이지 않은 사진. 한 사람 기준 */
+export const MAX_WAITING_PHOTOS = 60
 export const MAX_PHOTO_BYTES = 2_000_000
 export const MAX_PLAN_BYTES = 5_000_000
 export const MAX_NOTE = 1000

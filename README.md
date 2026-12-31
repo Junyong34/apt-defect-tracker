@@ -38,7 +38,8 @@ Firebase를 연결하려면 콘솔에서 웹 앱을 만들고 Authentication의 
 | --- | --- |
 | `src/app/paths.ts` | 화면 주소 |
 | `src/app/routes.tsx` | 입주민과 공통 라우트 |
-| `src/app/AdminApp.tsx` | `/admin` 라우트. 관리자 화면을 열 때만 내려받는다 |
+| `src/app/AdminApp.tsx`, `adminRoutes.tsx` | `/admin` 라우트. 관리자 화면을 열 때만 내려받는다 |
+| `src/help` | 화면마다 "사용법" 버튼에 나오는 설명. 새 주소를 추가하면 여기에도 적어야 시험이 통과한다 |
 | `src/auth/access.ts` | 권한별 화면 접근 판단 |
 | `src/domain/` | 권한 규칙과 입력 검사. 앞으로 만들 Worker도 같은 파일을 쓴다 |
 | `src/api/types.ts` | 화면이 데이터를 받는 유일한 통로 |

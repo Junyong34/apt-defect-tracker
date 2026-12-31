@@ -1,0 +1,55 @@
+import { Button } from '@astryxdesign/core/Button'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { VStack } from '@astryxdesign/core/Stack'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import { use, useState } from 'react'
+import { matchPath, useLocation } from 'react-router'
+import { GuideContext } from './GuideContext'
+
+/** 지금 주소에 맞는 설명을 연다. 설명이 없는 주소에서는 나오지 않는다. */
+export function HelpButton({ title }: { title: string }) {
+  const { pathname } = useLocation()
+  const guide = use(GuideContext).find(([path]) => matchPath(path, pathname))?.[1]
+  const [isOpen, setIsOpen] = useState(false)
+  if (!guide) return null
+  return (
+    <>
+      <Button label="사용법" size="sm" className="no-print" onClick={() => setIsOpen(true)} />
+      {isOpen && (
+        <Dialog isOpen onOpenChange={setIsOpen} width={480}>
+          <Layout
+            height="auto"
+            header={<DialogHeader title="사용법" subtitle={title} onOpenChange={setIsOpen} />}
+            content={
+              <LayoutContent>
+                <VStack gap={5}>
+                  <Text>{guide.about}</Text>
+                  <VStack gap={2}>
+                    <Heading level={3}>이렇게 하세요</Heading>
+                    <List listStyle="decimal">
+                      {guide.steps.map((step) => (
+                        <ListItem key={step} label={<Text>{step}</Text>} />
+                      ))}
+                    </List>
+                  </VStack>
+                  {guide.tips && (
+                    <VStack gap={2}>
+                      <Heading level={3}>알아두세요</Heading>
+                      <List listStyle="disc">
+                        {guide.tips.map((tip) => (
+                          <ListItem key={tip} label={<Text>{tip}</Text>} />
+                        ))}
+                      </List>
+                    </VStack>
+                  )}
+                </VStack>
+              </LayoutContent>
+            }
+          />
+        </Dialog>
+      )}
+    </>
+  )
+}

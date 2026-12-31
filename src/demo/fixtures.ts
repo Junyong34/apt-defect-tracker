@@ -2,7 +2,7 @@ import type { Defect, DefectInput, Floorplan, LogEntry, Member, Part, PhotoKind,
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
 
-export type StoredPhoto = { id: string; ownerUid: string; defectId: string | null; url: string }
+export type StoredPhoto = { id: string; ownerUid: string; defectId: string | null; /** 미리 올려 두고 하자를 정하지 않은 사진 */ isWaiting?: boolean; url: string }
 export type DemoDb = {
   members: Member[]
   units: Unit[]
@@ -160,6 +160,11 @@ export function createDemoDb(): DemoDb {
   ]
   unitB.forEach((seed, i) => add('unit', 'unit-2', demoUids.residentB, i + 1, seed))
   add('unit', 'unit-3', 'u-c', 1, ['침실1', '천장', '균열', '도장', '조명 옆에 실금이 있음', ['2026-12-14', '2026-12-14'], [0.5, 0.5]])
+
+  const waiting: [Part, Symptom, PhotoKind][] = [['벽', '균열', 'far'], ['벽', '균열', 'near'], ['바닥', '찍힘', 'far'], ['바닥', '찍힘', 'near'], ['문', '긁힘', 'far'], ['문', '긁힘', 'near'], ['천장', '누수', 'near']]
+  waiting.forEach(([part, symptom, kind], i) => {
+    db.photos.push({ id: `waiting-${i + 1}`, ownerUid: demoUids.residentA, defectId: null, isWaiting: true, url: drawPhoto(part, symptom, kind) })
+  })
 
   const common: [string, string, Seed][] = [
     ['지하 1층 A구역 기둥 옆', demoUids.residentB, ['주차장', '바닥', '누수', '', '비가 오면 물이 고여 미끄러움', ['2026-12-10', '2026-12-16'], undefined, { status: 'doing' }]],

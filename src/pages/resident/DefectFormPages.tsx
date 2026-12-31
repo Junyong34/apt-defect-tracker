@@ -1,11 +1,15 @@
+import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { useParams, useSearchParams } from 'react-router'
+import { useState } from 'react'
+import { useLocation, useParams, useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import type { DefectInput, Scope } from '../../domain/types'
+import { MAX_PICKED_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
+import { NoPlan } from './NoPlan'
 import { DefectForm } from './DefectForm'
 import { loadHome } from './loadHome'
 
@@ -54,7 +58,7 @@ function NewDefectPage({ scope }: { scope: Scope }) {
       <QueryView query={query}>
         {({ unit, plan, initial }) =>
           scope !== 'common' && !plan?.rooms.length ? (
-            <EmptyState headingLevel={2} title="연결된 호수나 도면이 없습니다" description="관리자가 호수와 평면 타입을 확인하면 등록할 수 있습니다." />
+            <NoPlan />
           ) : (
             <DefectForm
               scope={scope}
@@ -63,6 +67,51 @@ function NewDefectPage({ scope }: { scope: Scope }) {
               initial={initial}
               submitLabel={scope === 'unit' ? '등록하기' : '승인 요청하기'}
               onSubmit={submit}
+            />
+          )
+        }
+      </QueryView>
+    </Page>
+  )
+}
+
+/** 사진 목록에서 고른 사진으로 등록한다. 끝나면 목록으로 돌아가 남은 사진을 이어서 등록한다. */
+export function NewDefectFromPhotosPage() {
+  const api = useApi()
+  const act = useAction()
+  const ids = useSearchParams()[0].get('ids') ?? ''
+  // 단계를 옮기면 방문 기록의 값이 바뀌므로 처음 들어올 때의 값을 쓴다.
+  const { state } = useLocation()
+  const [isFromList] = useState(() => (state as { isFromList?: boolean } | null)?.isFromList === true)
+  const query = useQuery(`from-photos-${ids}`, async (a) => {
+    const [home, waiting] = await Promise.all([loadHome(a), a.listWaitingPhotos()])
+    // 뒤로 가기로 다시 열어도 이미 등록한 사진은 쓰지 않는다.
+    const photos = [...new Set(ids.split(','))].filter((id) => waiting.includes(id)).slice(0, MAX_PICKED_PHOTOS)
+    return { ...home, photos: photos.map((id, index) => ({ id, kind: index === 0 ? ('far' as const) : ('near' as const), mark: null })) }
+  })
+
+  return (
+    <Page title="하자 등록" back={{ label: '사진 다시 고르기', href: paths.defectPhotos }} width="narrow">
+      <QueryView query={query}>
+        {({ unit, plan, photos }) =>
+          !plan?.rooms.length ? (
+            <NoPlan />
+          ) : photos.length === 0 ? (
+            <EmptyState
+              headingLevel={2}
+              title="등록할 사진이 없습니다"
+              description="이미 등록했거나 목록에서 뺀 사진입니다."
+              actions={<Button label="사진 고르러 가기" variant="primary" href={paths.defectPhotos} />}
+            />
+          ) : (
+            <DefectForm
+              scope="unit"
+              plan={plan}
+              mirrored={unit?.mirrored ?? false}
+              initialPhotos={photos}
+              isPhotoFirst
+              submitLabel="등록하고 사진 목록으로"
+              onSubmit={async (input) => ((await act(() => api.createDefect(input), '하자를 등록했습니다.')) ? { to: paths.defectPhotos, isBack: isFromList } : null)}
             />
           )
         }

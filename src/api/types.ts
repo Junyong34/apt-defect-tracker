@@ -74,7 +74,12 @@ export type Api = {
   listDeleted(): Promise<DefectView[]>
   restoreDefect(id: string): Promise<void>
   setDefectStatus(id: string, status: Status, donePhotoId?: string): Promise<void>
-  uploadPhoto(file: Blob): Promise<string>
+  /** isWaiting이면 아직 하자를 정하지 않은 사진으로 모아 둔다. */
+  uploadPhoto(file: Blob, isWaiting?: boolean): Promise<string>
+  /** 내가 미리 올렸고 아직 하자에 붙이지 않은 사진 id. 올린 순서. 가족에게도 보이지 않는다. */
+  listWaitingPhotos(): Promise<string[]>
+  /** 목록에서만 뺀다. 파일은 지우지 않는다. */
+  dropWaitingPhotos(ids: string[]): Promise<void>
   photoUrl(id: string): Promise<string>
 
   adminSummary(): Promise<Summary>
