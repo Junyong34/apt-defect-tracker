@@ -37,6 +37,7 @@ import {
   type Symptom,
 } from '../../domain/types'
 import { MAX_NOTE } from '../../domain/validate'
+import { TermsButton } from '../../help/TermsButton'
 import { PageLoading } from '../PageLoading'
 
 type Draft = Omit<DefectInput, 'part' | 'symptom'> & { part: Part | null; symptom: Symptom | null }
@@ -283,7 +284,10 @@ export function DefectForm({ scope, plan, mirrored, initial, initialPhotos = [],
 
       {current === 'what' && (
         <FormLayout defaultOptionality="optional">
-          <Heading level={2}>어떤 하자인가요?</Heading>
+          <HStack gap={3} vAlign="center">
+            <Heading level={2}>어떤 하자인가요?</Heading>
+            <TermsButton />
+          </HStack>
           <Choice
             label="부위"
             isRequired
