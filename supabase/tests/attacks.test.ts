@@ -2,9 +2,11 @@ import { createHmac } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { commonInput, defectRules, input } from '../../src/api/defectContract'
 import { code, memberRules, request } from '../../src/api/memberContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
+import { COMMON_PLACES, PARTS, SYMPTOMS, TRADES, UNIT_SPACES } from '../../src/domain/types'
 import { createWorld, device, local, newAccount, PASSWORD, secret, sql } from './local'
 
 /** 화면 코드를 거치지 않고 공개 키와 토큰만으로 직접 보내는 요청 */
@@ -29,7 +31,7 @@ describe('밖에서 부를 수 있는 것', () => {
   const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 
   it('공개된 함수는 권한 시험이 있는 것뿐이고, 로그인 전에는 호수 조회 하나다', async () => {
-    expect(await callable('authenticated')).toEqual(Object.keys(memberRules).map(snake).sort())
+    expect(await callable('authenticated')).toEqual(Object.keys({ ...memberRules, ...defectRules }).map(snake).sort())
     expect(await callable('anon')).toEqual(['lookup_unit'])
     expect(await callable('service_role')).toEqual([])
   })
@@ -57,20 +59,20 @@ describe('밖에서 부를 수 있는 것', () => {
       await tx`drop function public.forgotten_function()`
     })
   })
-  it('회원과 기록을 지우는 문장이 없다', () => {
+  it('회원, 글, 기록을 지우는 문장이 없다', () => {
     const dir = join(import.meta.dirname, '../migrations')
     const text = readdirSync(dir).map((file) => readFileSync(join(dir, file), 'utf8')).join('\n')
     expect(text.match(/\b(delete\s+from|truncate)\s+\S+/gi)).toEqual(['delete from private.lookup_hits'])
   })
   it('표와 내부 함수를 직접 부르면 최고 관리자와 비밀 키도 거절된다', async () => {
     for (const client of [device(), world.client('residentA'), world.client('superAdmin'), secret]) {
-      for (const table of ['members', 'units', 'logs', 'lookup_hits']) {
+      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes']) {
         expect((await client.from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).insert({})).error).toBeTruthy()
       }
       expect((await client.schema('auth').from('users').select()).data).toBeNull()
-      for (const name of ['first_super_admin', 'register', 'member_json']) {
+      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect']) {
         expect((await client.rpc(name, {})).error).toBeTruthy()
         expect((await client.schema('private').rpc(name, {})).error).toBeTruthy()
       }
@@ -147,13 +149,13 @@ describe('가입', () => {
   }
   const authOf = (client = device()) => createSupabaseAuth(client, 'http://localhost:5173', () => {})
   const newEmail = () => `${crypto.randomUUID()}@example.com`
-  const input = (email: string) => ({ email, name: '새사람', relation: '배우자' as const, unit: { ...request, mirrored: null } })
+  const signUpInput = (email: string) => ({ email, name: '새사람', relation: '배우자' as const, unit: { ...request, mirrored: null } })
   const countMembers = async () => (await sql`select from private.members`).length
 
   it('메일의 링크를 누르고 비밀번호를 정해야 접수되고, 관리자가 승인해야 쓸 수 있다', async () => {
     const email = newEmail()
     const before = await countMembers()
-    await authOf().signUp(input(email))
+    await authOf().signUp(signUpInput(email))
     expect(await countMembers()).toBe(before)
 
     const { client, target, hash } = await openLink(await linkIn(email))
@@ -177,7 +179,7 @@ describe('가입', () => {
   })
   it('같은 링크를 두 번 쓸 수 없다', async () => {
     const email = newEmail()
-    await authOf().signUp(input(email))
+    await authOf().signUp(signUpInput(email))
     const link = await linkIn(email)
     await openLink(link)
     const { hash } = await openLink(link)
@@ -194,7 +196,7 @@ describe('가입', () => {
     await device().auth.signUp({ email, password: 'attacker-password' })
     await linkIn(email)
     await new Promise((resolve) => setTimeout(resolve, 1100))
-    await authOf().signUp(input(email))
+    await authOf().signUp(signUpInput(email))
     const { client } = await openLink(await linkIn(email, 2))
     const intruder = device()
     const early = await intruder.auth.signInWithPassword({ email, password: 'attacker-password' })
@@ -221,8 +223,8 @@ describe('가입', () => {
       expect(error).toBeNull()
       expect(data).toMatchObject({ session: null, user: { role: expect.anything() } })
     }
-    await expect(authOf().signUp(input(email))).resolves.toBeUndefined()
-    await expect(authOf().signUp(input(newEmail()))).resolves.toBeUndefined()
+    await expect(authOf().signUp(signUpInput(email))).resolves.toBeUndefined()
+    await expect(authOf().signUp(signUpInput(newEmail()))).resolves.toBeUndefined()
     await expect(authOf().resetPassword(newEmail())).resolves.toBeUndefined()
   })
   it('짧은 비밀번호와 허용하지 않은 이동 주소를 서버가 막는다', async () => {
@@ -239,7 +241,7 @@ describe('가입', () => {
     expect(me.unitRequest).toEqual(request)
     await client.auth.updateUser({ data: { role: 'superAdmin', approval: 'approved', name: '관리사무소', unit: { ...request, ho: 1204 } } })
     expect(await api.me()).toEqual(me)
-    for (const { needs, call } of Object.values(memberRules)) {
+    for (const { needs, call } of Object.values({ ...memberRules, ...defectRules })) {
       if (needs !== 'public' && needs !== 'member') await expect(call(api, world)).rejects.toEqual(code('forbidden'))
     }
   })
@@ -247,7 +249,7 @@ describe('가입', () => {
     const { client } = await newAccount()
     const api = createSupabaseApi(client)
     const before = await countMembers()
-    for (const { needs, call } of Object.values(memberRules)) {
+    for (const { needs, call } of Object.values({ ...memberRules, ...defectRules })) {
       if (needs !== 'public' && needs !== 'member') await expect(call(api, world)).rejects.toEqual(code('forbidden'))
     }
     expect(await countMembers()).toBe(before)
@@ -293,7 +295,126 @@ describe('입력값', () => {
   })
 })
 
+describe('하자 글', () => {
+  const rowOf = async (id: string) => (await sql`select * from private.defects where id = ${id}`)[0]
+  const changesOf = (id: string) => sql`select old, actor_uid from private.defect_changes where defect_id = ${id} order by id`
+
+  it('내려보내는 항목은 정해진 것뿐이고, 글쓴이 계정과 이웃 호수는 원본 응답에도 없다', async () => {
+    await world.as('residentA').markSame(world.ids.typeByB, true)
+    const allowed = [
+      'canDelete', 'canEdit', 'canMarkSame', 'canSetStatus', 'createdOn', 'deletedOn', 'doneOn', 'foundOn', 'households', 'id', 'isMarkedSame', 'isMine', 'no', 'note', 'part',
+      'photos', 'pin', 'placeDetail', 'planType', 'review', 'reviewReason', 'scope', 'space', 'status', 'symptom', 'trade', 'unit', 'updatedOn', 'version',
+    ]
+    for (const [who, target] of [['residentB', world.ids.commonApproved], ['residentA', world.ids.typeByB], ['admin', world.ids.commonPending]] as const) {
+      const { status, text } = await post('rpc/get_defect', world.token(who), { target })
+      expect(status).toBe(200)
+      expect(Object.keys(JSON.parse(text)).sort()).toEqual(allowed)
+      expect(JSON.parse(text).unit).toBeNull()
+      for (const secret of [world.uid.residentA, world.uid.residentB, world.ids.unitA]) expect(text).not.toContain(secret)
+    }
+  })
+  it('화면을 거치지 않고 직접 요청해도 남의 글은 없는 글과 똑같이 404다', async () => {
+    const calls: [string, object][] = [
+      ['get_defect', {}], ['update_defect', { input: input() }], ['set_defect_status', { status: 'done' }], ['delete_defect', {}], ['restore_defect', {}], ['mark_same', { has_same: true }],
+    ]
+    const before = await rowOf(world.ids.defectA)
+    for (const [name, args] of calls) {
+      for (const who of ['residentB', 'otherType', 'admin'] as const) {
+        const answers = await Promise.all([world.ids.defectA, crypto.randomUUID(), 'x'].map((target) => post(`rpc/${name}`, world.token(who), { target, ...args })))
+        expect(answers[0].status).toBe(404)
+        expect(answers[1]).toEqual(answers[0])
+        expect(answers[2]).toEqual(answers[0])
+      }
+      expect((await post(`rpc/${name}`, null, { target: world.ids.defectA, ...args })).status).toBe(401)
+    }
+    expect(await rowOf(world.ids.defectA)).toEqual(before)
+  })
+  it('id와 내용에 SQL을 넣어도 조회 범위가 넓어지지 않고 글자로만 남는다', async () => {
+    const a = world.as('residentA')
+    for (const bad of ["' or '1'='1", `${world.ids.defectB}' --`, '%', '*', '', `${world.ids.defectA}\n`]) {
+      const error = await a.getDefect(bad).then(() => null, (cause: { code: string; message: string }) => cause)
+      expect(error).toMatchObject({ code: 'not_found', message: '없는 글입니다.' })
+    }
+    const note = "'); drop table private.defects; -- <script>alert(1)</script>"
+    expect((await a.getDefect(await a.createDefect(input({ note })))).note).toBe(note)
+  })
+  it('이상한 값을 보내도 오류에 표 이름이나 SQL이 나오지 않고 아무것도 저장되지 않는다', async () => {
+    const count = async () => (await sql`select from private.defects`).length
+    const before = await count()
+    const bodies = [null, [], 'x', 1, {}, input({ note: '\u0000' }), input({ note: null }), input({ pin: [] }), input({ pin: { x: 0, y: { a: 1 } } }), input({ foundOn: '0000-00-00' }), input({ space: ['거실'] }), input({ part: '__proto__' })]
+    for (const body of bodies) {
+      for (const name of ['create_defect', 'create_type', 'create_common']) {
+        const { status, text } = await post(`rpc/${name}`, world.token('residentA'), { input: body })
+        expect(status).toBe(400)
+        const error = await createSupabaseApi(world.client('residentA')).createDefect(body as never).then(() => null, (cause: { code: string; message: string }) => cause)
+        expect(error?.code).toBe('invalid')
+        expect(text).not.toMatch(/private\.|select |insert /i)
+      }
+    }
+    expect(await count()).toBe(before)
+  })
+  it('사진이 연결되기 전에는 사진이 든 글을 받지 않는다', async () => {
+    const photos = [{ id: 'x', kind: 'far', mark: null }]
+    await expect(world.as('residentA').createDefect(input({ photos }))).rejects.toEqual(code('invalid'))
+    await expect(world.as('residentA').updateDefect(world.ids.defectA, input({ photos }))).rejects.toEqual(code('invalid'))
+    await expect(world.as('residentA').setDefectStatus(world.ids.defectA, 'done', 'x')).rejects.toEqual(code('unavailable'))
+    expect((await rowOf(world.ids.defectA)).status).toBe('open')
+  })
+  it('고를 수 있는 공간, 부위, 증상, 공종이 화면과 DB에서 같다', async () => {
+    const accepts = async (scope: string, extra: object) =>
+      sql`select private.parse_defect(${sql.json(input({ note: 'x', ...extra }) as never)}, ${scope})`.then(() => true, () => false)
+    const trades = [...new Set(Object.values(TRADES).flat())]
+    for (const part of PARTS) for (const trade of trades) expect([part, trade, await accepts('unit', { part, trade })]).toEqual([part, trade, TRADES[part].includes(trade)])
+    for (const symptom of SYMPTOMS) expect(await accepts('unit', { symptom })).toBe(true)
+    for (const space of UNIT_SPACES) expect([space, await accepts('unit', { space }), await accepts('type', { space }), await accepts('common', { space })]).toEqual([space, true, true, false])
+    for (const space of COMMON_PLACES) expect([space, await accepts('common', { space }), await accepts('unit', { space })]).toEqual([space, true, false])
+  })
+  it('DB에서 직접 지우거나 주인, 번호, 등록일을 바꾸려 해도 막힌다', async () => {
+    const id = world.ids.defectA
+    await expect(sql`delete from private.defects where id = ${id}`).rejects.toThrow('지우지 않고')
+    await expect(sql`update private.defects set author_uid = ${world.uid.residentB} where id = ${id}`).rejects.toThrow('바꿀 수 없습니다')
+    await expect(sql`update private.defects set no = 99 where id = ${id}`).rejects.toThrow('바꿀 수 없습니다')
+    await expect(sql`update private.defects set created_on = '2020-01-01' where id = ${id}`).rejects.toThrow('바꿀 수 없습니다')
+    await expect(sql`update private.defects set unit_id = null, scope = 'common', review = 'approved' where id = ${id}`).rejects.toThrow('바꿀 수 없습니다')
+  })
+  it('지운 글은 행이 그대로 남고, 지운 때와 지운 사람이 적힌다', async () => {
+    const { deleted_at: _at, deleted_by: _by, ...before } = await rowOf(world.ids.defectA)
+    await world.as('spouseA').deleteDefect(world.ids.defectA)
+    const row = await rowOf(world.ids.defectA)
+    expect(row).toMatchObject(before)
+    expect(row.deleted_at).toBeInstanceOf(Date)
+    expect(row.deleted_by).toBe(world.uid.spouseA)
+  })
+  it('바꾸면 바뀐 항목의 이전 값과 바꾼 사람만 남는다. 다시 연 하자의 이전 완료일도 남는다', async () => {
+    const [a, id] = [world.as('residentA'), world.ids.defectA]
+    await a.updateDefect(id, input({ note: '새 설명' }))
+    await world.as('spouseA').setDefectStatus(id, 'done')
+    const { doneOn } = await a.getDefect(id)
+    await a.setDefectStatus(id, 'open')
+    const changes = (await changesOf(id)).slice(1)
+    expect(changes.map((change) => change.old)).toEqual([{ note: 'residentA의 글' }, { status: 'open', done_on: null }, { status: 'done', done_on: doneOn }])
+    expect(changes.map((change) => change.actor_uid)).toEqual([world.uid.residentA, world.uid.spouseA, world.uid.residentA])
+  })
+  it('이사한 뒤 들어온 새 가족은 그 집 글을 이어받고, 나간 사람은 자기가 쓴 글도 보지 못한다', async () => {
+    await world.as('admin').adminMoveOutMember(world.uid.residentA, '이사')
+    await world.as('residentA').requestUnit({ ...request, ho: 1204 })
+    await world.as('admin').adminApproveMember(world.uid.residentA, { ...request, ho: 1204 })
+    await expect(world.as('residentA').getDefect(world.ids.defectA)).rejects.toEqual(code('not_found'))
+    await expect(world.as('residentA').updateDefect(world.ids.defectA, input())).rejects.toEqual(code('not_found'))
+    await expect(world.as('spouseA').getDefect(world.ids.defectA)).resolves.toMatchObject({ canEdit: true, isMine: false })
+  })
+})
+
 describe('횟수 제한', () => {
+  it('한 사람이 글을 짧은 시간에 되풀이해 바꾸면 막고, 다른 사람은 막지 않는다', async () => {
+    await sql`insert into private.defect_changes (defect_id, actor_uid) select ${world.ids.defectA}, ${world.uid.residentA} from generate_series(1, 98)`
+    const statuses = await Promise.all(Array.from({ length: 6 }, () => post('rpc/create_common', world.token('residentA'), { input: commonInput() })))
+    expect(statuses.map((answer) => answer.status).sort()).toEqual([200, 200, 429, 429, 429, 429])
+    expect((await post('rpc/update_defect', world.token('residentA'), { target: world.ids.defectA, input: input() })).status).toBe(429)
+    await expect(world.as('residentA').listDefects()).resolves.toHaveLength(1)
+    await expect(world.as('spouseA').createDefect(input())).resolves.toBeTruthy()
+  })
+
   it('로그인 전 호수 조회는 1분에 30번까지이고, 없는 호수도 세며, 앞에서 주소를 꾸며도 늘어나지 않는다', async () => {
     const statuses: number[] = []
     for (let i = 0; i < 40; i += 1) statuses.push((await post('rpc/lookup_unit', null, { dong: 101, ho: i + 1 }, { 'X-Forwarded-For': `10.0.0.${i}`, 'X-Real-IP': `10.0.0.${i}` })).status)
@@ -304,6 +425,31 @@ describe('횟수 제한', () => {
 })
 
 describe('동시에 처리할 때', () => {
+  it('여럿이 함께 등록해도 하자 번호가 겹치거나 비지 않는다', async () => {
+    const [a, spouse, b] = [world.as('residentA'), world.as('spouseA'), world.as('residentB')]
+    await Promise.all(Array.from({ length: 5 }, () => [a.createDefect(input()), spouse.createDefect(input()), a.createType(input()), b.createType(input()), b.createCommon(commonInput()), spouse.createCommon(commonInput())]).flat())
+    const numbers = (defects: { no: number }[]) => defects.map((d) => d.no).sort((x, y) => x - y)
+    const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1)
+    expect(numbers(await a.listDefects())).toEqual(upTo(11))
+    const posts = await world.as('admin').adminCommon()
+    expect(numbers(posts.filter((d) => d.scope === 'type'))).toEqual(upTo(12))
+    expect(numbers(posts.filter((d) => d.scope === 'common'))).toEqual(upTo(13))
+  })
+  it('승인과 수정이 겹쳐도 관리자가 보지 않은 내용은 공개되지 않는다', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const id = await world.as('residentA').createCommon(commonInput({ note: '검토한 내용' }))
+      await Promise.allSettled([world.as('admin').adminReviewCommon(id, 1, true, ''), world.as('residentA').updateDefect(id, commonInput({ note: '바꿔치기' }))])
+      await expect(world.as('residentB').getDefect(id)).rejects.toEqual(code('not_found'))
+      await expect(world.as('admin').getDefect(id)).resolves.toMatchObject({ review: 'pending', note: '바꿔치기' })
+    }
+  })
+  it('공개와 삭제가 겹쳐도 지운 글이 공개되거나 공개된 글이 지워지지 않는다', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const id = await world.as('residentA').createCommon(commonInput())
+      const results = await Promise.allSettled([world.as('admin').adminReviewCommon(id, 1, true, ''), world.as('residentA').deleteDefect(id)])
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    }
+  })
   it('최고 관리자 둘이 서로를 동시에 내려도 한 명은 남는다', async () => {
     for (let round = 0; round < 5; round += 1) {
       world = await createWorld()

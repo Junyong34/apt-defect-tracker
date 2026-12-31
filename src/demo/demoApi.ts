@@ -1,6 +1,6 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, Me, MemberRow, UnitStat } from '../api/types'
-import { lineOf, roleLabel, todayInSeoul, unitName } from '../domain/format'
+import { lineOf, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
 import { assertJpeg, MAX_PHOTOS, MAX_WAITING_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
@@ -88,10 +88,6 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
 
   const waitingPhotos = (actor: Member) => db.photos.filter((photo) => photo.isWaiting && photo.ownerUid === actor.uid && photo.defectId === null)
 
-  const spacesOf = (planType: PlanType | null | undefined) => {
-    return (planType && planOf(planType)?.rooms.map((room) => room.name)) || []
-  }
-
   const create = (actor: Member, scope: Scope, raw: unknown): string => {
     const unitId = scope === 'common' ? null : actor.unitId
     if (scope !== 'common' && !unitId) throw new ApiError('forbidden', '연결된 호수가 없습니다.')
@@ -99,7 +95,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
     const planType = scope === 'type' ? unitType : null
     if (scope === 'type' && !planType) throw new ApiError('forbidden', '평면 타입이 확인된 뒤에 올릴 수 있습니다.')
     const today = todayInSeoul()
-    const input = parseDefectInput(raw, scope, spacesOf(unitType), today)
+    const input = parseDefectInput(raw, scope, today)
     const id = newId()
     attachPhotos(actor, id, input.photos)
     const siblings = db.defects.filter((d) => d.scope === scope && (scope === 'type' ? d.planType === planType : d.unitId === unitId))
@@ -227,7 +223,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async (actor, id, raw) => {
         const defect = readable(actor, id)
         if (!canEdit(asActor(actor), defect)) throw notFound()
-        const input = parseDefectInput(raw, defect.scope, spacesOf(defect.planType ?? unitOf(defect.unitId)?.planType), todayInSeoul())
+        const input = parseDefectInput(raw, defect.scope, todayInSeoul())
         attachPhotos(actor, id, input.photos)
         Object.assign(defect, input, { updatedOn: todayInSeoul(), version: defect.version + 1 })
         // 공개된 글의 내용을 바꿔치기하지 못하게 다시 승인받는다.
@@ -273,7 +269,8 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         defect.status = status
         defect.doneOn = status === 'done' ? todayInSeoul() : null
         defect.updatedOn = todayInSeoul()
-        log(actor, `처리 상태: ${status}`, nameOf(defect))
+        // 세대 하자의 상태는 그 집 일이라 관리자의 변경 기록에는 올리지 않는다.
+        if (defect.scope === 'common') log(actor, `처리 상태: ${statusLabel[status]}`, nameOf(defect))
       },
     },
     uploadPhoto: {

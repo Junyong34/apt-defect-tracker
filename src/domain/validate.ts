@@ -5,6 +5,7 @@ import {
   PLAN_TYPES,
   SYMPTOMS,
   TRADES,
+  UNIT_SPACES,
   type DefectInput,
   type PhotoRef,
   type Point,
@@ -71,14 +72,14 @@ function photos(value: unknown): PhotoRef[] {
  * 허용한 항목만 골라 새 객체를 만든다. 요청에 섞여 온 호수, 작성자, 상태,
  * 등록일 같은 값은 여기서 버려진다.
  */
-export function parseDefectInput(raw: unknown, scope: Scope, spaces: readonly string[], today: string): DefectInput {
+export function parseDefectInput(raw: unknown, scope: Scope, today: string): DefectInput {
   if (!isRecord(raw)) throw new ApiError('invalid', '입력 값이 올바르지 않습니다.')
   const part = oneOf(PARTS, raw.part, '부위')
   const symptom = oneOf(SYMPTOMS, raw.symptom, '증상')
   const note = text(raw.note, MAX_NOTE, '설명')
   if (symptom === '기타' && !note) throw new ApiError('invalid', "증상이 '기타'이면 설명을 적어 주세요.")
   return {
-    space: oneOf(scope === 'common' ? COMMON_PLACES : spaces, raw.space, '위치'),
+    space: oneOf<string>(scope === 'common' ? COMMON_PLACES : UNIT_SPACES, raw.space, '위치'),
     placeDetail: scope === 'common' ? text(raw.placeDetail, 60, '자세한 위치') : '',
     part,
     symptom,

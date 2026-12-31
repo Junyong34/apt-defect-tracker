@@ -10,7 +10,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/ApiError'
-import { useApi, useQuery } from '../../api/context'
+import { useApi, usePhotosReady, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
 import { Photo } from '../../components/Photo'
@@ -18,16 +18,17 @@ import { useAction } from '../../components/useAction'
 import { MAX_PICKED_PHOTOS } from '../../domain/validate'
 import { shrinkPhoto } from '../../lib/shrinkPhoto'
 import { loadHome } from './loadHome'
-import { NoPlan } from './NoPlan'
+import { NoUnit } from './NoUnit'
 
 /** 사진을 한꺼번에 올려 두고, 하자마다 몇 장씩 골라 등록한다. 등록한 사진은 목록에서 빠진다. */
 export function PhotosPage() {
   const api = useApi()
   const act = useAction()
   const navigate = useNavigate()
+  const photosReady = usePhotosReady()
   const query = useQuery('photos-page', async (a) => {
-    const [{ plan }, waiting] = await Promise.all([loadHome(a), a.listWaitingPhotos()])
-    return { hasPlan: Boolean(plan?.rooms.length), waiting }
+    const [{ unit }, waiting] = await Promise.all([loadHome(a), a.listWaitingPhotos()])
+    return { hasUnit: unit !== null, waiting }
   })
   const [picked, setPicked] = useState<string[]>([])
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -73,9 +74,16 @@ export function PhotosPage() {
       back={{ label: '우리 집 하자', href: paths.defects }}
     >
       <QueryView query={query}>
-        {({ hasPlan, waiting }) =>
-          !hasPlan ? (
-            <NoPlan />
+        {({ hasUnit, waiting }) =>
+          !hasUnit ? (
+            <NoUnit />
+          ) : !photosReady ? (
+            <EmptyState
+              headingLevel={2}
+              title="사진 기능을 준비하고 있습니다"
+              description="지금은 글로 먼저 등록해 두세요. 준비되면 등록한 하자에 사진을 추가할 수 있습니다."
+              actions={<Button label="하자 등록" variant="primary" href={paths.defectNew} />}
+            />
           ) : (
             <VStack gap={5}>
               <FileInput

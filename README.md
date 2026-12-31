@@ -18,7 +18,7 @@ Supabase 설정이 비어 있으면 개발 서버는 가짜 데이터로 도는 
 
 ## Supabase 연결
 
-회원가입, 이메일 인증, 관리자 승인, 권한이 연결되어 있다. 하자 글, 사진, 도면은 아직이다. `.env.local`에 공개 값 두 개를 넣으면 개발 서버가 초안 대신 실제 서버를 쓴다.
+회원가입, 이메일 인증, 관리자 승인, 권한이 연결되어 있다. 하자 글의 등록, 조회, 수정, 승인도 실제 DB에 저장된다. 사진과 도면은 파일을 둘 곳(R2)을 만들기 전이라 화면에서 감춘다. `.env.local`에 공개 값 두 개를 넣으면 개발 서버가 초안 대신 실제 서버를 쓴다.
 
 DB를 바꾸는 일은 권한이 있는 사람이 자기 컴퓨터에서 한다. 비밀 키와 DB 비밀번호는 저장소, 메시지, 화면 코드에 적지 않는다.
 
@@ -70,7 +70,8 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 | `src/domain/` | 권한 규칙과 입력 검사. DB 함수의 규칙도 이것과 같아야 한다 |
 | `src/api/types.ts` | 화면이 데이터를 받는 유일한 통로 |
 | `src/api/memberContract.ts` | 회원과 호수의 권한 약속 시험. 가짜 서버와 실제 Supabase에 똑같이 돌린다 |
-| `src/api/apiContract.ts` | 하자 글과 사진의 권한 약속 시험. 아직 가짜 서버에만 돌린다 |
+| `src/api/defectContract.ts` | 하자 글의 권한 약속 시험. 역시 양쪽에 돌린다 |
+| `src/api/photoContract.ts` | 사진과 도면의 권한 약속 시험. 아직 가짜 서버에만 돌린다 |
 | `supabase/migrations/` | 표와 권한 함수. 권한은 여기서 최종 판단한다 |
 | `supabase/tests/` | 실제 Supabase에 보내는 권한 시험과 공격 시험 |
 | `src/demo/` | 초안용 가짜 서버와 가짜 데이터. 운영 빌드에는 들어가지 않는다 |
@@ -79,4 +80,4 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 
 화면 접근 판단은 편의 기능일 뿐 보안이 아니다. 데이터 권한은 서버에서 따로 검사해야 한다.
 
-표는 밖에서 닿지 않는 `private`에 있고, 화면은 `public`의 함수만 부른다. 함수를 추가하면 `grant`를 적고 `memberContract.ts`에 필요한 권한을 적어야 시험이 통과한다. 하자 글과 사진의 서버 시험은 남아 있으며 `src/demo/demoApi.test.ts`의 `todo`에 있다.
+표는 밖에서 닿지 않는 `private`에 있고, 화면은 `public`의 함수만 부른다. 함수를 추가하면 `grant`를 적고 `memberContract.ts`나 `defectContract.ts`에 필요한 권한을 적어야 시험이 통과한다. 하자 글은 DB에서 지울 수 없고(트리거가 막음) `deleted_at`만 채우며, 바뀐 항목의 이전 값은 `private.defect_changes`에 남는다. 사진의 서버 시험은 남아 있으며 `src/demo/demoApi.test.ts`의 `todo`에 있다.

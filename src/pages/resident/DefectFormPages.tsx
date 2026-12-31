@@ -9,7 +9,7 @@ import { useAction } from '../../components/useAction'
 import type { DefectInput, Scope } from '../../domain/types'
 import { MAX_PICKED_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
-import { NoPlan } from './NoPlan'
+import { NoUnit } from './NoUnit'
 import { DefectForm } from './DefectForm'
 import { loadHome } from './loadHome'
 
@@ -57,8 +57,8 @@ function NewDefectPage({ scope }: { scope: Scope }) {
     >
       <QueryView query={query}>
         {({ unit, plan, initial }) =>
-          scope !== 'common' && !plan?.rooms.length ? (
-            <NoPlan />
+          (scope === 'unit' && !unit) || (scope === 'type' && !unit?.planType) ? (
+            <NoUnit />
           ) : (
             <DefectForm
               scope={scope}
@@ -94,8 +94,8 @@ export function NewDefectFromPhotosPage() {
     <Page title="하자 등록" back={{ label: '사진 다시 고르기', href: paths.defectPhotos }} width="narrow">
       <QueryView query={query}>
         {({ unit, plan, photos }) =>
-          !plan?.rooms.length ? (
-            <NoPlan />
+          !unit ? (
+            <NoUnit />
           ) : photos.length === 0 ? (
             <EmptyState
               headingLevel={2}
@@ -107,7 +107,7 @@ export function NewDefectFromPhotosPage() {
             <DefectForm
               scope="unit"
               plan={plan}
-              mirrored={unit?.mirrored ?? false}
+              mirrored={unit.mirrored}
               initialPhotos={photos}
               isPhotoFirst
               submitLabel="등록하고 사진 목록으로"

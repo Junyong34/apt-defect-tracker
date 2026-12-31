@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { PLAN_TYPES, type PlanType, type Status } from '../domain/types'
+import { PLAN_TYPES, type PlanType } from '../domain/types'
 import { ApiError, type ApiErrorCode } from './ApiError'
 import type { Api, Me } from './types'
 
@@ -22,8 +22,7 @@ function toApiError({ code, message }: { code: string; message: string }): ApiEr
   return new ApiError('unavailable', '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
 }
 
-const notReady = () => Promise.reject(new ApiError('unavailable', '하자 글과 사진은 아직 연결하지 않았습니다.'))
-const noCounts = (): Record<Status, number> => ({ open: 0, doing: 0, done: 0 })
+const notReady = () => Promise.reject(new ApiError('unavailable', '사진과 도면은 아직 연결하지 않았습니다.'))
 
 type Watch = {
   /** 내 정보를 읽을 때마다 부른다. */
@@ -71,32 +70,34 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied }: Wa
       call('admin_set_unit_plan', { target, plan_type: planType, mirrored, whole_line: isWholeLine }),
     adminLogs: () => call('admin_logs'),
 
-    // 아래는 하자 글, 사진, 도면을 저장할 곳을 만든 뒤 연결한다. 등록할 수 없으니 목록은 비어 있는 것이 맞다.
-    adminSummary: async () => ({ ...(await call<{ waitingMembers: number; uncheckedUnits: number }>('admin_summary')), waitingCommon: 0, common: noCounts() }),
-    adminStats: async () => ({ unitCount: (await call<unknown[]>('admin_units')).length, unit: noCounts(), units: [], photoBytes: 0, openByTrade: [] }),
+    listDefects: () => call('list_defects'),
+    listCommon: () => call('list_common'),
+    listType: () => call('list_type'),
+    listMyPosts: () => call('list_my_posts'),
+    listDeleted: () => call('list_deleted'),
+    getDefect: (target) => call('get_defect', { target }),
+    createDefect: (input) => call('create_defect', { input }),
+    createCommon: (input) => call('create_common', { input }),
+    createType: (input) => call('create_type', { input }),
+    updateDefect: (target, input) => call('update_defect', { target, input }),
+    setDefectStatus: (target, status, donePhotoId) => (donePhotoId === undefined ? call('set_defect_status', { target, status }) : notReady()),
+    deleteDefect: (target) => call('delete_defect', { target }),
+    restoreDefect: (target) => call('restore_defect', { target }),
+    markSame: (target, hasSame) => call('mark_same', { target, has_same: hasSame }),
+
+    adminSummary: () => call('admin_summary'),
+    adminCommon: () => call('admin_common'),
+    adminReviewCommon: (target, version, isApproved, reason) => call('admin_review_common', { target, version, is_approved: isApproved, reason }),
+    adminDefects: () => call('admin_defects'),
+    adminStats: () => call('admin_stats'),
+
+    // 아래는 사진과 도면 파일을 둘 곳(R2)을 만든 뒤 연결한다. 화면은 PhotosReadyContext를 보고 사진 단계를 감춘다.
     floorplan: async () => null,
     adminFloorplans: async () => PLAN_TYPES.map((type) => ({ type, plan: null })),
-    listDefects: async () => [],
-    listCommon: async () => [],
-    listMyPosts: async () => [],
-    listType: async () => [],
-    listDeleted: async () => [],
     listWaitingPhotos: async () => [],
-    adminDefects: async () => [],
-    adminCommon: async () => [],
-    createDefect: notReady,
-    createType: notReady,
-    createCommon: notReady,
-    markSame: notReady,
-    getDefect: notReady,
-    updateDefect: notReady,
-    deleteDefect: notReady,
-    restoreDefect: notReady,
-    setDefectStatus: notReady,
     uploadPhoto: notReady,
     dropWaitingPhotos: notReady,
     photoUrl: notReady,
-    adminReviewCommon: notReady,
     adminSetFloorplan: notReady,
   }
 }
