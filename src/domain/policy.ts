@@ -2,7 +2,7 @@ import type { Defect, Member, PlanType } from './types'
 
 /**
  * 누가 무엇을 할 수 있는지 정하는 규칙. 화면이 아니라 데이터를 내주는 쪽에서 쓴다.
- * Cloudflare Worker를 만들 때도 이 파일을 그대로 쓴다.
+ * DB 함수(supabase/migrations)도 같은 규칙을 지켜야 하고, 두 쪽을 같은 시험으로 확인한다.
  * actor는 반드시 서버가 DB에서 읽은 값이어야 한다. 요청에 담긴 값으로 만들지 않는다.
  */
 export type Actor = Pick<Member, 'uid' | 'role' | 'approval' | 'emailVerified' | 'unitId'> & {

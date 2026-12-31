@@ -263,7 +263,7 @@ export function MembersPage() {
           cancelLabel="취소"
           actionLabel="승인"
           actionVariant="permission-primary"
-          onAction={() => run(() => api.adminApproveMember(pending.member.uid), '승인했습니다.')}
+          onAction={() => run(() => api.adminApproveMember(pending.member.uid, pending.member.unitRequest!), '승인했습니다.')}
         />
       )}
       {pending?.kind === 'detail' && (

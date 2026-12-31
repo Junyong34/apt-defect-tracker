@@ -1,9 +1,11 @@
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
+import { hasLinkError } from '../../lib/supabase'
 import { ApiError } from '../../api/ApiError'
 import { useAuth } from '../../api/context'
 import { paths } from '../../app/paths'
@@ -39,6 +41,9 @@ export function LoginPage() {
       }
     >
       <VStack gap={4}>
+        {hasLinkError && (
+          <Banner status="warning" title="메일의 링크가 만료됐거나 이미 쓴 링크입니다" description="아래 '비밀번호를 잊었어요'에서 새 링크를 받을 수 있습니다." />
+        )}
         <TextInput label="이메일" type="email" size="lg" autoComplete="email" value={email} onChange={setEmail} onEnter={submit} />
         <TextInput
           label="비밀번호"

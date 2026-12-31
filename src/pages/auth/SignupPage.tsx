@@ -16,8 +16,6 @@ import { RELATIONS, type PlanType, type Relation, type UnitRequest } from '../..
 import { AuthCard } from './AuthCard'
 import { AddressStep, TypeStep, type Found } from './UnitFlow'
 
-const MIN_PASSWORD = 10
-
 type Steps = {
   address: Partial<Found>
   type: Found
@@ -30,7 +28,7 @@ export function SignupPage() {
   return (
     <AuthCard
       title="가입 신청"
-      description="이메일을 인증하면 우리 집 도면을 고르고, 관리자가 확인한 뒤 승인합니다."
+      description="이메일을 인증하면 비밀번호와 우리 집 도면을 정하고, 관리자가 확인한 뒤 승인합니다."
       maxWidth={480}
       footer={
         <Text>
@@ -54,12 +52,11 @@ export function SignupPage() {
   )
 }
 
-/** 비밀번호가 방문 기록에 남지 않도록 이 단계의 값은 퍼널에 넣지 않는다. */
+/** 이름과 이메일이 방문 기록에 남지 않도록 이 단계의 값은 퍼널에 넣지 않는다. */
 function AccountStep({ unit }: { unit: UnitRequest }) {
   const { signUp } = useAuth()
   const act = useAction()
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [relation, setRelation] = useState<Relation>('소유자')
   const [isAgreed, setIsAgreed] = useState(false)
@@ -67,7 +64,6 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
 
   const problems = {
     email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? '' : '이메일 주소를 확인해 주세요.',
-    password: password.length >= MIN_PASSWORD ? '' : `비밀번호는 ${MIN_PASSWORD}자 이상이어야 합니다.`,
     name: name.trim() ? '' : '이름을 적어 주세요.',
     agreed: isAgreed ? '' : '동의해야 신청할 수 있습니다.',
   }
@@ -77,23 +73,13 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
   const submit = async () => {
     setIsTried(true)
     if (Object.values(problems).some(Boolean)) return
-    await act(() => signUp({ email, password, name: name.trim(), relation, unit }))
+    await act(() => signUp({ email, name: name.trim(), relation, unit }))
   }
 
   return (
     <FormLayout defaultOptionality="required">
       <Heading level={2}>{`${unitName(unit)}, ${unit.planType ?? '타입 모름'}`}</Heading>
-      <TextInput label="이메일" type="email" size="lg" autoComplete="email" value={email} onChange={setEmail} status={statusOf('email')} />
-      <TextInput
-        label="비밀번호"
-        type="password"
-        size="lg"
-        autoComplete="new-password"
-        description={`${MIN_PASSWORD}자 이상, 다른 사이트에서 쓰지 않는 것으로`}
-        value={password}
-        onChange={setPassword}
-        status={statusOf('password')}
-      />
+      <TextInput label="이메일" type="email" size="lg" autoComplete="email" description="인증 메일의 링크를 누른 뒤 비밀번호를 정합니다." value={email} onChange={setEmail} status={statusOf('email')} />
       <TextInput
         label="이름"
         size="lg"
@@ -122,7 +108,7 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
         onChange={setIsAgreed}
         status={statusOf('agreed')}
       />
-      <Button label="가입 신청" variant="primary" size="lg" width="100%" onClick={submit} />
+      <Button label="가입 신청" variant="primary" size="lg" width="100%" clickAction={submit} />
     </FormLayout>
   )
 }

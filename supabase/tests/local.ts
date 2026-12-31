@@ -1,0 +1,82 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { execFileSync } from 'node:child_process'
+import postgres from 'postgres'
+import type { MemberWorld, Who } from '../../src/api/memberContract'
+import { createSupabaseApi } from '../../src/api/supabaseApi'
+
+type Status = Record<'DB_URL' | 'API_URL' | 'PUBLISHABLE_KEY' | 'SECRET_KEY' | 'JWT_SECRET' | 'MAILPIT_URL', string>
+export const local: Status = JSON.parse(execFileSync('npx', ['supabase', 'status', '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+// 이 시험은 표를 비운다. 연결된 실제 프로젝트에서 절대 돌지 않게 한다.
+if (new URL(local.DB_URL).hostname !== '127.0.0.1' || new URL(local.API_URL).hostname !== '127.0.0.1') throw new Error('시험용 Supabase가 아닙니다.')
+
+export const sql = postgres(local.DB_URL, { onnotice: () => {} })
+
+/** 기기 하나. 저장소를 나눠야 서로의 로그인이 섞이지 않는다. */
+export const device = (key = local.PUBLISHABLE_KEY): SupabaseClient =>
+  createClient(local.API_URL, key, { auth: { persistSession: false, autoRefreshToken: false } })
+export const secret = device(local.SECRET_KEY)
+
+export const PASSWORD = 'long-enough-password'
+
+/** 이메일까지 확인된 계정을 만들고 로그인한다. 회원 표에는 아직 없다. */
+export async function newAccount(name = '새사람', data: object = {}) {
+  const email = `${crypto.randomUUID()}@example.com`
+  const { data: made, error } = await secret.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true, user_metadata: { name, ...data } })
+  if (error) throw error
+  const client = device()
+  const signedIn = await client.auth.signInWithPassword({ email, password: PASSWORD })
+  if (signedIn.error) throw signedIn.error
+  return { uid: made.user.id, email, client, token: signedIn.data.session.access_token }
+}
+
+const people = {
+  unverified: { name: '미인증', approval: 'pending', request: [101, 1301] },
+  pending: { name: '최서연', approval: 'pending', request: [101, 1301] },
+  rejected: { name: '정우진', approval: 'rejected', request: [105, 1101] },
+  suspended: { name: '한지우', approval: 'suspended', unit: [103, 302] },
+  suspendedAdmin: { name: '정지된 관리자', approval: 'suspended', role: 'admin' },
+  residentA: { name: '김하늘', unit: [101, 1203] },
+  spouseA: { name: '이바다', unit: [101, 1203] },
+  residentB: { name: '박도윤', unit: [101, 1204] },
+  otherType: { name: '오세린', unit: [104, 502] },
+  admin: { name: '윤지호', role: 'admin' },
+  superAdmin: { name: '배시우', role: 'superAdmin' },
+} as const satisfies Record<Exclude<Who, 'signedOut'>, object>
+type Person = { name: string; approval?: string; role?: string; unit?: readonly [number, number]; request?: readonly [number, number] }
+
+let accounts: Promise<Record<string, Awaited<ReturnType<typeof newAccount>>>> | undefined
+async function createAccounts() {
+  const made = await Promise.all(Object.entries(people).map(async ([who, { name }]) => [who, await newAccount(name)] as const))
+  const all = Object.fromEntries(made)
+  // 인증 전에는 로그인할 수 없으므로, 로그인한 뒤에 인증을 거둔다.
+  await sql`update auth.users set email_confirmed_at = null where id = ${all.unverified.uid}`
+  return all
+}
+
+/** 표를 비우고 초안의 가짜 자료와 같은 사람과 호수를 넣는다. */
+export async function createWorld(): Promise<MemberWorld & { token: (who: Exclude<Who, 'signedOut'>) => string; client: (who: Exclude<Who, 'signedOut'>) => SupabaseClient }> {
+  const all = await (accounts ??= createAccounts())
+  const unitA = await sql.begin(async (tx) => {
+    await tx`truncate private.members, private.units, private.logs, private.lookup_hits`
+    await tx`insert into private.units (dong, ho, plan_type, mirrored, orientation_checked) values
+      (101, 1203, '74A', false, true), (101, 1204, '74A', true, true), (102, 705, '74A', false, true), (104, 502, '59A', false, true),
+      (101, 1301, '74A', true, false), (105, 1101, '84A', false, false), (103, 302, null, false, true), (101, 1103, '74A', false, true), (102, 1203, '74A', false, true)`
+    for (const [who, person] of Object.entries(people) as [string, Person][]) {
+      const [dong, ho] = person.unit ?? [null, null]
+      const request = person.request ? { dong: person.request[0], ho: person.request[1], planType: '74A', mirrored: false } : null
+      await tx`insert into private.members (uid, name, relation, role, approval, unit_id, unit_request) values (
+        ${all[who].uid}, ${person.name}, '소유자', ${person.role ?? 'resident'}, ${person.approval ?? 'approved'},
+        (select id from private.units where dong = ${dong} and ho = ${ho}), ${request && tx.json(request)})`
+    }
+    const [row] = await tx`select id from private.units where dong = 101 and ho = 1203`
+    return row.id as string
+  })
+  const signedOut = device()
+  return {
+    as: (who) => createSupabaseApi(who === 'signedOut' ? signedOut : all[who].client),
+    client: (who) => all[who].client,
+    token: (who) => all[who].token,
+    uid: { signedOut: crypto.randomUUID(), ...Object.fromEntries(Object.entries(all).map(([who, { uid }]) => [who, uid])) } as Record<Who, string>,
+    ids: { unitA, guessedUnit: { dong: 101, ho: 1301 } },
+  }
+}

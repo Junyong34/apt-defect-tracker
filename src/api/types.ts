@@ -84,7 +84,8 @@ export type Api = {
 
   adminSummary(): Promise<Summary>
   adminMembers(): Promise<MemberRow[]>
-  adminApproveMember(uid: string): Promise<void>
+  /** seen은 관리자가 화면에서 본 신청이다. 그사이 신청이 바뀌었으면 승인하지 않고 conflict를 낸다. */
+  adminApproveMember(uid: string, seen: UnitRequest): Promise<void>
   adminRejectMember(uid: string, reason: string): Promise<void>
   adminSuspendMember(uid: string, reason: string): Promise<void>
   adminRestoreMember(uid: string): Promise<void>
@@ -108,12 +109,17 @@ export type Api = {
   adminLogs(): Promise<LogEntry[]>
 }
 
-export type SignUpInput = { email: string; password: string; name: string; relation: Member['relation']; unit: UnitRequest }
+export type SignUpInput = { email: string; name: string; relation: Member['relation']; unit: UnitRequest }
 
 export type AuthActions = {
   signIn(email: string, password: string): Promise<void>
+  /** 비밀번호는 받지 않는다. 메일의 링크를 눌러 이메일의 주인임을 보인 뒤 정한다. */
   signUp(input: SignUpInput): Promise<void>
+  /** 인증 메일을 다시 보낸다. */
+  resendEmail(email: string): Promise<void>
+  setPassword(password: string): Promise<void>
   resetPassword(email: string): Promise<void>
-  confirmEmail(): Promise<void>
+  /** 메일을 보내지 않는 초안에서만 있다. */
+  confirmEmail?(): Promise<void>
   signOut(): Promise<void>
 }

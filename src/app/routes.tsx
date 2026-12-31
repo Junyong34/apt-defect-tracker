@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { RequireArea } from '../auth/RequireArea'
 import { ResidentLayout } from '../layouts/ResidentLayout'
 import { LoginPage } from '../pages/auth/LoginPage'
+import { NewPasswordPage } from '../pages/auth/NewPasswordPage'
 import { PendingPage } from '../pages/auth/PendingPage'
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
 import { SignupPage } from '../pages/auth/SignupPage'
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
     ],
   },
   { element: <RequireArea area="verify" />, children: [{ path: paths.verifyEmail, Component: VerifyEmailPage }] },
+  { element: <RequireArea area="password" />, children: [{ path: paths.newPassword, Component: NewPasswordPage }] },
   { element: <RequireArea area="pending" />, children: [{ path: paths.pending, Component: PendingPage }] },
   {
     element: <RequireArea area="resident" />,
