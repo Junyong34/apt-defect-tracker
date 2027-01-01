@@ -222,7 +222,14 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         return { planType: unit.planType }
       },
     },
-    floorplan: { needs: 'member', run: async (actor, type) => (actor.quickCode && actor.approval !== 'approved' ? null : planOf(type)) },
+    floorplan: {
+      needs: 'member',
+      run: async (actor, type) => {
+        // 빠른 가입은 승인되기 전에 신청한 호수의 타입만 본다.
+        const isOwnType = actor.approval === 'pending' && actor.unitRequest !== null && findUnit(actor.unitRequest)?.planType === type
+        return actor.quickCode && actor.approval !== 'approved' && !isOwnType ? null : planOf(type)
+      },
+    },
 
     household: {
       needs: 'resident',
