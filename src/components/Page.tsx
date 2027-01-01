@@ -33,7 +33,7 @@ export function Page({ title, description, back, actions, width = 'wide', childr
         <VStack gap={2}>
           {back && (
             <HStack>
-              <Button label={back.label} href={back.href} variant="ghost" size="sm" icon={<Icon icon="chevronLeft" size="sm" />} />
+              <Button className="flush-start" label={back.label} href={back.href} variant="ghost" size="sm" icon={<Icon icon="chevronLeft" size="sm" />} />
             </HStack>
           )}
           <HStack gap={3} vAlign="center" wrap="wrap">

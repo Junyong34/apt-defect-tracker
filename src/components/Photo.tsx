@@ -80,7 +80,7 @@ export function Photo({ photo, alt, caption, onMark, compact, isLazy = false }: 
             style={imageStyle}
           />
         ) : error || url ? (
-          <VStack height="100%" gap={compact ? 0.5 : 1.5} padding={compact ? 1 : 3} hAlign="center" vAlign="center">
+          <VStack height="100%" gap={compact ? 1 : 2} padding={compact ? 1 : 3} hAlign="center" vAlign="center">
             <Icon icon={ImageOff} size={compact ? 'sm' : 'md'} color="secondary" />
             <Text type="supporting" size={compact ? 'xsm' : 'sm'} justify="center">
               {compact ? '불러오기 실패' : '사진을 불러오지 못했습니다'}

@@ -30,9 +30,9 @@ export function TermsButton() {
                   {sections.map(([title, terms]) => (
                     <VStack key={title} gap={2}>
                       <Heading level={3}>{title}</Heading>
-                      <List>
+                      <List edge="flush">
                         {Object.entries(terms).map(([term, meaning]) => (
-                          <ListItem key={term} label={<Text weight="semibold">{term}</Text>} description={<Text>{meaning}</Text>} />
+                          <ListItem key={term} label={<Text>{term}</Text>} description={<Text>{meaning}</Text>} />
                         ))}
                       </List>
                     </VStack>

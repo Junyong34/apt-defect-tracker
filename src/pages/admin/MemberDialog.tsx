@@ -51,7 +51,7 @@ export function MemberDialog({ member, onAction, onClose }: { member: MemberRow;
               {isSuper && <VStack gap={2}>
                 <Heading level={3}>이력</Heading>
                 {logs.data?.total === 0 && <Text color="secondary">남은 기록이 없습니다.</Text>}
-                <List hasDividers density="compact">
+                <List hasDividers density="compact" edge="flush">
                   {(logs.data?.rows ?? []).map((log) => (
                     <ListItem key={log.id} label={log.action} description={[`${log.at} ${log.actor}`, log.reason].filter(Boolean).join(' · ')} />
                   ))}

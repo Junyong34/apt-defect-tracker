@@ -104,7 +104,7 @@ export function DemoPanel() {
                 {groups.map(([title, viewer, screens]) => (
                   <VStack key={title} gap={1}>
                     <Divider />
-                    <Text weight="bold">{title}</Text>
+                    <Text>{title}</Text>
                     <List density="compact" edge="outset">
                       {screens.map(([label, path]) => (
                         <ListItem

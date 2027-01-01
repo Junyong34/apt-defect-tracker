@@ -282,7 +282,7 @@ export function FloorplanPage() {
                     <HStack gap={2} vAlign="center" wrap="wrap">
                       {isZoomed && (
                         <>
-                          <Text type="supporting" weight="medium">
+                          <Text type="supporting">
                             확대: {candidateZoomRoom}
                           </Text>
                           <Button
@@ -354,8 +354,8 @@ export function FloorplanPage() {
                   <Divider />
 
                   <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                    <VStack gap={0.5}>
-                      <Text type="supporting" weight="medium" color="primary" hasTabularNumbers>
+                    <VStack gap={1}>
+                      <Text type="supporting" color="primary" hasTabularNumbers>
                         표시 {shownPins.length}건 · 미표시 {unplacedShown.length}건
                       </Text>
                       {!isPlacing && !isZoomed && (
@@ -408,6 +408,7 @@ export function FloorplanPage() {
                   <VStack gap={3} padding={isNarrow ? 3 : 4} className="resident-surface" style={{ minWidth: 0 }}>
                     <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
                       <Button
+                        className="flush-start"
                         label="목록으로"
                         size="sm"
                         variant="ghost"
@@ -416,7 +417,7 @@ export function FloorplanPage() {
                         onClick={returnToList}
                       />
                       {shown.length > 1 && (
-                        <HStack gap={1.5} vAlign="center">
+                        <HStack gap={2} vAlign="center">
                           <Button
                             label={prevDefect ? `이전 (${prevDefect.no}번)` : '이전'}
                             size="sm"
@@ -440,7 +441,7 @@ export function FloorplanPage() {
                       )}
                     </HStack>
                     <Divider />
-                    <VStack gap={1.5}>
+                    <VStack gap={2}>
                       <Heading level={2}>
                         <Text as="span" color="secondary" hasTabularNumbers>
                           {activeTarget.no}.
@@ -529,7 +530,7 @@ export function FloorplanPage() {
                           key={d.id}
                           data-defect-id={d.id}
                           label={
-                            <Text weight="medium">
+                            <Text>
                               <Text as="span" color="secondary" hasTabularNumbers>
                                 {d.no}.
                               </Text>{' '}
@@ -541,7 +542,7 @@ export function FloorplanPage() {
                             <HStack gap={2} vAlign="center">
                               {!isCompactList && !d.pin && <UnplacedLabel />}
                               <StatusLabel status={d.status} isDecorative />
-                              <Icon icon="chevronRight" size="sm" color="secondary" />
+                              <Icon icon="chevronRight" size="sm" color="primary" />
                             </HStack>
                           }
                           onClick={() => openDetail(d.id)}

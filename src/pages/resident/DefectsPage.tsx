@@ -168,8 +168,7 @@ export function DefectsPage() {
 
               <VStack
                 className="resident-surface"
-                paddingInline={isNarrow ? 3 : 5}
-                paddingBlock={isNarrow ? 3 : 4}
+                padding={isNarrow ? 3 : 4}
                 gap={2}
               >
                 {isNarrow && !isSelecting ? (
@@ -182,7 +181,7 @@ export function DefectsPage() {
                       {hasActiveFilter && <Button label="필터 초기화" size="sm" variant="ghost" onClick={resetFilters} />}
                     </HStack>
                     <HStack className="defects-toolbar-actions" gap={1} vAlign="center" hAlign="between" wrap="wrap">
-                      <SortButton sort={filters.sort} />
+                      <SortButton className="flush-start" sort={filters.sort} />
                       <HStack gap={1} vAlign="center">
                         {editableVisible.length > 0 && (
                           <Button label="선택 처리" variant="secondary" size="md" onClick={() => toggleSelecting(true)} />
@@ -287,7 +286,7 @@ export function DefectsPage() {
                   {isNarrow ? (
                     <VStack gap={2}>
                       <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                        <Text weight="semibold" hasTabularNumbers>
+                        <Text hasTabularNumbers>
                           {activeSelected.length}건 선택
                         </Text>
                         <Button
@@ -326,7 +325,7 @@ export function DefectsPage() {
                     <HStack gap={3} vAlign="center" wrap="wrap">
                       <StackItem size="fill" style={{ minWidth: 'min(100%, 10rem)' }}>
                         <HStack gap={2} vAlign="center" wrap="wrap">
-                          <Text weight="semibold" hasTabularNumbers>
+                          <Text hasTabularNumbers>
                             {activeSelected.length}건 선택
                           </Text>
                           <Button

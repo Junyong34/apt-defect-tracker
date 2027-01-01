@@ -35,10 +35,11 @@ export function FilterToggle({
   )
 }
 
-export function SortButton({ sort }: { sort: DefectSort }) {
+export function SortButton({ sort, className }: { sort: DefectSort; className?: string }) {
   const { set } = useListFilters()
   return (
     <Button
+      className={className}
       icon={<Icon icon={ArrowDownUp} size="sm" />}
       variant="ghost"
       size="md"

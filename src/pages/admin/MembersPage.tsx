@@ -66,13 +66,13 @@ function RequestedUnit({ member: m }: { member: MemberRow }) {
         {m.unit ? ` · 지금은 ${unitName(m.unit)}` : ''}
       </Text>
       {m.resetsPin && (
-        <HStack gap={1.5} vAlign="center">
+        <HStack gap={2} vAlign="center">
           <StatusDot variant="warning" label="확인 필요" />
           <Text type="supporting">간편번호 바꾸기 신청</Text>
         </HStack>
       )}
       {mismatchOf(m).map((text) => (
-        <HStack key={text} gap={1.5} vAlign="center">
+        <HStack key={text} gap={2} vAlign="center">
           <StatusDot variant="warning" label="확인 필요" />
           <Text type="supporting">{text}</Text>
         </HStack>
@@ -94,7 +94,7 @@ function MemberStatus({ member: m }: { member: MemberRow }) {
 }
 
 const memberName = (m: MemberRow) => (
-  <Text weight="semibold">
+  <Text>
     {m.name} ({m.relation})
   </Text>
 )
@@ -210,7 +210,7 @@ export function MembersPage() {
         />
       )}
       <VStack gap={4}>
-        <TabList value={tab} onChange={(next) => set({ tab: next })} hasDivider>
+        <TabList value={tab} onChange={(next) => set({ tab: next })} edge="outsetStart" hasDivider>
           <Tab value="waiting" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
           <Tab value="all" label={`전체 회원 ${query.data?.all ?? ''}`} />
         </TabList>

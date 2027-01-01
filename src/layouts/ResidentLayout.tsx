@@ -118,9 +118,9 @@ export function ResidentLayout() {
                 display="block"
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                <VStack hAlign="center" gap={0.5} paddingBlock={2}>
+                <VStack hAlign="center" gap={1} paddingBlock={2}>
                   <Icon icon={item.icon} color="inherit" />
-                  <Text type="supporting" color="inherit" weight={isSelected(item.href) ? 'bold' : 'normal'}>
+                  <Text type="supporting" color="inherit">
                     {item.label}
                   </Text>
                 </VStack>

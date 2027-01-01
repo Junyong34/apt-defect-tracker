@@ -25,7 +25,7 @@ function CommonFrame({ tab, description, newHref, children }: { tab: string; des
     <Page title="공용부 하자" description={description} actions={<Button label="하자 올리기" variant="primary" size="lg" href={newHref} />}>
       <HStack>
         <StackItem size="fill">
-          <TabList value={tab} onChange={(path) => navigate(path)} hasDivider>
+          <TabList value={tab} onChange={(path) => navigate(path)} edge="outsetStart" hasDivider>
             <Tab value={paths.common} label="아파트 시설" />
             <Tab value={paths.commonType} label={planType ? `${planType} 타입` : '우리 타입'} />
             <Tab value={paths.commonMine} label="내가 올린 글" />
