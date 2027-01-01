@@ -1,6 +1,7 @@
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import type { CSSProperties, MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { useQuery } from '../api/context'
 import type { PhotoRef, Point } from '../domain/types'
 
@@ -28,11 +29,34 @@ type Props = {
   caption?: ReactNode
   /** 사진을 누른 위치. 4:3 틀 안의 비율 */
   onMark?: (point: Point) => void
+  /** 목록 썸네일처럼 화면에 가까워졌을 때만 사진을 요청한다. */
+  isLazy?: boolean
 }
 
 /** 사진은 4:3 틀 안에 잘리지 않게 넣는다. 그래야 동그라미 위치가 어느 화면에서나 같다. */
-export function Photo({ photo, alt, caption, onMark }: Props) {
-  const { data: url, error } = useQuery(`photo-${photo.id}`, (api) => api.photoUrl(photo.id))
+export function Photo({ photo, alt, caption, onMark, isLazy = false }: Props) {
+  const frameRef = useRef<HTMLElement>(null)
+  const [isVisible, setIsVisible] = useState(false)
+  const shouldLoad = !isLazy || isVisible || typeof IntersectionObserver === 'undefined'
+
+  useEffect(() => {
+    if (shouldLoad) return
+    const target = frameRef.current
+    if (!target) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '240px 0px' },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [shouldLoad])
+
+  const { data: url, error } = useQuery(`photo-${photo.id}`, (api) => api.photoUrl(photo.id), { enabled: shouldLoad })
 
   const mark = (event: MouseEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -41,17 +65,20 @@ export function Photo({ photo, alt, caption, onMark }: Props) {
 
   return (
     <VStack gap={1}>
-      <VStack as="figure" onClick={onMark && mark} style={{ ...frameStyle, margin: 0, cursor: onMark && 'crosshair' }}>
-        {url && <img src={url} alt={alt} style={imageStyle} />}
-        {error && (
+      <VStack ref={frameRef} as="figure" onClick={onMark && mark} style={{ ...frameStyle, margin: 0, cursor: onMark && 'crosshair' }}>
+        {url ? (
+          <img src={url} alt={alt} loading={isLazy ? 'lazy' : undefined} decoding="async" style={imageStyle} />
+        ) : error ? (
           <VStack height="100%" hAlign="center" vAlign="center">
             <Text type="supporting">사진을 불러오지 못했습니다</Text>
           </VStack>
+        ) : (
+          <Skeleton width="100%" height="100%" radius="none" />
         )}
         {photo.mark && (
           <svg viewBox="0 0 400 300" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-            <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="#fff" strokeWidth={11} />
-            <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="#e0261b" strokeWidth={6} />
+            <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="var(--color-on-dark)" strokeWidth={11} />
+            <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="var(--color-error)" strokeWidth={6} />
           </svg>
         )}
       </VStack>

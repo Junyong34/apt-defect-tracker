@@ -27,7 +27,9 @@ const inputOf = ({ space, placeDetail, part, symptom, trade, note, foundOn, pin,
 function NewDefectPage({ scope }: { scope: Scope | null }) {
   const api = useApi()
   const act = useAction()
-  const from = useSearchParams()[0].get('from')
+  const [searchParams] = useSearchParams()
+  const from = searchParams.get('from')
+  const presetSpace = scope === 'unit' ? (searchParams.get('space') ?? '') : ''
   const query = useQuery(`new-${from}`, async (a) => {
     const [home, source] = await Promise.all([loadHome(a), from && scope === 'type' ? a.getDefect(from) : null])
     // 집 안이 보일 수 있으므로 사진은 자동으로 옮기지 않는다.
@@ -72,6 +74,7 @@ function NewDefectPage({ scope }: { scope: Scope | null }) {
               plan={plan}
               mirrored={unit?.mirrored ?? false}
               initial={initial}
+              initialSpace={presetSpace}
               submitLabel={scope === 'unit' ? '등록하기' : '승인 요청하기'}
               onSubmit={submit}
             />

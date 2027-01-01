@@ -47,6 +47,27 @@ body {
   outline: none;
 }
 
+/* 도면 핀과 방 영역의 키보드 초점 및 호버 표시 */
+.floorplan-pin:focus-visible {
+  outline: var(--spacing-0-5) solid var(--color-accent);
+  outline-offset: var(--spacing-0-5);
+}
+@media (hover: hover) {
+  .floorplan-room:hover rect {
+    fill: var(--color-accent);
+    fill-opacity: 0.08;
+  }
+}
+
+/* 데스크톱 도면 화면에서 목록을 내려도 왼쪽 도면이 화면 안에 머물게 한다. */
+@media (min-width: 720px) {
+  .floorplan-sticky-col {
+    position: sticky;
+    top: var(--spacing-4);
+    align-self: start;
+  }
+}
+
 /* 문장 바깥의 독립 링크 클릭·터치 영역을 데스크톱 40, 터치 44로 보강한다. */
 .standalone-link {
   display: inline-flex;

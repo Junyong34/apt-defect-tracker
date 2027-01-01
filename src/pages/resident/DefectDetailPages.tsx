@@ -1,11 +1,12 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
@@ -17,6 +18,7 @@ import { defectTitle } from '../../domain/format'
 import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
+import { filterAndSortDefects, readResidentFilters } from './defectFilters'
 
 function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; onDone: (photoId?: string) => void; onClose: () => void }) {
   const [photo, setPhoto] = useState<PhotoRef>()
@@ -75,9 +77,11 @@ function SameTypeSection({ defect }: { defect: DefectView }) {
 
 function DetailPage({ scope }: { scope: Scope }) {
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
   const api = useApi()
   const act = useAction()
   const query = useQuery(`defect-${id}`, (a) => a.getDefect(id))
+  const listQuery = useQuery('unit-defects-nav', (a) => a.listDefects(), { enabled: scope === 'unit' })
   const navigate = useNavigate()
   const [isDeleting, setIsDeleting] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
@@ -85,15 +89,26 @@ function DetailPage({ scope }: { scope: Scope }) {
 
   if (query.error?.code === 'not_found' || (defect && (defect.scope === 'unit') !== (scope === 'unit'))) return <NotFoundPage />
 
+  const search = scope === 'unit' && params.toString() ? `?${params.toString()}` : ''
+  const siblings = scope === 'unit' && listQuery.data ? filterAndSortDefects(listQuery.data, readResidentFilters(params, 'newest')) : []
+  const currentIndex = siblings.findIndex((item) => item.id === id)
+  const prevDefect = currentIndex > 0 ? siblings[currentIndex - 1] : null
+  const nextDefect = currentIndex >= 0 && currentIndex < siblings.length - 1 ? siblings[currentIndex + 1] : null
+  const backTarget =
+    (defect?.scope ?? scope) === 'unit' ? { label: backOf.unit.label, href: `${paths.defects}${search}` } : backOf[defect?.scope ?? scope]
+
   const change = async (status: Status, message: string, donePhotoId?: string) => {
-    if (await act(() => api.setDefectStatus(id, status, donePhotoId), message)) query.reload()
+    if (await act(() => api.setDefectStatus(id, status, donePhotoId), message)) {
+      query.reload()
+      if (scope === 'unit') listQuery.reload()
+    }
     setIsClosing(false)
   }
 
   return (
     <Page
       title={defect ? `${defect.no}. ${defectTitle(defect)}` : '하자 상세'}
-      back={backOf[defect?.scope ?? scope]}
+      back={backTarget}
       actions={
         defect?.canEdit && (
           <>
@@ -114,6 +129,29 @@ function DetailPage({ scope }: { scope: Scope }) {
           ) : (
             <Button label="다시 하자가 생겼어요" size="lg" variant="permission" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
           )}
+        </HStack>
+      )}
+      {defect?.scope === 'unit' && currentIndex >= 0 && siblings.length > 1 && (
+        <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+          <Button
+            label={prevDefect ? `이전 (${prevDefect.no}번)` : '이전 하자'}
+            variant="secondary"
+            size="sm"
+            icon={<Icon icon="chevronLeft" size="sm" />}
+            href={prevDefect ? `${paths.defect(prevDefect.id)}${search}` : undefined}
+            isDisabled={!prevDefect}
+          />
+          <Text type="supporting" hasTabularNumbers>
+            {currentIndex + 1} / {siblings.length}
+          </Text>
+          <Button
+            label={nextDefect ? `다음 (${nextDefect.no}번)` : '다음 하자'}
+            variant="secondary"
+            size="sm"
+            endContent={<Icon icon="chevronRight" size="sm" />}
+            href={nextDefect ? `${paths.defect(nextDefect.id)}${search}` : undefined}
+            isDisabled={!nextDefect}
+          />
         </HStack>
       )}
       {defect?.scope === 'unit' && <SameTypeSection defect={defect} />}

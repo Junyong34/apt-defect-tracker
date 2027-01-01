@@ -1,7 +1,16 @@
-import type { Floorplan, Point, Status } from '../domain/types'
+import type { Floorplan, PhotoRef, Point, Room, Status } from '../domain/types'
 
 /** 우리 타입 글처럼 처리 상태가 없으면 status가 null이다. */
-export type Pin = { id: string; no: number; status: Status | null; at: Point; label: string }
+export type Pin = {
+  id: string
+  no: number
+  status: Status | null
+  at: Point
+  label: string
+  /** 겹친 핀 선택 창에서 하자를 구분하기 위한 짧은 설명 */
+  description?: string
+  photo?: PhotoRef
+}
 
 /** 저장한 위치는 기본 방향 기준이다. 반전 세대에서는 좌우만 뒤집는다. 두 번 하면 원래대로 돌아온다. */
 export const flipX = (point: Point, mirrored: boolean): Point => (mirrored ? { x: 1 - point.x, y: point.y } : point)
@@ -11,6 +20,16 @@ export function roomAt(plan: Floorplan, point: Point): string | null {
   const y = point.y * plan.height
   const room = plan.rooms.find(({ rects }) => rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1))
   return room?.name ?? null
+}
+
+/** 방의 가장 넓은 사각형 중심 좌표(SVG 단위). ㄱ자 방에서도 배지가 방 바깥으로 나가지 않는다. */
+export function roomCenter(room: Room, plan: Floorplan, mirrored: boolean): Point | null {
+  if (room.rects.length === 0) return null
+  const main = room.rects.reduce((best, rect) =>
+    (rect[2] - rect[0]) * (rect[3] - rect[1]) > (best[2] - best[0]) * (best[3] - best[1]) ? rect : best,
+  )
+  const [x, y, width, height] = mirrorBox([main[0], main[1], main[2] - main[0], main[3] - main[1]], plan, mirrored)
+  return { x: x + width / 2, y: y + height / 2 }
 }
 
 export type Box = [x: number, y: number, width: number, height: number]

@@ -4,13 +4,21 @@ import type { Status } from '../domain/types'
 
 export type StatusFilterValue = Status | 'all'
 
-export function StatusFilter({ value, onChange }: { value: StatusFilterValue; onChange: (value: StatusFilterValue) => void }) {
+type Props = {
+  value: StatusFilterValue
+  onChange: (value: StatusFilterValue) => void
+  counts?: Record<Status, number>
+}
+
+export function StatusFilter({ value, onChange, counts }: Props) {
+  const total = counts ? counts.open + counts.doing + counts.done : null
+  const withCount = (label: string, count: number | null) => (count === null ? label : `${label} ${count}`)
   return (
     <SegmentedControl label="처리 상태" value={value} onChange={(next) => onChange(isStatus(next) ? next : 'all')}>
-      <SegmentedControlItem value="all" label="전체" />
-      <SegmentedControlItem value="open" label={statusLabel.open} />
-      <SegmentedControlItem value="doing" label={statusLabel.doing} />
-      <SegmentedControlItem value="done" label={statusLabel.done} />
+      <SegmentedControlItem value="all" label={withCount('전체', total)} />
+      <SegmentedControlItem value="open" label={withCount(statusLabel.open, counts?.open ?? null)} />
+      <SegmentedControlItem value="doing" label={withCount(statusLabel.doing, counts?.doing ?? null)} />
+      <SegmentedControlItem value="done" label={withCount(statusLabel.done, counts?.done ?? null)} />
     </SegmentedControl>
   )
 }
