@@ -1,11 +1,11 @@
 import type { DefectView } from '../../domain/types'
 
-/** 종이에서 12pt, 10.5pt, 9.75pt. 공간과 하자 이름을 먼저 읽고 설명을 읽게 한다. 날짜는 얼마나 밀렸는지 보이도록 등록일만 넣고, 나머지는 사진 카드에 적는다. */
+/** 종이에서 12pt, 10.5pt, 9.75pt. 공간과 하자 이름을 먼저 읽고 설명을 읽게 한다. 날짜는 얼마나 밀렸는지 보이도록 점검일만 넣고, 나머지는 사진 카드에 적는다. */
 export const FONT = { title: 16, note: 14, meta: 13 }
 export const LINE = { title: 22, note: 20, meta: 20 }
 export const CELL_PADDING = { block: 4, inline: 4 }
 /** 너비의 합은 여백을 뺀 종이 폭 714px이다. */
-export const COLUMN = { no: 52, space: 124, defect: 382, status: 64, created: 92 }
+export const COLUMN = { no: 52, space: 124, defect: 382, status: 64, date: 92 }
 /** 한 쪽에서 표의 본문이 쓸 수 있는 높이. 쪽 머리, 제목, 표 머리를 빼고 조금 남겼다. */
 export const ROWS_HEIGHT = 900
 const NOTE_LENGTH = 40

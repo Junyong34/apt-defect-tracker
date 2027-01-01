@@ -163,16 +163,18 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
 
 function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: boolean }) {
   const box: CSSProperties = { ...cell, padding: `${CELL_PADDING.block}px ${CELL_PADDING.inline}px` }
+  // 한 줄인 칸이 두 줄인 하자 내용 옆에서 떠 보이지 않게 위아래 가운데에 맞춘다.
+  const middle: CSSProperties = { ...box, verticalAlign: 'middle' }
   const title: CSSProperties = { fontSize: FONT.title, lineHeight: `${LINE.title}px` }
   const note: CSSProperties = { fontSize: FONT.note, lineHeight: `${LINE.note}px` }
-  const side: CSSProperties = { ...box, fontSize: FONT.note, lineHeight: `${LINE.title}px`, whiteSpace: 'nowrap' }
+  const side: CSSProperties = { ...middle, fontSize: FONT.note, lineHeight: `${LINE.title}px`, whiteSpace: 'nowrap' }
   const meta: CSSProperties = { fontSize: FONT.meta, lineHeight: `${LINE.meta}px`, color: 'var(--color-text-secondary)' }
   const heads: [string, number][] = [
     ['번호', COLUMN.no],
     [showUnit ? '공간 · 동·호수' : '공간', COLUMN.space],
     ['하자 내용', COLUMN.defect],
     ['상태', COLUMN.status],
-    ['등록일', COLUMN.created],
+    ['점검일', COLUMN.date],
   ]
   return (
     <VStack gap={3}>
@@ -190,8 +192,8 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
         <tbody>
           {defects.map((d) => (
             <tr key={d.id}>
-              <td style={{ ...box, ...title, textAlign: 'center', verticalAlign: 'middle' }}>{d.no}</td>
-              <td style={box}>
+              <td style={{ ...middle, ...title, textAlign: 'center' }}>{d.no}</td>
+              <td style={middle}>
                 <p style={{ ...title, margin: 0, fontWeight: 600 }}>{placeOf(d)}</p>
                 {showUnit && <p style={{ ...meta, margin: 0, whiteSpace: 'nowrap' }}>{nameOf(d)}</p>}
               </td>
@@ -202,7 +204,7 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
                 <p style={{ ...note, margin: 0 }}>{noteOf(d)}</p>
               </td>
               <td style={side}>{statusLabel[d.status]}</td>
-              <td style={side}>{shortDate(d.createdOn)}</td>
+              <td style={side}>{shortDate(d.foundOn)}</td>
             </tr>
           ))}
         </tbody>
@@ -248,7 +250,7 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
               {showUnit ? `${nameOf(d)} · ` : ''}공종 {d.trade || '모름'}
             </Text>
             <Text size="xsm">
-              발견 {shortDate(d.foundOn)} · 등록 {shortDate(d.createdOn)}
+              점검 {shortDate(d.foundOn)} · 등록 {shortDate(d.createdOn)}
             </Text>
             <Text size="xsm">
               수정 {shortDate(d.updatedOn)} · 완료 {shortDate(d.doneOn)}

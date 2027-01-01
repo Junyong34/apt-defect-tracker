@@ -54,7 +54,7 @@ function date(value: unknown, today: string): string {
     typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     new Date(`${value}T00:00:00Z`).toJSON()?.startsWith(value)
-  if (!isReal || value > today) throw new ApiError('invalid', '발견일을 다시 확인해 주세요.')
+  if (!isReal || value > today) throw new ApiError('invalid', '점검일을 다시 확인해 주세요.')
   return value
 }
 

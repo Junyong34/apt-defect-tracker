@@ -158,7 +158,7 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
       part: draft.part ? '' : '부위를 골라 주세요.',
       symptom: draft.symptom ? '' : '증상을 골라 주세요.',
       note: draft.symptom === '기타' && !draft.note.trim() ? "'기타'를 골랐으면 어떤 하자인지 적어 주세요." : '',
-      foundOn: draft.foundOn ? '' : '발견일을 골라 주세요.',
+      foundOn: draft.foundOn ? '' : '점검일을 골라 주세요.',
     },
     photos: {},
     check: {},
@@ -397,7 +397,7 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
             status={errorOf('what', 'note') ? { type: 'error', message: errorOf('what', 'note') } : undefined}
           />
           <DateInput
-            label="발견일"
+            label="점검일"
             isRequired
             size="lg"
             max={todayInSeoul() as DateInputProps['max']}
@@ -474,7 +474,7 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
             {!isUnit && <MetadataListItem label="자세한 위치">{draft.placeDetail || '-'}</MetadataListItem>}
             <MetadataListItem label="공종">{draft.trade || UNKNOWN_TRADE}</MetadataListItem>
             <MetadataListItem label="설명">{draft.note || '-'}</MetadataListItem>
-            <MetadataListItem label="발견일">{shortDate(draft.foundOn)}</MetadataListItem>
+            <MetadataListItem label="점검일">{shortDate(draft.foundOn)}</MetadataListItem>
             {isUnit && plan && <MetadataListItem label="도면 표시">{draft.pin ? '있음' : '없음'}</MetadataListItem>}
           </MetadataList>
           {draft.photos.length > 0 ? (
