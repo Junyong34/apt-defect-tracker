@@ -518,7 +518,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       run: async (actor, { status, dong, trade, words }, page) => {
         const isMatch = matchWords(words)
         const found = list(actor, (d) => d.scope === 'unit').filter(
-          (d) => (!status || d.status === status) && (dong === undefined || d.unit?.dong === dong) && (trade === undefined || d.trade === trade) && isMatch(d.unit && unitName(d.unit), defectTitle(d), d.note),
+          (d) => (!status || d.status === status) && (dong === undefined || d.unit?.dong === dong) && (trade === undefined || d.trade === trade) && isMatch(d.unit && unitName(d.unit), defectTitle(d), d.part, d.symptom, d.note),
         )
         return pageOf(found, page)
       },
@@ -530,7 +530,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         const all = list(actor, (d) => d.scope !== 'unit')
         const waiting = all.filter((d) => d.review === 'pending').reverse()
         const found = (isWaiting ? waiting : all).filter(
-          (d) => (!status || (d.scope === 'common' && d.review === 'approved' && d.status === status)) && (!scope || d.scope === scope) && isMatch(defectTitle(d), d.placeDetail, d.note),
+          (d) => (!status || (d.scope === 'common' && d.review === 'approved' && d.status === status)) && (!scope || d.scope === scope) && isMatch(defectTitle(d), d.part, d.symptom, d.placeDetail, d.note),
         )
         return { ...pageOf(found, page), waiting: waiting.length, all: all.length }
       },

@@ -9,6 +9,7 @@ export const partTerms: Record<(typeof PARTS)[number], string> = {
   가구: '신발장, 붙박이장, 싱크대 장, 화장대, 욕실 수납장',
   '수도·욕실': '수도꼭지, 세면대, 변기, 욕조, 샤워기, 배수구, 싱크대 배관',
   '전기·기기': '콘센트, 스위치, 조명, 월패드, 초인종, 환풍기, 주방 후드, 난방 조절기',
+  기타: '위에 맞는 곳이 없을 때 고르고, 어디인지 직접 적습니다.',
 }
 
 export const symptomTerms: Record<Symptom, string> = {
@@ -25,7 +26,7 @@ export const symptomTerms: Record<Symptom, string> = {
   누수: '물이 새거나, 새서 젖은 자국이 있는 것입니다.',
   '물 고임': '바닥의 물이 배수구로 빠지지 않고 남는 것입니다.',
   '결로·곰팡이': '결로는 차가운 벽이나 창에 물방울이 맺히는 것입니다. 오래되면 곰팡이가 생깁니다.',
-  기타: '위에 맞는 말이 없을 때 고르고, 설명에 본 그대로 적습니다.',
+  기타: '위에 맞는 말이 없을 때 고르고, 어떤 증상인지 직접 적습니다.',
 }
 
 export const tradeTerms: Record<string, string> = {

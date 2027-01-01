@@ -774,6 +774,35 @@ describe('하자 등록의 부위와 증상', () => {
     expect(screen.queryByRole('button', { name: '물 고임' })).toBeNull()
     expect(within(screen.getByRole('group', { name: '증상' })).queryAllByRole('button', { pressed: true })).toEqual([])
   })
+
+  it("부위와 증상에서 '기타'를 고르면 칸이 나오고, 적어야 넘어가며, 적은 말이 제목에 나온다", async () => {
+    const db = createDemoDb()
+    await editWhat(db)
+    expect(screen.queryByRole('textbox', { name: /직접 입력/ })).toBeNull()
+    for (const name of ['부위', '증상']) fireEvent.click(within(screen.getByRole('group', { name })).getByRole('button', { name: '기타' }))
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByText('어느 부위인지 적어 주세요.')).toBeTruthy()
+    expect(screen.getByText('어떤 증상인지 적어 주세요.')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /부위 직접 입력/ }), { target: { value: '빨래 건조대' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /증상 직접 입력/ }), { target: { value: '커버 누락' } })
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    await screen.findByRole('heading', { name: /사진/ })
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByRole('heading', { name: /빨래 건조대 커버 누락$/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '저장하기' }))
+    await waitFor(() => expect(db.defects.find((d) => d.id === 'unit-1-1')).toMatchObject({ part: '기타', partDetail: '빨래 건조대', symptom: '기타', symptomDetail: '커버 누락' }))
+  })
+
+  it("공용부 장소에서 '기타'를 고르면 자세한 위치를 적어야 넘어간다", async () => {
+    open(paths.commonNew, demoUids.residentA)
+    fireEvent.click(await screen.findByRole('radio', { name: /함께 쓰는 아파트 시설/ }))
+    fireEvent.click(within(await screen.findByRole('group', { name: '장소' })).getByRole('button', { name: '기타' }))
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByText(/어디인지 적어 주세요/)).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /자세한 위치/ }), { target: { value: '정문 옆' } })
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByRole('group', { name: '부위' })).toBeTruthy()
+  })
 })
 
 describe('도면 번호의 색과 모양 범례', () => {
@@ -837,7 +866,8 @@ describe('UI 개편 회귀: 입주민·관리자 홈, 제목·초점, 목록 낭
     expect(logoutButtons).toHaveLength(1)
     fireEvent.click(logoutButtons[0])
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.login))
-    expect(document.title).toBe('로그인 · 하자 관리')
+    // 주소가 먼저 바뀌고 제목과 초점은 화면이 그려진 뒤에 바뀐다.
+    await waitFor(() => expect(document.title).toBe('로그인 · 하자 관리'))
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '로그인' }))
   })
 
