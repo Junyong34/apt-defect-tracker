@@ -3,18 +3,22 @@ import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Heading, Text } from '@astryxdesign/core/Text'
+import { Text } from '@astryxdesign/core/Text'
+import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
 import { DefectList } from '../../components/DefectList'
-import { Page, QueryView } from '../../components/Page'
+import { DetailCard, StatusChip } from '../../components/DetailCard'
+import { HouseholdCount } from '../../components/labels'
+import { Page, PageHeading, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
-import { defectTitle } from '../../domain/format'
+import { defectTitle, statusLabel } from '../../domain/format'
 import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
@@ -37,12 +41,34 @@ function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; on
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
               <Button label="취소" variant="ghost" onClick={onClose} />
-              <Button label="완료 처리" variant="permission-primary" onClick={() => onDone(photo?.id)} />
+              <Button label="완료 처리" variant="primary" onClick={() => onDone(photo?.id)} />
             </HStack>
           </LayoutFooter>
         }
       />
     </Dialog>
+  )
+}
+
+const STEPS: Status[] = ['open', 'doing', 'done']
+
+/** 지금 단계만 상태색으로 표시한다. 셋 다 칠하면 어디까지 왔는지 알 수 없다. */
+function StatusSteps({ status }: { status: Status }) {
+  return (
+    <HStack as="ol" className="detail-steps" gap={2} vAlign="center" aria-label="처리 단계">
+      {STEPS.map((step, index) => (
+        <HStack as="li" key={step} gap={2} vAlign="center" aria-current={step === status ? 'step' : undefined}>
+          {index > 0 && <Icon icon="chevronRight" size="sm" color="secondary" />}
+          {step === status ? (
+            <StatusChip status={step} />
+          ) : (
+            <Text type="supporting" textWrap="nowrap">
+              {statusLabel[step]}
+            </Text>
+          )}
+        </HStack>
+      ))}
+    </HStack>
   )
 }
 
@@ -59,8 +85,7 @@ function SameTypeSection({ defect }: { defect: DefectView }) {
   const planType = defect.unit?.planType
   if (!planType || !query.data) return null
   return (
-    <VStack gap={3}>
-      <Heading level={2}>다른 {planType} 세대는 어떤가요?</Heading>
+    <DetailCard title={`다른 ${planType} 세대는 어떤가요?`}>
       {matches.length > 0 ? (
         <DefectList defects={matches} hrefOf={(d) => paths.commonDefect(d.id)} emptyTitle="" />
       ) : (
@@ -69,9 +94,9 @@ function SameTypeSection({ defect }: { defect: DefectView }) {
         </Text>
       )}
       <HStack>
-        <Button label={`${planType} 이웃에게 물어보기`} size="lg" href={`${paths.commonTypeNew}?from=${defect.id}`} />
+        <Button label={`${planType} 이웃에게 물어보기`} href={`${paths.commonTypeNew}?from=${defect.id}`} />
       </HStack>
-    </VStack>
+    </DetailCard>
   )
 }
 
@@ -105,38 +130,69 @@ function DetailPage({ scope }: { scope: Scope }) {
     setIsClosing(false)
   }
 
-  return (
-    <Page
-      title={defect ? `${defect.no}. ${defectTitle(defect)}` : '하자 상세'}
-      back={backTarget}
-      actions={
-        defect?.canEdit && (
-          <>
-            {defect.canDelete && <Button className="flush-start" label="삭제" variant="ghost" onClick={() => setIsDeleting(true)} />}
-            <Button label="수정" variant="permission" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
-          </>
-        )
-      }
-    >
-      <QueryView query={query}>{(data) => <DefectDetail defect={data} />}</QueryView>
-      {defect?.scope === 'unit' && defect.canSetStatus && (
-        <HStack gap={2} wrap="wrap">
+  const header = defect && (
+    <VStack gap={2}>
+      <HStack gap={2} vAlign="center" hAlign="between">
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <HStack className="detail-chip" paddingInline={2} vAlign="center">
+            <Text type="supporting" color="primary" textWrap="nowrap" hasTabularNumbers>
+              하자 {defect.no}번
+            </Text>
+          </HStack>
+          {defect.scope === 'type' ? <HouseholdCount count={defect.households} /> : <StatusChip status={defect.status} />}
+        </HStack>
+        {defect.canEdit && (
+          <HStack className="detail-tools" gap={0} vAlign="center">
+            <Button label="수정" variant="ghost" icon={<Icon icon={Pencil} size="sm" />} href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
+            {defect.canDelete && (
+              <MoreMenu label="더보기" alignment="end" items={[{ label: '삭제', variant: 'destructive', onClick: () => setIsDeleting(true) }]} />
+            )}
+          </HStack>
+        )}
+      </HStack>
+      <PageHeading>{defectTitle(defect)}</PageHeading>
+    </VStack>
+  )
+
+  const statusCard = defect?.scope === 'unit' && defect.canSetStatus && (
+    <DetailCard title="하자 처리">
+      <StatusSteps status={defect.status} />
+      {defect.status === 'done' ? (
+        <Button label="다시 하자가 생겼어요" size="lg" variant="soft" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
+      ) : (
+        <HStack className="detail-actions" gap={2} wrap="wrap">
           {defect.status === 'open' && (
-            <Button label="처리 중으로 바꾸기" size="lg" variant="permission" onClick={() => change('doing', "'처리 중'으로 바꿨습니다.")} />
+            <Button label="처리 중으로 바꾸기" size="lg" variant="soft" onClick={() => change('doing', "'처리 중'으로 바꿨습니다.")} />
           )}
-          {defect.status !== 'done' ? (
-            <Button label="완료 처리" size="lg" variant="permission-primary" onClick={() => setIsClosing(true)} />
-          ) : (
-            <Button label="다시 하자가 생겼어요" size="lg" variant="permission" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
-          )}
+          <Button label="완료 처리" size="lg" variant="primary" onClick={() => setIsClosing(true)} />
         </HStack>
       )}
+    </DetailCard>
+  )
+
+  const sameCard = defect?.canMarkSame && (
+    <DetailCard title="우리 집도 같은가요?">
+      <Button
+        label={defect.isMarkedSame ? '우리 집도 있어요 취소' : '우리 집도 있어요'}
+        size="lg"
+        variant={defect.isMarkedSame ? 'soft' : 'primary'}
+        clickAction={async () => {
+          const message = defect.isMarkedSame ? '표시를 취소했습니다.' : '우리 집도 있다고 표시했습니다.'
+          if (await act(() => api.markSame(id, !defect.isMarkedSame), message)) query.reload()
+        }}
+      />
+      <Text type="supporting">한 집에서 여러 명이 눌러도 한 세대로 셉니다. 이웃에게는 세대 수만 보이고 동·호수는 보이지 않습니다.</Text>
+    </DetailCard>
+  )
+
+  return (
+    <Page title={defect ? `${defect.no}. ${defectTitle(defect)}` : '하자 상세'} back={backTarget} isTitleInBody={!query.error}>
+      <QueryView query={query}>{(data) => <DefectDetail defect={data} header={header} actions={statusCard || sameCard} />}</QueryView>
       {defect?.scope === 'unit' && currentIndex >= 0 && siblings.length > 1 && (
-        <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+        <HStack className="page-actions" role="navigation" aria-label="이전·다음 하자" gap={2} vAlign="center" hAlign="between">
           <Button
-            label={prevDefect ? `이전 (${prevDefect.no}번)` : '이전 하자'}
+            label={prevDefect ? `이전 ${prevDefect.no}번` : '이전 하자'}
             variant="secondary"
-            size="sm"
             icon={<Icon icon="chevronLeft" size="sm" />}
             href={prevDefect ? `${paths.defect(prevDefect.id)}${search}` : undefined}
             isDisabled={!prevDefect}
@@ -145,9 +201,8 @@ function DetailPage({ scope }: { scope: Scope }) {
             {currentIndex + 1} / {siblings.length}
           </Text>
           <Button
-            label={nextDefect ? `다음 (${nextDefect.no}번)` : '다음 하자'}
+            label={nextDefect ? `다음 ${nextDefect.no}번` : '다음 하자'}
             variant="secondary"
-            size="sm"
             endContent={<Icon icon="chevronRight" size="sm" />}
             href={nextDefect ? `${paths.defect(nextDefect.id)}${search}` : undefined}
             isDisabled={!nextDefect}
@@ -155,22 +210,6 @@ function DetailPage({ scope }: { scope: Scope }) {
         </HStack>
       )}
       {defect?.scope === 'unit' && <SameTypeSection defect={defect} />}
-      {defect?.canMarkSame && (
-        <VStack gap={2}>
-          <HStack>
-            <Button
-              label={defect.isMarkedSame ? '우리 집도 있어요 취소' : '우리 집도 있어요'}
-              size="lg"
-              variant={defect.isMarkedSame ? 'permission' : 'permission-primary'}
-              clickAction={async () => {
-                const message = defect.isMarkedSame ? '표시를 취소했습니다.' : '우리 집도 있다고 표시했습니다.'
-                if (await act(() => api.markSame(id, !defect.isMarkedSame), message)) query.reload()
-              }}
-            />
-          </HStack>
-          <Text type="supporting">한 집에서 여러 명이 눌러도 한 세대로 셉니다. 이웃에게는 세대 수만 보이고 동·호수는 보이지 않습니다.</Text>
-        </VStack>
-      )}
       {isDeleting && defect && (
         <AlertDialog
           isOpen

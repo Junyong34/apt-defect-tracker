@@ -107,18 +107,45 @@ describe('권한에 따라 표시하는 작업', () => {
   it('우리 집 하자에서는 수정과 상태 변경을 구분해 강조한다', async () => {
     open(paths.defect('unit-1-1'), demoUids.residentA)
     const edit = await screen.findByRole('link', { name: '수정' })
-    expect(edit.getAttribute('data-variant')).toBe('permission')
-    expect(screen.getByRole('button', { name: '완료 처리' }).getAttribute('data-variant')).toBe('permission-primary')
+    expect(edit.getAttribute('data-variant')).toBe('ghost')
+    expect(screen.getByRole('button', { name: '처리 중으로 바꾸기' }).getAttribute('data-variant')).toBe('soft')
+    expect(screen.getByRole('button', { name: '완료 처리' }).getAttribute('data-variant')).toBe('primary')
+    expect(within(screen.getByRole('list', { name: '처리 단계' })).getByText('미처리').closest('[aria-current="step"]')).toBeTruthy()
+  })
+
+  it('삭제는 더보기 안에 있고 확인을 거친다', async () => {
+    open(paths.defect('unit-1-1'), demoUids.residentA)
+    const more = await screen.findByRole('button', { name: '더보기' })
+    expect(screen.queryByRole('menuitem', { name: '삭제' })).toBeNull()
+    fireEvent.click(more)
+    fireEvent.click(await screen.findByRole('menuitem', { name: '삭제' }))
+    expect(await screen.findByText('이 글을 지울까요?')).toBeTruthy()
+  })
+
+  it('사진을 누르면 크게 열리고 좌우 버튼으로 넘긴다', async () => {
+    open(paths.defect('unit-1-1'), demoUids.residentA)
+    fireEvent.click(await screen.findByRole('button', { name: '멀리서 찍은 사진 크게 보기' }))
+    const viewer = await screen.findByRole('dialog', { name: /멀리서 찍은 사진/ })
+    fireEvent.click(within(viewer).getByRole('button', { name: /Next|다음/ }))
+    expect(await screen.findByRole('dialog', { name: /가까이 찍은 사진/ })).toBeTruthy()
+  })
+
+  it('목록에서 상세로 가면 글을 불러온 뒤 제목으로 초점이 간다', async () => {
+    const { router } = open(paths.defects, demoUids.residentA)
+    await title('우리 집 하자')
+    await router.navigate(paths.defect('unit-1-1'))
+    const heading = await title(/현관 벽 긁힘/)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
   })
 
   it('같은 타입의 이웃 글에는 수정 대신 우리 집 표시와 취소가 나온다', async () => {
     open(paths.commonDefect('type-74A-1'), demoUids.residentA)
     const mark = await screen.findByRole('button', { name: '우리 집도 있어요' })
     expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
-    expect(mark.getAttribute('data-variant')).toBe('permission-primary')
+    expect(mark.getAttribute('data-variant')).toBe('primary')
     fireEvent.click(mark)
     const undo = await screen.findByRole('button', { name: '우리 집도 있어요 취소' })
-    expect(undo.getAttribute('data-variant')).toBe('permission')
+    expect(undo.getAttribute('data-variant')).toBe('soft')
   })
 
   it('최고 관리자가 세대 하자를 조회할 때는 수정과 상태 변경을 표시하지 않는다', async () => {

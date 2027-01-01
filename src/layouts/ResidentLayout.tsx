@@ -82,7 +82,7 @@ export function ResidentLayout() {
         />
       }
     >
-      <VStack minHeight="100%" style={{ background: usesSurfaceCanvas ? 'var(--color-background-body)' : undefined }}>
+      <VStack className="resident-canvas" minHeight="100%" style={{ background: usesSurfaceCanvas ? 'var(--color-background-body)' : undefined }}>
         <StackItem size="fill">
           <VStack
             paddingBlock={isNarrow ? 4 : 6}
