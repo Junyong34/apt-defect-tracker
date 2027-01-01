@@ -1,17 +1,17 @@
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import type { CSSProperties, ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
-import { photoKindLabel, shortDate, statusLabel, unitName } from '../../domain/format'
+import { photoKindLabel, shortDate, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
+import { CELL_PADDING, columnsOf, nameOf, paginateRows, placeOf, ROW_FONT_SIZE, ROW_LINE_HEIGHT } from './defectRows'
 
 const SITE_NAME = '루시안트'
-const ROWS_PER_PAGE = 22
 const CARDS_PER_PAGE = 6
 /** A4를 96dpi로 본 크기 */
 export const SHEET_WIDTH = 794
@@ -20,13 +20,10 @@ const SHEET_HEIGHT = 1122
 const COVER_PLAN_MAX_HEIGHT = 520
 
 const line = '1px solid var(--color-border-emphasized)'
-const cell: CSSProperties = { padding: 4, fontWeight: 400, borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
+const cell: CSSProperties = { padding: CELL_PADDING, fontWeight: 400, borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
-
-const nameOf = (d: DefectView) => (d.unit ? `${d.unit.dong}-${d.unit.ho}` : '공용부')
-const placeOf = (d: DefectView) => (d.placeDetail ? `${d.space} (${d.placeDetail})` : d.space)
 
 function Sheet({ title, page, pages, zoom, children }: { title: string; page: number; pages: number; zoom: number; children: ReactNode }) {
   return (
@@ -165,41 +162,46 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
 }
 
 function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: boolean }) {
-  const heads = ['번호', ...(showUnit ? ['동·호수'] : []), '공간', '부위', '증상', '공종', '내용', '상태', '발견일', '등록일', '수정일', '완료일']
+  const columns = columnsOf(showUnit)
+  const stack = (texts: string[]) =>
+    texts.map((text, i) => (
+      <Fragment key={i}>
+        {i > 0 && <br />}
+        {text}
+      </Fragment>
+    ))
   return (
     <VStack gap={3}>
       <Heading level={2}>하자 목록</Heading>
-      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 11, lineHeight: 1.4, borderBlockStart: '2px solid var(--color-text-primary)' }}>
+      <table
+        style={{
+          borderCollapse: 'collapse',
+          tableLayout: 'fixed',
+          width: '100%',
+          fontSize: ROW_FONT_SIZE,
+          lineHeight: `${ROW_LINE_HEIGHT}px`,
+          borderBlockStart: '2px solid var(--color-text-primary)',
+        }}
+      >
         <thead>
           <tr>
-            {heads.map((head) => (
-              <th key={head} style={{ ...cell, whiteSpace: 'nowrap' }}>
-                {head}
+            {columns.map(({ heads, width }) => (
+              <th key={heads[0]} style={{ ...cell, width }}>
+                {stack(heads)}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {defects.map((d) => {
-            const dates = [d.foundOn, d.createdOn, d.updatedOn, d.doneOn].map((date) => (date ? shortDate(date.slice(2)) : '-'))
-            return (
-              <tr key={d.id}>
-                <td style={cell}>{d.no}</td>
-                {showUnit && <td style={{ ...cell, whiteSpace: 'nowrap' }}>{nameOf(d)}</td>}
-                <td style={cell}>{placeOf(d)}</td>
-                <td style={cell}>{d.part}</td>
-                <td style={cell}>{d.symptom}</td>
-                <td style={cell}>{d.trade || '모름'}</td>
-                <td style={cell}>{d.note.length > 40 ? `${d.note.slice(0, 40)}…` : d.note}</td>
-                <td style={{ ...cell, whiteSpace: 'nowrap' }}>{statusLabel[d.status]}</td>
-                {dates.map((date, i) => (
-                  <td key={heads[heads.length - 4 + i]} style={{ ...cell, whiteSpace: 'nowrap' }}>
-                    {date}
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
+          {defects.map((d) => (
+            <tr key={d.id}>
+              {columns.map(({ heads, cells }) => (
+                <td key={heads[0]} style={cell}>
+                  {stack(cells(d))}
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </VStack>
@@ -281,7 +283,7 @@ export function ReportSheets({ title, defects, unit, plans, zoom }: Props) {
   const showUnit = !unit
   const contents = [
     <Cover key="cover" title={title} defects={defects} unit={unit} plan={planOf(unit)} />,
-    ...chunk(defects, ROWS_PER_PAGE).map((rows, i) => <DefectRows key={`rows-${i}`} defects={rows} showUnit={showUnit} />),
+    ...paginateRows(defects, showUnit).map((rows, i) => <DefectRows key={`rows-${i}`} defects={rows} showUnit={showUnit} />),
     ...chunk(defects, CARDS_PER_PAGE).map((cards, i) => (
       <Grid key={`cards-${i}`} columns={2} gap={3}>
         {cards.map((defect) => (
