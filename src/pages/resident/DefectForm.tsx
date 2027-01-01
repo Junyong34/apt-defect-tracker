@@ -59,6 +59,8 @@ type Props = {
   /** 우리 집 평면 타입. 확인되기 전에는 타입 글을 올릴 수 없다. */
   planType?: string | null
   initial?: DefectInput
+  /** 도면 화면에서 선택한 공간으로 바로 등록할 때 미리 채운다. */
+  initialSpace?: string
   initialPhotos?: PhotoRef[]
   /** 사진을 먼저 고르고 들어왔는지. 위치와 내용을 적는 동안 그 사진을 보여준다. */
   isPhotoFirst?: boolean
@@ -122,13 +124,13 @@ function Choice<T extends string>({ label, description, options, value, onChange
   )
 }
 
-export function DefectForm({ scope: initialScope, canPickScope = false, plan, mirrored, planType, initial, initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
+export function DefectForm({ scope: initialScope, canPickScope = false, plan, mirrored, planType, initial, initialSpace = '', initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
   const current = stepKeys[step]
   // 쓰던 내용은 여기 두어 앞뒤로 오가도 그대로다. 새로고침하면 방문 기록에 남긴 값에서 이어 쓴다.
-  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), photos: initialPhotos, ...initial, scope: initialScope, ...funnel.context.draft }))
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), space: initialSpace, photos: initialPhotos, ...initial, scope: initialScope, ...funnel.context.draft }))
   const { scope } = draft
   const navigate = useNavigate()
   const destination = useRef<Destination>(null)
