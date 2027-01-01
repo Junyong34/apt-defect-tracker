@@ -25,8 +25,8 @@ const items = [
 /** 휴대폰에서는 메뉴를 엄지가 닿는 아래쪽에 둔다. 데스크탑에서는 위쪽 메뉴를 쓴다. */
 export function ResidentLayout() {
   const { pathname } = useLocation()
-  const isNarrow = useMediaQuery('(max-width: 768px)')
   const canOpenAdmin = useCanOpen('admin')
+  const isNarrow = useMediaQuery(canOpenAdmin ? '(max-width: 900px)' : '(max-width: 768px)')
   const bottomNavRef = useRef<HTMLDivElement>(null)
   const isSelected = (href: string) => (href === paths.home ? pathname === href : pathname.startsWith(href))
   const usesSurfaceCanvas = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan
@@ -72,7 +72,7 @@ export function ResidentLayout() {
             items.map((item) => <TopNavItem key={item.href} label={item.label} href={item.href} isSelected={isSelected(item.href)} />)
           }
           endContent={
-            <HStack gap={3} vAlign="center" hAlign="end" wrap="wrap" paddingInlineEnd={2}>
+            <HStack gap={2} vAlign="center" hAlign="end" wrap="nowrap" paddingInlineEnd={1}>
               {canOpenAdmin && <Button variant="permission" label="관리자 화면 보기" size="sm" href={paths.admin} style={{ flexShrink: 0 }} />}
               <Link href={paths.me} className="standalone-link" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 내 정보

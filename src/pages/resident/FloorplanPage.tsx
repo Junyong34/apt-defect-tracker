@@ -37,7 +37,7 @@ function jumpTo(element: HTMLElement | null) {
 export function FloorplanPage() {
   const api = useApi()
   const act = useAction()
-  const isNarrow = useMediaQuery('(max-width: 48em)')
+  const isNarrow = useMediaQuery('(max-width: 799px)')
   const isCompactList = useMediaQuery('(max-width: 60em)')
   const [params] = useSearchParams()
   const { search, set } = useListFilters()
