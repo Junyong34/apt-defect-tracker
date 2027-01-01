@@ -49,10 +49,10 @@ function QueueCard({
         <VStack gap={1}>
           <HStack gap={2} vAlign="center">
             <StackItem size="fill">
-              <Text weight="semibold">{title}</Text>
+              <Text>{title}</Text>
             </StackItem>
             <Badge variant={count > 0 ? 'warning' : 'neutral'} label={`${count}${unit}`} />
-            <Icon icon="chevronRight" size="sm" color="secondary" />
+            <Icon icon="chevronRight" size="sm" color="primary" />
           </HStack>
           <Text type="supporting" color="secondary">
             {count > 0 ? hint : emptyHint}
@@ -62,16 +62,16 @@ function QueueCard({
         <VStack gap={2}>
           <HStack gap={2} vAlign="center">
             <StackItem size="fill">
-              <Text weight="semibold">{title}</Text>
+              <Text>{title}</Text>
             </StackItem>
-            <Icon icon="chevronRight" size="sm" color="secondary" />
+            <Icon icon="chevronRight" size="sm" color="primary" />
           </HStack>
           <HStack gap={2} vAlign="center" wrap="wrap">
             <HStack gap={1} vAlign="end">
               <Text type="display-2" hasTabularNumbers>
                 {count}
               </Text>
-              <Text weight="semibold" color="secondary">
+              <Text color="secondary">
                 {unit}
               </Text>
             </HStack>
@@ -108,7 +108,15 @@ function SuperSections({ stats, logs }: { stats: Stats; logs: LogEntry[] }) {
               남은 하자 수입니다. 막대는 가장 많은 공종({most}건) 기준입니다.
             </Text>
             {stats.openByTrade.map(({ trade, count }) => (
-              <ProgressBar key={trade} label={trade || '공종 모름'} value={count} max={most} hasValueLabel formatValueLabel={(value) => `${value}건`} />
+              <ProgressBar
+                key={trade}
+                label={trade || '공종 모름'}
+                value={count}
+                max={most}
+                variant={count === most ? 'accent' : 'neutral'}
+                hasValueLabel
+                formatValueLabel={(value) => `${value}건`}
+              />
             ))}
           </>
         )}
@@ -118,7 +126,7 @@ function SuperSections({ stats, logs }: { stats: Stats; logs: LogEntry[] }) {
           {logs.length === 0 ? (
             <EmptyState isCompact title="아직 변경 기록이 없습니다" />
           ) : (
-            <List hasDividers density="compact">
+            <List hasDividers density="compact" edge="flush">
               {logs.map((log) => (
                 <ListItem key={log.id} label={`${log.action} · ${log.target}`} description={`${log.at} ${log.actor}`} />
               ))}

@@ -49,8 +49,8 @@ body {
 
 /* 도면 핀과 방 영역의 키보드 초점 및 호버 표시 */
 .floorplan-pin:focus-visible {
-  outline: var(--spacing-0-5) solid var(--color-accent);
-  outline-offset: var(--spacing-0-5);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 @media (hover: hover) {
   .floorplan-room:hover rect {
@@ -136,7 +136,7 @@ body {
 .resident-status .status-tiles-grid > a {
   display: flex;
   background: var(--color-background-muted);
-  border-radius: var(--radius-element);
+  border-radius: var(--radius-container);
   transition: background-color var(--duration-fast) ease;
 }
 .resident-status .status-tiles-grid > a:hover {
@@ -167,13 +167,11 @@ body {
   background-color: var(--color-background-surface);
   color: var(--color-text-primary);
   box-shadow: inset 0 0 0 1px var(--color-border-control);
-  font-weight: var(--font-weight-medium);
 }
 .filter-chip[data-is-pressed='true'] {
   background-color: var(--color-accent-muted);
   color: var(--color-text-accent);
   box-shadow: inset 0 0 0 1px var(--color-accent);
-  font-weight: var(--font-weight-semibold);
 }
 @media (hover: hover) {
   .filter-chip:not([data-is-pressed='true']):hover {
@@ -230,7 +228,7 @@ body {
 @media (max-width: 40em) {
   .resident-filters .astryx-segmented-control-item {
     flex: 1 0 auto;
-    padding-inline: var(--spacing-1-5);
+    padding-inline: var(--spacing-1);
     font-size: var(--font-size-sm);
   }
 }
@@ -239,5 +237,25 @@ body {
 @media (max-width: 22.5em) {
   .defects-toolbar-actions .astryx-button {
     padding-inline: var(--spacing-2);
+  }
+}
+
+/* 바탕이 없는 단추가 줄 맨 앞에 오면 안쪽 여백만큼 당겨 아이콘과 글자를 제목과 같은 선에 둔다. */
+.flush-start {
+  margin-inline-start: calc(-1 * var(--spacing-3));
+}
+
+/* 메뉴 아이콘은 옆 글자와 같은 색을 쓴다. */
+.astryx-side-nav-item .astryx-icon {
+  color: inherit;
+}
+
+/* 접는 안내의 화살표도 제목 글자와 같은 색을 쓴다. */
+.astryx-collapsible-trigger:has(.standalone-link) .astryx-icon {
+  color: var(--color-text-accent);
+}
+@media (max-width: 22.5em) {
+  .defects-toolbar-actions .flush-start {
+    margin-inline-start: calc(-1 * var(--spacing-2));
   }
 }

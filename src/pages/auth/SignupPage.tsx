@@ -45,7 +45,7 @@ export function SignupPage() {
       )}
       {funnel.index > 0 && (
         <HStack>
-          <Button label="이전" variant="ghost" onClick={() => funnel.history.back()} />
+          <Button className="flush-start" label="이전" variant="ghost" onClick={() => funnel.history.back()} />
         </HStack>
       )}
     </AuthCard>

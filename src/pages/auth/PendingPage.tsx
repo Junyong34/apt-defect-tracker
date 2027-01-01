@@ -56,7 +56,7 @@ export function PendingPage() {
                 {me.quickCode && (
                   <VStack gap={3}>
                     <VStack gap={1}>
-                      <Text weight="semibold">신청번호</Text>
+                      <Text>신청번호</Text>
                       <Heading level={2} type="display-2">{me.quickCode}</Heading>
                     </VStack>
                     <Text>{`카페에 '${me.name}' 닉네임으로 "신청했어요 ${me.quickCode}"라고 댓글을 남겨 주세요. 관리자가 보고 승인합니다.`}</Text>
@@ -75,7 +75,7 @@ export function PendingPage() {
                 </HStack>
               </>
             )}
-            {approval === 'rejected' && <Text weight="semibold">동·호수를 고쳐 다시 신청할 수 있습니다.</Text>}
+            {approval === 'rejected' && <Text>동·호수를 고쳐 다시 신청할 수 있습니다.</Text>}
             {isPicking && request && (
               <DirectionStep
                 planType={request.planType}
@@ -99,7 +99,9 @@ export function PendingPage() {
           </VStack>
         )}
       </QueryView>
-      <Button label="로그아웃" variant="ghost" onClick={() => act(signOut)} />
+      <HStack>
+        <Button className="flush-start" label="로그아웃" variant="ghost" onClick={() => act(signOut)} />
+      </HStack>
     </AuthCard>
   )
 }

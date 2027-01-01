@@ -20,7 +20,7 @@ const SHEET_HEIGHT = 1122
 const COVER_PLAN_MAX_HEIGHT = 520
 
 const line = '1px solid var(--color-border-emphasized)'
-const cell: CSSProperties = { padding: '5px 6px', borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
+const cell: CSSProperties = { padding: 4, fontWeight: 400, borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
@@ -45,7 +45,7 @@ function Sheet({ title, page, pages, zoom, children }: { title: string; page: nu
     >
       <HStack style={{ borderBlockEnd: line, paddingBlockEnd: 8 }}>
         <StackItem size="fill">
-          <Text size="sm" weight="semibold">
+          <Text size="sm">
             {title}
           </Text>
         </StackItem>
@@ -76,7 +76,7 @@ function GroupCounts({ defects }: { defects: DefectView[] }) {
       <tbody>
         {[...groups].map(([name, rows]) => (
           <tr key={name}>
-            <td style={{ ...cell, fontWeight: 700 }}>{name}</td>
+            <td style={cell}>{name}</td>
             <td style={cell}>{rows.length}</td>
             {(['open', 'doing', 'done'] as const).map((status) => (
               <td key={status} style={cell}>
@@ -92,8 +92,8 @@ function GroupCounts({ defects }: { defects: DefectView[] }) {
 
 /** 관리센터의 종이 접수증 머리 칸. 빈칸은 출력한 뒤 손으로 적으며, 적은 내용은 사이트에 저장하지 않는다. */
 function ReceiptFields({ unit }: { unit: Unit }) {
-  const box: CSSProperties = { border: line, padding: '0 10px', height: 48, textAlign: 'start' }
-  const head: CSSProperties = { ...box, width: 84, fontWeight: 700, whiteSpace: 'nowrap', background: 'var(--color-background-muted)' }
+  const box: CSSProperties = { border: line, padding: '0 8px', fontWeight: 400, height: 48, textAlign: 'start' }
+  const head: CSSProperties = { ...box, width: 84, whiteSpace: 'nowrap', background: 'var(--color-background-muted)' }
   const rows = [
     ['현장명', SITE_NAME, '고객명', ''],
     ['동·호수', unitName(unit), '연락처', ''],
@@ -141,7 +141,7 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
       {unit && <ReceiptFields unit={unit} />}
       <Grid columns={4} gap={0} style={{ borderBlock: '2px solid var(--color-text-primary)' }}>
         {figures.map(([label, value]) => (
-          <VStack key={label} padding={3} gap={0.5}>
+          <VStack key={label} padding={3} gap={1}>
             <Text size="sm">{label}</Text>
             <Text type="display-2" hasTabularNumbers>
               {value}
@@ -184,7 +184,7 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
             const dates = [d.foundOn, d.createdOn, d.updatedOn, d.doneOn].map((date) => (date ? shortDate(date.slice(2)) : '-'))
             return (
               <tr key={d.id}>
-                <td style={{ ...cell, fontWeight: 700 }}>{d.no}</td>
+                <td style={cell}>{d.no}</td>
                 {showUnit && <td style={{ ...cell, whiteSpace: 'nowrap' }}>{nameOf(d)}</td>}
                 <td style={cell}>{placeOf(d)}</td>
                 <td style={cell}>{d.part}</td>
@@ -211,13 +211,13 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
   const donePhoto = d.photos.find((p) => p.kind === 'done')
   const hiddenPhotos = d.photos.length - photos.length - (donePhoto ? 1 : 0)
   return (
-    <VStack gap={2} style={{ border: line, borderRadius: 6, padding: 10, height: 322, overflow: 'hidden' }}>
+    <VStack gap={2} style={{ border: line, borderRadius: 'var(--radius-container)', padding: 8, height: 324, overflow: 'hidden' }}>
       <HStack gap={2} vAlign="center">
-        <Text size="xl" weight="bold">
+        <Text size="xl">
           {d.no}
         </Text>
         <StackItem size="fill">
-          <Text weight="bold" size="sm" maxLines={1} hasTruncateTooltip={false}>
+          <Text size="sm" maxLines={1} hasTruncateTooltip={false}>
             {placeOf(d)} · {d.part} · {d.symptom}
           </Text>
         </StackItem>
@@ -229,13 +229,13 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
         ))}
       </Grid>
       {hiddenPhotos > 0 && (
-        <Text size="xsm" weight="bold">
+        <Text size="xsm">
           사진 {hiddenPhotos}장 더 있음
         </Text>
       )}
       <HStack gap={2}>
         <StackItem size="fill">
-          <VStack gap={0.5}>
+          <VStack gap={1}>
             <Text size="sm" maxLines={3} hasTruncateTooltip={false}>
               {d.note || '설명 없음'}
             </Text>

@@ -26,19 +26,28 @@ export const aptTheme = defineTheme({
     '--color-text-primary': ['#191f28', '#f2f4f6'],
     '--color-text-secondary': ['#4e5968', '#a3adb8'],
     '--color-icon-primary': ['#191f28', '#f2f4f6'],
-    '--color-icon-secondary': ['#6b7684', '#8b95a1'],
+    '--color-icon-secondary': ['#4e5968', '#a3adb8'],
     '--color-border': ['#e5e8eb', '#ffffff1a'],
     '--color-border-emphasized': ['#d1d6db', '#3d4550'],
     // 흰 바탕(#ffffff) 대비 3.74:1, 본문 바탕(#f2f4f6) 대비 3.41:1을 확보한다.
     '--color-border-control': ['#7b8591', '#8b95a1'],
-    '--radius-element': '0.625rem',
-    '--radius-container': '1rem',
-    '--size-element-sm': '34px',
-    '--size-element-md': '38px',
+    // 모서리는 단추 8, 카드 12 두 가지만 쓴다. 나머지 반경 토큰도 둘 중 하나로 맞춘다.
+    '--radius-inner': '0.5rem',
+    '--radius-element': '0.5rem',
+    '--radius-container': '0.75rem',
+    '--radius-page': '0.75rem',
+    '--radius-chat': '0.75rem',
+    // 간격은 전부 4의 배수다. Astryx 안에서 쓰는 2와 6도 4와 8로 올린다.
+    '--spacing-0-5': '0.25rem',
+    '--spacing-1-5': '0.5rem',
+    '--size-element-sm': '36px',
+    '--size-element-md': '40px',
     // 로그인 입력칸·주 버튼·하자 등록 버튼의 보이는 높이를 44로 맞춘다.
     '--size-element-lg': '44px',
-    '--text-heading-1-weight': 'var(--font-weight-bold)',
-    '--text-heading-2-weight': 'var(--font-weight-bold)',
+    // 중요도는 굵기가 아니라 크기와 색으로 나타낸다.
+    '--font-weight-medium': '400',
+    '--font-weight-semibold': '400',
+    '--font-weight-bold': '400',
   },
   adaptations: {
     rules: [
@@ -46,7 +55,7 @@ export const aptTheme = defineTheme({
         when: { pointer: 'coarse' },
         value: {
           tokens: {
-            '--size-element-sm': '38px',
+            '--size-element-sm': '40px',
             '--size-element-md': '44px',
             '--size-element-lg': '44px',
           },
@@ -57,18 +66,13 @@ export const aptTheme = defineTheme({
   components: {
     // 권한에 따라 보이는 작업은 상태색(빨강·노랑·초록)과 구분하고, 주 작업만 진하게 표시한다.
     button: {
-      'variant:primary': {
-        fontWeight: 'var(--font-weight-semibold)',
-      },
       'variant:secondary': {
         backgroundColor: 'var(--color-background-gray)',
         color: 'var(--color-text-primary)',
-        fontWeight: 'var(--font-weight-medium)',
       },
       'variant:soft': {
         backgroundColor: 'var(--color-accent-muted)',
         color: 'var(--color-text-accent)',
-        fontWeight: 'var(--font-weight-semibold)',
       },
       'variant:permission': {
         backgroundColor: 'var(--color-background-purple)',
@@ -82,14 +86,24 @@ export const aptTheme = defineTheme({
     'segmented-control': {
       base: {
         backgroundColor: 'var(--color-background-muted)',
-        borderRadius: 'var(--radius-element)',
+        borderRadius: 'var(--radius-container)',
       },
+    },
+    // 8로 둥글리면 라디오 버튼처럼 보여서 체크 상자만 예외로 4를 쓴다.
+    'checkbox-indicator': {
+      base: { borderRadius: 'var(--spacing-1)' },
+    },
+    // 그래프에서는 봐야 하는 값 하나만 파랗게 칠하고 나머지 막대는 옅은 회색으로 물러나게 한다.
+    'progress-bar-fill': {
+      'variant:neutral': { backgroundColor: 'var(--color-border-control)' },
+    },
+    'selector-indicator-icon': {
+      base: { color: 'inherit' },
     },
     'segmented-control-item': {
       selected: {
         backgroundColor: 'var(--color-background-surface)',
         boxShadow: '0 1px 3px var(--color-shadow)',
-        fontWeight: 'var(--font-weight-semibold)',
         color: 'var(--color-text-primary)',
       },
     },

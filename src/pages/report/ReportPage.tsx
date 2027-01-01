@@ -57,7 +57,7 @@ function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: 
         vAlign="center"
         style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--color-background-surface)', borderBlockEnd: '1px solid var(--color-border-emphasized)' }}
       >
-        <Button label="돌아가기" href={backHref} variant="ghost" icon={<Icon icon="chevronLeft" size="sm" />} />
+        <Button className="flush-start" label="돌아가기" href={backHref} variant="ghost" icon={<Icon icon="chevronLeft" size="sm" />} />
         <StackItem size="fill">
           <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
             리포트

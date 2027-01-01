@@ -46,7 +46,7 @@ export function MePage() {
                 <VStack gap={2}>
                   <Heading level={2}>같은 호수로 승인된 사람</Heading>
                   <Text color="secondary">모르는 사람이 있으면 관리자에게 바로 알려 주세요. 이 사람들은 우리 집 하자와 사진을 볼 수 있습니다.</Text>
-                  <List edge="outset">
+                  <List edge="flush">
                     {household.map((name) => (
                       <ListItem key={name} label={name} />
                     ))}
@@ -71,7 +71,7 @@ export function MePage() {
                   }}
                 />
                 <HStack>
-                  <Button label={me.unit ? '변경하지 않기' : '신청하지 않기'} variant="ghost" onClick={() => setIsChanging(false)} />
+                  <Button className="flush-start" label={me.unit ? '변경하지 않기' : '신청하지 않기'} variant="ghost" onClick={() => setIsChanging(false)} />
                 </HStack>
               </VStack>
             ) : (

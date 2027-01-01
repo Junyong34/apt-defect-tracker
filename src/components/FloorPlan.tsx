@@ -324,7 +324,7 @@ export function FloorPlan({
           paddingBlock={2}
           style={{ borderBlockEnd: '1px solid var(--color-border)' }}
         >
-          <Text type="supporting" color="secondary" hasTabularNumbers>
+          <Text type="supporting" color="primary" hasTabularNumbers>
             {zoom > 1 ? `확대 ${Math.round(zoom * 100)}% · 끌어서 이동` : '확대 100%'}
           </Text>
           <HStack gap={1} vAlign="center">

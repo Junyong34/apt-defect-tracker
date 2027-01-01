@@ -27,7 +27,7 @@ export function DeletedPage() {
                 <ListItem
                   key={defect.id}
                   label={
-                    <Text weight="semibold">
+                    <Text>
                       {defect.no}. {defectTitle(defect)}
                     </Text>
                   }

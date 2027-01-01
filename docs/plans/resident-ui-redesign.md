@@ -89,6 +89,10 @@
 - [x] [입주민 회귀 테스트](../../src/pages/resident/residentUx.test.tsx)에 0건·1건·전체 표시 완료·100건 이상 드롭다운 전환·도면 위치 저장 실패 후 재시도 가상 데이터 테스트를 추가했다.
 - [x] `npm run theme`, `npm run lint`(0 warnings/errors), `npm test`(16파일 1,273개 통과), `npm run build`, `npx astryx doctor --built dist`(pass 15, warn 0, fail 0)를 통과했다.
 
+## 기본 규칙 점검 (2027-01-01)
+
+[기본 규칙](../../DESIGN.md)에 맞춰 입주민·관리자·로그인 화면과 리포트를 고쳤다. 위 2차 기록의 반경 1rem, 단추 높이 38px, 굵은 제목은 이 작업으로 바뀌었다.
+
 ## 남은 검수
 
 - [ ] 브라우저 확장 또는 실기기에서 글자 200% 확대 시 줄바꿈과 터치 영역을 확인한다(현재 샌드박스 웹뷰에서는 CSS 주입 및 단축키 확대가 지원되지 않아 미확인).

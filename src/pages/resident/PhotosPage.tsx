@@ -100,7 +100,7 @@ export function PhotosPage() {
                 />
               ) : (
                 <>
-                  <Text weight="semibold">{`남은 사진 ${waiting.length}장`}</Text>
+                  <Text>{`남은 사진 ${waiting.length}장`}</Text>
                   <Grid columns={{ minWidth: 150, max: 5 }} gap={3}>
                     {waiting.map((id, index) => {
                       const order = picked.indexOf(id)

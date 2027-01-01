@@ -38,7 +38,7 @@ const sorters: Record<string, (a: Row, b: Row) => number> = {
 }
 
 const unitLink = ({ unit }: Row) => (
-  <Link href={`${paths.adminDefects}?q=${encodeURIComponent(unitName(unit))}`} weight="semibold">
+  <Link href={`${paths.adminDefects}?q=${encodeURIComponent(unitName(unit))}`}>
     {unitName(unit)}
   </Link>
 )

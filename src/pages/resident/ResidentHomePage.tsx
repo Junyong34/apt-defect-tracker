@@ -45,7 +45,7 @@ function HomeSection({
   children: ReactNode
 }) {
   return (
-    <VStack role="region" aria-label={title} gap={3} padding={isNarrow ? 4 : 5} className="resident-surface">
+    <VStack role="region" aria-label={title} gap={3} padding={isNarrow ? 3 : 4} className="resident-surface">
       <HStack gap={2} vAlign="center" wrap="wrap" hAlign="between">
         <Heading level={2}>{title}</Heading>
         <Link href={href} label={linkLabel ?? (action === '전체 보기' ? `${title} ${action}` : action)} className="standalone-link">
@@ -94,14 +94,14 @@ export function ResidentHomePage() {
                     <ListItem
                       key={item.space}
                       href={`${paths.defects}?space=${encodeURIComponent(item.space)}`}
-                      label={<Text weight="semibold">{item.space}</Text>}
+                      label={<Text>{item.space}</Text>}
                       description={`미처리 ${item.open}${item.doing ? ` · 처리 중 ${item.doing}` : ''}${item.done ? ` · 완료 ${item.done}` : ''}`}
                       endContent={
                         <HStack gap={1} vAlign="center">
-                          <Text weight="semibold" hasTabularNumbers>
+                          <Text hasTabularNumbers>
                             {item.total}건
                           </Text>
-                          <Icon icon="chevronRight" color="secondary" size="sm" />
+                          <Icon icon="chevronRight" size="sm" color="primary" />
                         </HStack>
                       }
                     />
@@ -182,7 +182,6 @@ export function ResidentHomePage() {
                       isLabelHidden
                       value={donePercent}
                       max={100}
-                      variant={donePercent === 100 && total > 0 ? 'success' : 'accent'}
                     />
                   </VStack>
                   <VStack className="status-tiles resident-status">
@@ -196,12 +195,11 @@ export function ResidentHomePage() {
                           label={`우리 집 하자 ${statusLabel[status]} ${counts[status]}건 보기`}
                           href={`${paths.defects}?status=${status}`}
                         >
-                          <VStack className="status-tiles-body" gap={1.5} paddingBlock={3} paddingInline={3} hAlign="center" width="100%">
+                          <VStack className="status-tiles-body" gap={2} paddingBlock={3} paddingInline={3} hAlign="center" width="100%">
                             <StatusLabel status={status} isDecorative />
                             <HStack gap={1} vAlign="end">
                               <Text
                                 type="display-3"
-                                weight="bold"
                                 color={counts[status] > 0 ? 'primary' : 'secondary'}
                                 hasTabularNumbers
                               >
@@ -218,7 +216,7 @@ export function ResidentHomePage() {
                   </VStack>
                 </HomeSection>
               ) : (
-                <VStack className="resident-surface" padding={isNarrow ? 4 : 5}>
+                <VStack className="resident-surface" padding={isNarrow ? 3 : 4}>
                   <EmptyState
                     headingLevel={2}
                     isCompact

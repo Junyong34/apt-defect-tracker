@@ -112,7 +112,7 @@ function DetailPage({ scope }: { scope: Scope }) {
       actions={
         defect?.canEdit && (
           <>
-            {defect.canDelete && <Button label="삭제" variant="ghost" onClick={() => setIsDeleting(true)} />}
+            {defect.canDelete && <Button className="flush-start" label="삭제" variant="ghost" onClick={() => setIsDeleting(true)} />}
             <Button label="수정" variant="permission" href={scope === 'unit' ? paths.defectEdit(id) : paths.commonEdit(id)} />
           </>
         )

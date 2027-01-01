@@ -126,7 +126,7 @@ export function UnitsPage() {
                 {units.map((unit) => (
                   <ListItem
                     key={unit.id}
-                    label={<Text weight="semibold">{unitName(unit)}</Text>}
+                    label={<Text>{unitName(unit)}</Text>}
                     description={
                       <VStack>
                         <Text type="supporting">{`${unit.planType ?? '타입 미정'} · ${orientationOf(unit)}`}</Text>
@@ -209,7 +209,7 @@ export function FloorplansPage() {
           const plan = rows.find((row) => row.type === selected)?.plan
           return (
             <Grid columns={{ minWidth: 300, max: 2 }} gap={6}>
-              <List hasDividers header="평면 타입">
+              <List hasDividers edge="outset" header="평면 타입">
                 {rows.map((row) => (
                   <ListItem
                     key={row.type}
@@ -217,7 +217,7 @@ export function FloorplansPage() {
                     isSelected={row.type === selected}
                     onClick={() => setSelected(row.type)}
                     endContent={
-                      <HStack gap={1.5} vAlign="center">
+                      <HStack gap={2} vAlign="center">
                         <StatusDot variant={row.plan ? 'success' : 'neutral'} label={row.plan ? '등록됨' : '없음'} />
                         <Text>{row.plan ? '등록됨' : '도면 없음'}</Text>
                       </HStack>
@@ -235,7 +235,7 @@ export function FloorplansPage() {
                 {plan ? (
                   [false, true].map((mirrored) => (
                     <VStack key={String(mirrored)} gap={2}>
-                      <Text weight="semibold">{mirrored ? '좌우 반전' : '기본 방향'}</Text>
+                      <Text>{mirrored ? '좌우 반전' : '기본 방향'}</Text>
                       <Card padding={0}>
                         <FloorPlan plan={plan} mirrored={mirrored} label={`${selected} ${mirrored ? '반전' : '기본'} 도면`} />
                       </Card>

@@ -92,10 +92,10 @@ function DefectRow({
     <HStack gap={3} vAlign="center">
       {unplacedNode}
       {statusNode}
-      {!selection && <Icon icon="chevronRight" size="sm" color="secondary" />}
+      {!selection && <Icon icon="chevronRight" size="sm" color="primary" />}
     </HStack>
   ) : !selection ? (
-    <Icon icon="chevronRight" size="sm" color="secondary" />
+    <Icon icon="chevronRight" size="sm" color="primary" />
   ) : undefined
 
   return (
@@ -107,7 +107,7 @@ function DefectRow({
       startContent={startContent}
       endContent={endContent}
       label={
-        <Text weight="semibold">
+        <Text>
           <Text as="span" color="secondary" hasTabularNumbers>
             {defect.no}.
           </Text>{' '}

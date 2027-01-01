@@ -77,7 +77,7 @@ export function AdminCommonPage() {
   return (
     <Page title="공용부 하자" description="아파트 시설 글과 같은 타입끼리 나누는 글을 함께 승인합니다." width="full">
       <VStack gap={4}>
-        <TabList value={tab} onChange={(next) => set({ tab: next })} hasDivider>
+        <TabList value={tab} onChange={(next) => set({ tab: next })} edge="outsetStart" hasDivider>
           <Tab value="pending" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
           <Tab value="all" label={`전체 ${query.data?.all ?? ''}`} />
         </TabList>

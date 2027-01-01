@@ -15,7 +15,7 @@ export function DefectTable({ defects, scope, hrefOf }: { defects: DefectView[];
       width: proportional(2.4),
       renderCell: (d) => (
         <VStack>
-          <Link href={hrefOf(d.id)} weight="semibold">
+          <Link href={hrefOf(d.id)}>
             {d.no}. {defectTitle(d)}
           </Link>
           <Text type="supporting" maxLines={1}>

@@ -20,9 +20,9 @@ export function UnplacedLabel() {
 
 export function StatusLabel({ status, isDecorative = false }: { status: Status; isDecorative?: boolean }) {
   return (
-    <HStack gap={1.5} vAlign="center">
+    <HStack gap={2} vAlign="center">
       <StatusMark status={status} isDecorative={isDecorative} />
-      <Text weight="medium" textWrap="nowrap">
+      <Text textWrap="nowrap">
         {statusLabel[status]}
       </Text>
     </HStack>
@@ -32,7 +32,7 @@ export function StatusLabel({ status, isDecorative = false }: { status: Status; 
 /** 타입 글에는 처리 상태 대신 같은 하자가 있는 세대 수를 보여준다. */
 export function HouseholdCount({ count }: { count: number }) {
   return (
-    <Text weight="semibold" color="accent" textWrap="nowrap">
+    <Text color="accent" textWrap="nowrap">
       {count}세대에 있음
     </Text>
   )

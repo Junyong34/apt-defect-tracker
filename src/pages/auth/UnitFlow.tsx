@@ -124,7 +124,7 @@ export function DirectionStep({ planType, onSubmit }: { planType: PlanType | nul
                 >
                   <VStack gap={2}>
                     <FloorPlan plan={plan} mirrored={mirrored} label={`${orientationLabel(mirrored)} 도면`} />
-                    <Text weight="semibold">{orientationLabel(mirrored)}</Text>
+                    <Text>{orientationLabel(mirrored)}</Text>
                   </VStack>
                 </SelectableCard>
               ))}
@@ -175,7 +175,7 @@ export function UnitFlow({ onDone }: { onDone: () => void }) {
       )}
       {funnel.index > 0 && (
         <HStack>
-          <Button label="이전" variant="ghost" onClick={() => funnel.history.back()} />
+          <Button className="flush-start" label="이전" variant="ghost" onClick={() => funnel.history.back()} />
         </HStack>
       )}
     </VStack>
