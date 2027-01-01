@@ -155,7 +155,7 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
           <Heading level={2}>하자 위치</Heading>
           <StatusLegend />
           <VStack width="100%" style={{ maxWidth: (COVER_PLAN_MAX_HEIGHT * plan.view[2]) / plan.view[3], alignSelf: 'center' }}>
-            <FloorPlan plan={plan} mirrored={unit?.mirrored ?? false} pins={pinsOf(defects)} label="하자 위치 도면" />
+            <FloorPlan plan={plan} mirrored={unit?.mirrored ?? false} pins={pinsOf(defects)} overlapMode="spread" label="하자 위치 도면" />
           </VStack>
           <Text size="sm">도면 번호는 뒤쪽 목록과 상세 카드의 번호와 같습니다.</Text>
         </VStack>

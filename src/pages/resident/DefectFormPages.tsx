@@ -12,6 +12,7 @@ import { NotFoundPage } from '../NotFoundPage'
 import { NoUnit } from './NoUnit'
 import { DefectForm } from './DefectForm'
 import { loadHome } from './loadHome'
+import { pinsOf } from './pinsOf'
 
 const texts: Record<Scope, { title: string; editTitle: string; back: { label: string; href: string } }> = {
   unit: { title: '하자 등록', editTitle: '하자 수정', back: { label: '우리 집 하자', href: paths.defects } },
@@ -31,9 +32,13 @@ function NewDefectPage({ scope }: { scope: Scope | null }) {
   const from = searchParams.get('from')
   const presetSpace = scope === 'unit' ? (searchParams.get('space') ?? '') : ''
   const query = useQuery(`new-${from}`, async (a) => {
-    const [home, source] = await Promise.all([loadHome(a), from && scope === 'type' ? a.getDefect(from) : null])
+    const [home, source, defects] = await Promise.all([
+      loadHome(a),
+      from && scope === 'type' ? a.getDefect(from) : null,
+      scope === 'unit' ? a.listDefects() : Promise.resolve([]),
+    ])
     // 집 안이 보일 수 있으므로 사진은 자동으로 옮기지 않는다.
-    return { ...home, initial: source ? { ...inputOf(source), photos: [] } : undefined }
+    return { ...home, initial: source ? { ...inputOf(source), photos: [] } : undefined, existingPins: pinsOf(defects) }
   })
 
   // 우리 집 하자를 옮겨 온 글은 타입 이웃에게만 물어본다. 모두에게 공개되는 시설 글로 바꾸지 못하게 한다.
@@ -63,7 +68,7 @@ function NewDefectPage({ scope }: { scope: Scope | null }) {
       width="narrow"
     >
       <QueryView query={query}>
-        {({ unit, plan, initial }) =>
+        {({ unit, plan, initial, existingPins }) =>
           (scope === 'unit' && !unit) || (scope === 'type' && !unit?.planType) ? (
             <NoUnit />
           ) : (
@@ -73,6 +78,7 @@ function NewDefectPage({ scope }: { scope: Scope | null }) {
               planType={unit?.planType}
               plan={plan}
               mirrored={unit?.mirrored ?? false}
+              existingPins={existingPins}
               initial={initial}
               initialSpace={presetSpace}
               submitLabel={scope === 'unit' ? '등록하기' : '승인 요청하기'}
@@ -94,16 +100,20 @@ export function NewDefectFromPhotosPage() {
   const { state } = useLocation()
   const [isFromList] = useState(() => (state as { isFromList?: boolean } | null)?.isFromList === true)
   const query = useQuery(`from-photos-${ids}`, async (a) => {
-    const [home, waiting] = await Promise.all([loadHome(a), a.listWaitingPhotos()])
+    const [home, waiting, defects] = await Promise.all([loadHome(a), a.listWaitingPhotos(), a.listDefects()])
     // 뒤로 가기로 다시 열어도 이미 등록한 사진은 쓰지 않는다.
     const photos = [...new Set(ids.split(','))].filter((id) => waiting.includes(id)).slice(0, MAX_PICKED_PHOTOS)
-    return { ...home, photos: photos.map((id, index) => ({ id, kind: index === 0 ? ('far' as const) : ('near' as const), mark: null })) }
+    return {
+      ...home,
+      existingPins: pinsOf(defects),
+      photos: photos.map((id, index) => ({ id, kind: index === 0 ? ('far' as const) : ('near' as const), mark: null })),
+    }
   })
 
   return (
     <Page title="하자 등록" back={{ label: '사진 다시 고르기', href: paths.defectPhotos }} width="narrow">
       <QueryView query={query}>
-        {({ unit, plan, photos }) =>
+        {({ unit, plan, photos, existingPins }) =>
           !unit ? (
             <NoUnit />
           ) : photos.length === 0 ? (
@@ -118,6 +128,7 @@ export function NewDefectFromPhotosPage() {
               scope="unit"
               plan={plan}
               mirrored={unit.mirrored}
+              existingPins={existingPins}
               initialPhotos={photos}
               isPhotoFirst
               submitLabel="등록하고 사진 목록으로"
@@ -134,7 +145,14 @@ function EditDefectPage({ scope }: { scope: Scope }) {
   const { id = '' } = useParams()
   const api = useApi()
   const act = useAction()
-  const query = useQuery(`edit-${id}`, async (a) => ({ defect: await a.getDefect(id), ...(await loadHome(a)) }))
+  const query = useQuery(`edit-${id}`, async (a) => {
+    const [defect, home, defects] = await Promise.all([
+      a.getDefect(id),
+      loadHome(a),
+      scope === 'unit' ? a.listDefects() : Promise.resolve([]),
+    ])
+    return { defect, ...home, existingPins: pinsOf(defects.filter((d) => d.id !== id)) }
+  })
   const detail = scope === 'unit' ? paths.defect(id) : paths.commonDefect(id)
 
   const actual = query.data?.defect.scope ?? scope
@@ -151,11 +169,12 @@ function EditDefectPage({ scope }: { scope: Scope }) {
       width="narrow"
     >
       <QueryView query={query}>
-        {({ defect, unit, plan }) => (
+        {({ defect, unit, plan, existingPins }) => (
           <DefectForm
             scope={defect.scope}
             plan={plan}
             mirrored={unit?.mirrored ?? false}
+            existingPins={existingPins}
             initial={defect}
             submitLabel={scope === 'unit' ? '저장하기' : '다시 승인 요청하기'}
             onSubmit={async (input) => ((await act(() => api.updateDefect(id, input), '저장했습니다.')) ? { to: detail } : null)}

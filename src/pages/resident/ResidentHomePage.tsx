@@ -158,6 +158,7 @@ export function ResidentHomePage() {
                     mirrored={unit.mirrored}
                     pins={showsRoomCounts ? [] : pins}
                     roomCounts={showsRoomCounts ? roomCounts : undefined}
+                    overlapMode="cluster"
                     pinSize={11}
                     label="우리 집 도면"
                     onPinClick={(id) => navigate(paths.defect(id))}
