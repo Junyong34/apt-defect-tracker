@@ -16,9 +16,10 @@ export function AgreementField({ value, onChange, isMissing }: Props) {
         onChange={onChange}
         status={isMissing ? { type: 'error', message: '동의해야 신청할 수 있습니다.' } : undefined}
       />
+      {/* 테마가 굵은 글씨를 쓰지 않아 꼭 읽어야 하는 이 안내만 직접 굵게 한다. */}
       <VStack gap={1}>
-        <Text type="supporting" weight="bold">같은 동·호수 계정과 최고 관리자만 우리 집 하자를 볼 수 있습니다.</Text>
-        <Text type="supporting" weight="bold">하자와 관련 없는 이미지는 올리지 말아 주세요.</Text>
+        <Text type="supporting" style={{ fontWeight: 700 }}>같은 동·호수 계정과 관리자만 우리 집 하자를 볼 수 있습니다.</Text>
+        <Text type="supporting" style={{ fontWeight: 700 }}>하자와 관련 없는 이미지는 올리지 말아 주세요.</Text>
       </VStack>
       {/* 적던 내용이 사라지지 않게 새 탭으로 연다. */}
       <Link href={paths.privacy} isExternalLink newTabLabel="(새 탭)">
