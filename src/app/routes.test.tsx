@@ -108,9 +108,22 @@ describe('권한에 따라 표시하는 작업', () => {
     open(paths.defect('unit-1-1'), demoUids.residentA)
     const edit = await screen.findByRole('link', { name: '수정' })
     expect(edit.getAttribute('data-variant')).toBe('ghost')
-    expect(screen.getByRole('button', { name: '처리 중으로 바꾸기' }).getAttribute('data-variant')).toBe('soft')
-    expect(screen.getByRole('button', { name: '완료 처리' }).getAttribute('data-variant')).toBe('primary')
-    expect(within(screen.getByRole('list', { name: '처리 단계' })).getByText('미처리').closest('[aria-current="step"]')).toBeTruthy()
+    const group = screen.getByRole('group', { name: '처리 상태' })
+    const pressed = () => within(screen.getByRole('group', { name: '처리 상태' })).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
+    expect(pressed()).toEqual(['미처리'])
+    fireEvent.click(within(group).getByRole('button', { name: '처리 중' }))
+    await waitFor(() => expect(pressed()).toEqual(['처리 중']))
+
+    // 완료는 사진을 붙일 수 있게 먼저 묻고, 완료를 되돌릴 때는 완료일이 지워지므로 먼저 묻는다.
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    expect(pressed()).toEqual(['처리 중'])
+    fireEvent.click(await screen.findByRole('button', { name: '완료 처리' }))
+    await waitFor(() => expect(pressed()).toEqual(['완료']))
+    fireEvent.click(screen.getByRole('button', { name: '미처리' }))
+    expect(await screen.findByText(/완료일이 지워집니다/)).toBeTruthy()
+    expect(pressed()).toEqual(['완료'])
+    fireEvent.click(screen.getByRole('button', { name: '바꾸기' }))
+    await waitFor(() => expect(pressed()).toEqual(['미처리']))
   })
 
   it('삭제는 더보기 안에 있고 확인을 거친다', async () => {
@@ -153,6 +166,7 @@ describe('권한에 따라 표시하는 작업', () => {
     await title(/현관 벽 긁힘/)
     expect(screen.queryByRole('link', { name: '수정' })).toBeNull()
     expect(screen.queryByRole('button', { name: '완료 처리' })).toBeNull()
+    expect(screen.queryByRole('group', { name: '처리 상태' })).toBeNull()
   })
 
   it('관리자가 공개된 시설 하자를 조회하면 상태 변경을 강조한다', async () => {

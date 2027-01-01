@@ -15,6 +15,7 @@ import { DefectDetail } from '../../components/DefectDetail'
 import { DefectList } from '../../components/DefectList'
 import { DetailCard, StatusChip } from '../../components/DetailCard'
 import { HouseholdCount } from '../../components/labels'
+import { StatusMark } from '../../components/StatusMark'
 import { Page, PageHeading, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
@@ -50,23 +51,24 @@ function DoneDialog({ canAddPhoto, onDone, onClose }: { canAddPhoto: boolean; on
   )
 }
 
+const toStatus = (status: Status) => `'${statusLabel[status]}'${status === 'doing' ? '으로' : '로'}`
 const STEPS: Status[] = ['open', 'doing', 'done']
 
-/** 지금 단계만 상태색으로 표시한다. 셋 다 칠하면 어디까지 왔는지 알 수 없다. */
-function StatusSteps({ status }: { status: Status }) {
+/** 처리 상태를 보여주면서 바로 바꾸는 한 줄. 지금 상태만 상태색으로 칠한다. */
+function StatusSwitch({ status, onPick }: { status: Status; onPick: (status: Status) => void }) {
   return (
-    <HStack as="ol" className="detail-steps" gap={2} vAlign="center" aria-label="처리 단계">
-      {STEPS.map((step, index) => (
-        <HStack as="li" key={step} gap={2} vAlign="center" aria-current={step === status ? 'step' : undefined}>
-          {index > 0 && <Icon icon="chevronRight" size="sm" color="secondary" />}
-          {step === status ? (
-            <StatusChip status={step} />
-          ) : (
-            <Text type="supporting" textWrap="nowrap">
-              {statusLabel[step]}
-            </Text>
-          )}
-        </HStack>
+    <HStack role="group" aria-label="처리 상태" gap={2} wrap="wrap">
+      {STEPS.map((step) => (
+        <Button
+          key={step}
+          className="status-switch"
+          label={statusLabel[step]}
+          variant="ghost"
+          icon={<StatusMark status={step} isDecorative />}
+          aria-pressed={step === status}
+          data-status={step}
+          onClick={() => step !== status && onPick(step)}
+        />
       ))}
     </HStack>
   )
@@ -110,6 +112,7 @@ function DetailPage({ scope }: { scope: Scope }) {
   const navigate = useNavigate()
   const [isDeleting, setIsDeleting] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
+  const [reopenTo, setReopenTo] = useState<Status | null>(null)
   const defect = query.data
 
   if (query.error?.code === 'not_found' || (defect && (defect.scope === 'unit') !== (scope === 'unit'))) return <NotFoundPage />
@@ -128,8 +131,16 @@ function DetailPage({ scope }: { scope: Scope }) {
       if (scope === 'unit') listQuery.reload()
     }
     setIsClosing(false)
+    setReopenTo(null)
   }
 
+  const pickStatus = (status: Status) => {
+    if (status === 'done') setIsClosing(true)
+    else if (defect?.status === 'done') setReopenTo(status)
+    else void change(status, `${toStatus(status)} 바꿨습니다.`)
+  }
+
+  const canSwitch = defect?.scope === 'unit' && defect.canSetStatus
   const header = defect && (
     <VStack gap={2}>
       <HStack gap={2} vAlign="center" hAlign="between">
@@ -139,7 +150,8 @@ function DetailPage({ scope }: { scope: Scope }) {
               하자 {defect.no}번
             </Text>
           </HStack>
-          {defect.scope === 'type' ? <HouseholdCount count={defect.households} /> : <StatusChip status={defect.status} />}
+          {defect.scope === 'type' && <HouseholdCount count={defect.households} />}
+          {defect.scope !== 'type' && !canSwitch && <StatusChip status={defect.status} />}
         </HStack>
         {defect.canEdit && (
           <HStack className="detail-tools" gap={0} vAlign="center">
@@ -151,23 +163,8 @@ function DetailPage({ scope }: { scope: Scope }) {
         )}
       </HStack>
       <PageHeading>{defectTitle(defect)}</PageHeading>
+      {canSwitch && <StatusSwitch status={defect.status} onPick={pickStatus} />}
     </VStack>
-  )
-
-  const statusCard = defect?.scope === 'unit' && defect.canSetStatus && (
-    <DetailCard title="하자 처리">
-      <StatusSteps status={defect.status} />
-      {defect.status === 'done' ? (
-        <Button label="다시 하자가 생겼어요" size="lg" variant="soft" onClick={() => change('open', "'미처리'로 되돌렸습니다.")} />
-      ) : (
-        <HStack className="detail-actions" gap={2} wrap="wrap">
-          {defect.status === 'open' && (
-            <Button label="처리 중으로 바꾸기" size="lg" variant="soft" onClick={() => change('doing', "'처리 중'으로 바꿨습니다.")} />
-          )}
-          <Button label="완료 처리" size="lg" variant="primary" onClick={() => setIsClosing(true)} />
-        </HStack>
-      )}
-    </DetailCard>
   )
 
   const sameCard = defect?.canMarkSame && (
@@ -187,7 +184,7 @@ function DetailPage({ scope }: { scope: Scope }) {
 
   return (
     <Page title={defect ? `${defect.no}. ${defectTitle(defect)}` : '하자 상세'} back={backTarget} isTitleInBody={!query.error}>
-      <QueryView query={query}>{(data) => <DefectDetail defect={data} header={header} actions={statusCard || sameCard} />}</QueryView>
+      <QueryView query={query}>{(data) => <DefectDetail defect={data} header={header} actions={sameCard} />}</QueryView>
       {defect?.scope === 'unit' && currentIndex >= 0 && siblings.length > 1 && (
         <HStack className="page-actions" role="navigation" aria-label="이전·다음 하자" gap={2} vAlign="center" hAlign="between">
           <Button
@@ -222,6 +219,18 @@ function DetailPage({ scope }: { scope: Scope }) {
             setIsDeleting(false)
             if (await act(() => api.deleteDefect(id), '글을 지웠습니다.')) navigate(scope === 'unit' ? paths.defects : paths.commonMine, { replace: true })
           }}
+        />
+      )}
+      {reopenTo && (
+        <AlertDialog
+          isOpen
+          onOpenChange={() => setReopenTo(null)}
+          title={`완료를 취소하고 ${toStatus(reopenTo)} 바꿀까요?`}
+          description="기록된 완료일이 지워집니다. 완료 사진은 그대로 남습니다."
+          cancelLabel="취소"
+          actionLabel="바꾸기"
+          actionVariant="primary"
+          onAction={() => change(reopenTo, `${toStatus(reopenTo)} 바꿨습니다.`)}
         />
       )}
       {isClosing && defect && (
