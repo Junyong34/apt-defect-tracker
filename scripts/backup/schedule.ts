@@ -1,9 +1,9 @@
 // 언제 백업하고 무엇을 지울지 정한다. 날짜는 모두 이 컴퓨터의 시간이다.
 const DAY = 86_400_000
 /** 이보다 오래된 백업은 지운다. */
-const KEEP_DAYS = 35
+export const KEEP_DAYS = 35
 /** 오래 백업하지 못했을 때 남은 것까지 지우지 않도록 최근 것은 늘 남긴다. */
-const KEEP_LATEST = 5
+export const KEEP_LATEST = 5
 const PATTERN = /^haja-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})\.gz$/
 
 const two = (value: number) => String(value).padStart(2, '0')
@@ -35,6 +35,11 @@ export function isOverdue(names: string[], startedOn: Date, now: Date): boolean 
   const last = listBackups(names)[0]?.at ?? startedOn
   return daysBetween(last, now) >= interval(startedOn, now) + 2
 }
-export function expired(names: string[], now: Date): string[] {
-  return listBackups(names).slice(KEEP_LATEST).filter(({ at }) => daysBetween(at, now) > KEEP_DAYS).map(({ name }) => name)
+export function parseDays(typed: string): number {
+  if (!/^[1-9]\d{0,3}$/.test(typed)) throw new Error('일수는 1 이상의 숫자로 적어 주세요. 예: npm run backup:clean -- 14')
+  return Number(typed)
+}
+/** 지울 파일. 사람이 기간을 정해 지울 때도 최근 것은 남긴다. */
+export function expired(names: string[], now: Date, keepDays = KEEP_DAYS): string[] {
+  return listBackups(names).slice(KEEP_LATEST).filter(({ at }) => daysBetween(at, now) > keepDays).map(({ name }) => name)
 }
