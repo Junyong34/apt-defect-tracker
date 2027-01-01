@@ -239,7 +239,7 @@ export function describeDefectContract(name: string, createWorld: () => DefectWo
         ['너무 길게 적은 부위', { part: '기타', partDetail: '가'.repeat(31) }],
         ['너무 길게 적은 증상', { symptom: '기타', symptomDetail: '가'.repeat(31) }],
         ['글자가 아닌 직접 입력', { symptom: '기타', symptomDetail: null }],
-        ['미래의 발견일', { foundOn: '2999-01-01' }],
+        ['미래의 점검일', { foundOn: '2999-01-01' }],
         ['없는 날짜', { foundOn: '2026-02-30' }],
         ['글자가 붙은 날짜', { foundOn: "2026-02-01'--" }],
         ['도면 밖 위치', { pin: { x: 1.01, y: 0 } }],

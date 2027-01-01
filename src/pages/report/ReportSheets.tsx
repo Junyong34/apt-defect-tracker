@@ -9,9 +9,9 @@ import { StatusLegend } from '../../components/StatusLegend'
 import { partName, photoKindLabel, shortDate, statusLabel, symptomName, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
+import { CELL_PADDING, COLUMN, FONT, LINE, nameOf, noteOf, paginateRows, placeOf, titleOf, tradeOf } from './defectRows'
 
 const SITE_NAME = '루시안트'
-const ROWS_PER_PAGE = 22
 const CARDS_PER_PAGE = 6
 /** A4를 96dpi로 본 크기 */
 export const SHEET_WIDTH = 794
@@ -24,9 +24,6 @@ const cell: CSSProperties = { padding: 4, fontWeight: 400, borderBlockEnd: line,
 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
-
-const nameOf = (d: DefectView) => (d.unit ? `${d.unit.dong}-${d.unit.ho}` : '공용부')
-const placeOf = (d: DefectView) => (d.placeDetail ? `${d.space} (${d.placeDetail})` : d.space)
 
 function Sheet({ title, page, pages, zoom, children }: { title: string; page: number; pages: number; zoom: number; children: ReactNode }) {
   return (
@@ -165,41 +162,51 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
 }
 
 function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: boolean }) {
-  const heads = ['번호', ...(showUnit ? ['동·호수'] : []), '공간', '부위', '증상', '공종', '내용', '상태', '발견일', '등록일', '수정일', '완료일']
+  const box: CSSProperties = { ...cell, padding: `${CELL_PADDING.block}px ${CELL_PADDING.inline}px` }
+  // 한 줄인 칸이 두 줄인 하자 내용 옆에서 떠 보이지 않게 위아래 가운데에 맞춘다.
+  const middle: CSSProperties = { ...box, verticalAlign: 'middle' }
+  const title: CSSProperties = { fontSize: FONT.title, lineHeight: `${LINE.title}px` }
+  const note: CSSProperties = { fontSize: FONT.note, lineHeight: `${LINE.note}px` }
+  const side: CSSProperties = { ...middle, fontSize: FONT.note, lineHeight: `${LINE.title}px`, whiteSpace: 'nowrap' }
+  const meta: CSSProperties = { fontSize: FONT.meta, lineHeight: `${LINE.meta}px`, color: 'var(--color-text-secondary)' }
+  const heads: [string, number][] = [
+    ['번호', COLUMN.no],
+    [showUnit ? '공간 · 동·호수' : '공간', COLUMN.space],
+    ['하자 내용', COLUMN.defect],
+    ['상태', COLUMN.status],
+    ['점검일', COLUMN.date],
+  ]
   return (
     <VStack gap={3}>
       <Heading level={2}>하자 목록</Heading>
-      <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 11, lineHeight: 1.4, borderBlockStart: '2px solid var(--color-text-primary)' }}>
+      <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: '100%', borderBlockStart: '2px solid var(--color-text-primary)' }}>
         <thead>
           <tr>
-            {heads.map((head) => (
-              <th key={head} style={{ ...cell, whiteSpace: 'nowrap' }}>
+            {heads.map(([head, width], i) => (
+              <th key={head} style={{ ...box, ...meta, width, whiteSpace: 'nowrap', textAlign: i === 0 ? 'center' : 'start' }}>
                 {head}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {defects.map((d) => {
-            const dates = [d.foundOn, d.createdOn, d.updatedOn, d.doneOn].map((date) => (date ? shortDate(date.slice(2)) : '-'))
-            return (
-              <tr key={d.id}>
-                <td style={cell}>{d.no}</td>
-                {showUnit && <td style={{ ...cell, whiteSpace: 'nowrap' }}>{nameOf(d)}</td>}
-                <td style={cell}>{placeOf(d)}</td>
-                <td style={cell}>{partName(d)}</td>
-                <td style={cell}>{symptomName(d)}</td>
-                <td style={cell}>{d.trade || '모름'}</td>
-                <td style={cell}>{d.note.length > 40 ? `${d.note.slice(0, 40)}…` : d.note}</td>
-                <td style={{ ...cell, whiteSpace: 'nowrap' }}>{statusLabel[d.status]}</td>
-                {dates.map((date, i) => (
-                  <td key={heads[heads.length - 4 + i]} style={{ ...cell, whiteSpace: 'nowrap' }}>
-                    {date}
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
+          {defects.map((d) => (
+            <tr key={d.id}>
+              <td style={{ ...middle, ...title, textAlign: 'center' }}>{d.no}</td>
+              <td style={middle}>
+                <p style={{ ...title, margin: 0, fontWeight: 600 }}>{placeOf(d)}</p>
+                {showUnit && <p style={{ ...meta, margin: 0, whiteSpace: 'nowrap' }}>{nameOf(d)}</p>}
+              </td>
+              <td style={box}>
+                <p style={{ ...title, margin: 0, fontWeight: 600 }}>
+                  {titleOf(d)} <span style={{ ...meta, fontWeight: 400, marginInlineStart: 4 }}>{tradeOf(d)}</span>
+                </p>
+                <p style={{ ...note, margin: 0 }}>{noteOf(d)}</p>
+              </td>
+              <td style={side}>{statusLabel[d.status]}</td>
+              <td style={side}>{shortDate(d.foundOn)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </VStack>
@@ -243,7 +250,7 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
               {showUnit ? `${nameOf(d)} · ` : ''}공종 {d.trade || '모름'}
             </Text>
             <Text size="xsm">
-              발견 {shortDate(d.foundOn)} · 등록 {shortDate(d.createdOn)}
+              점검 {shortDate(d.foundOn)} · 등록 {shortDate(d.createdOn)}
             </Text>
             <Text size="xsm">
               수정 {shortDate(d.updatedOn)} · 완료 {shortDate(d.doneOn)}
@@ -281,7 +288,7 @@ export function ReportSheets({ title, defects, unit, plans, zoom }: Props) {
   const showUnit = !unit
   const contents = [
     <Cover key="cover" title={title} defects={defects} unit={unit} plan={planOf(unit)} />,
-    ...chunk(defects, ROWS_PER_PAGE).map((rows, i) => <DefectRows key={`rows-${i}`} defects={rows} showUnit={showUnit} />),
+    ...paginateRows(defects, showUnit).map((rows, i) => <DefectRows key={`rows-${i}`} defects={rows} showUnit={showUnit} />),
     ...chunk(defects, CARDS_PER_PAGE).map((cards, i) => (
       <Grid key={`cards-${i}`} columns={2} gap={3}>
         {cards.map((defect) => (

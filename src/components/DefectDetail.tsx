@@ -81,7 +81,7 @@ export function DefectDetail({ defect, showUnit, header, actions }: Props) {
               {defect.scope === 'common' && <DetailRow label="자세한 위치">{defect.placeDetail || '-'}</DetailRow>}
               {defect.scope !== 'unit' && <DetailRow label="작성자">{defect.isMine ? '나' : '입주민'}</DetailRow>}
               <DetailRow label="공종">{defect.trade || '잘 모름'}</DetailRow>
-              <DetailRow label="발견일">{shortDate(defect.foundOn)}</DetailRow>
+              <DetailRow label="점검일">{shortDate(defect.foundOn)}</DetailRow>
               <DetailRow label="등록일">{shortDate(defect.createdOn)}</DetailRow>
               <DetailRow label="수정일">{shortDate(defect.updatedOn)}</DetailRow>
               {!isType && <DetailRow label="완료일">{shortDate(defect.doneOn)}</DetailRow>}
