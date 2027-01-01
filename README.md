@@ -95,6 +95,8 @@ npx supabase db query --remote "select private.first_super_admin('이메일')"
 | `npm run backup:setup` | 이 맥에 DB 자동 백업 켜기. 비밀번호를 바꿨을 때도 다시 실행한다 |
 | `npm run backup` | DB 백업을 지금 한 번 만들기 |
 | `npm run backup:restore -- <파일>` | 백업을 빈 프로젝트에 되돌리기 |
+| `npm run backup:report` | 백업 파일의 개수, 용량, 디스크 남은 공간 보기 |
+| `npm run backup:clean -- <일수>` | 그 일수가 지난 백업을 확인받고 지우기. 최근 5개는 남긴다 |
 
 `VITE_` 값은 빌드할 때 들어간다. Cloudflare에서 직접 빌드한다면 빌드 환경 변수에도 같은 값을 넣어야 한다.
 

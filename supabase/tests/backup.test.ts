@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
 import { dump, restore } from '../../scripts/backup/database'
 import { parseTarget } from '../../scripts/backup/mac'
-import { expired, fileName, interval, isDue, isOverdue } from '../../scripts/backup/schedule'
+import { expired, fileName, interval, isDue, isOverdue, parseDays } from '../../scripts/backup/schedule'
 import { approve } from '../../src/api/memberContract'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { createWorld, device, newAccount, PASSWORD, send, sql } from './local'
@@ -117,6 +117,13 @@ describe('백업 일정', () => {
     expect(gone).toContain(fileName(on(1, 18)))
     expect(gone).not.toContain(fileName(on(1, 19)))
     expect(expired(daily.slice(0, 5), on(12, 1))).toEqual([])
+  })
+  it('기간을 정해 지울 때도 최근 5개는 남기고, 잘못 적은 일수는 거절한다', () => {
+    const daily = Array.from({ length: 20 }, (_, day) => fileName(on(1, 5 + day)))
+    expect(expired(daily, on(1, 24), 14)).toEqual([fileName(on(1, 9)), fileName(on(1, 8)), fileName(on(1, 7)), fileName(on(1, 6)), fileName(on(1, 5))])
+    expect(expired(daily, on(1, 24), 1)).toHaveLength(15)
+    expect(parseDays('14')).toBe(14)
+    for (const typed of ['', '0', '-3', '1.5', '14일']) expect(() => parseDays(typed), typed).toThrow('숫자')
   })
 })
 
