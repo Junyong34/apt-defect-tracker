@@ -729,14 +729,11 @@ describe('관리자 목록은 한 쪽씩 보여준다', () => {
   })
 })
 
-it('빠른 가입은 동의해야 신청되고, 누가 무엇을 보는지 펼쳐 볼 수 있다', async () => {
+it('빠른 가입은 저장소 보관에 동의해야 신청된다', async () => {
   open(paths.signupQuick, null)
   await title('빠른 가입')
-  const details = screen.getByRole('button', { name: '누가 무엇을 보나요?' })
-  expect(details.getAttribute('aria-expanded')).toBe('false')
-  fireEvent.click(details)
-  expect(details.getAttribute('aria-expanded')).toBe('true')
-  expect(screen.getByText(/^최고 관리자: /).textContent).toContain('우리 집 하자 글, 사진')
+  expect(screen.getByRole('checkbox', { name: /저장소에 보관하는 데 동의합니다/ })).toBeTruthy()
+  expect(screen.queryByText('누가 무엇을 보나요?')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '신청하기' }))
   expect(await screen.findByText('동의해야 신청할 수 있습니다.')).toBeTruthy()
 })

@@ -37,7 +37,7 @@ export function QuickSignupPage() {
     >
       <FormLayout defaultOptionality="required">
         <QuickFieldInputs {...fieldProps} onEnter={submit} />
-        <AgreementField joinInfo="카페 닉네임, 동·호수, 신청번호" value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
+        <AgreementField value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
         <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={submit} />
       </FormLayout>
     </AuthCard>
