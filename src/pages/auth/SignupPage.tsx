@@ -100,7 +100,7 @@ function AccountStep({ unit }: { unit: UnitRequest }) {
           <RadioListItem key={option} value={option} label={<Text textWrap="nowrap">{option}</Text>} />
         ))}
       </RadioList>
-      <AgreementField joinInfo="이름, 이메일, 동·호수, 관계" value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
+      <AgreementField value={isAgreed} onChange={setIsAgreed} isMissing={isTried && !isAgreed} />
       <Button label="가입 신청" variant="primary" size="lg" width="100%" clickAction={submit} />
     </FormLayout>
   )
