@@ -242,6 +242,85 @@ body {
   margin-inline-start: calc(-1 * var(--spacing-3));
 }
 
+/* 하자 상세: 회색 바탕 위에 기능별 흰 카드를 놓는다. 제목 굵기는 이 화면에서만 올린다. */
+.resident-canvas:has(.detail-page) {
+  background: var(--color-background-body);
+}
+.detail-page {
+  --text-heading-1-weight: 600;
+  --text-heading-2-weight: 600;
+  --text-heading-2-size: var(--font-size-lg);
+}
+.detail-card {
+  border: var(--border-width) solid var(--color-border);
+  min-width: 0;
+}
+.detail-row + .detail-row {
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+.detail-row:last-child {
+  padding-block-end: 0;
+}
+.detail-row dd {
+  margin: 0;
+  min-width: 0;
+}
+.detail-note {
+  background: var(--color-background-muted);
+  border-radius: var(--radius-element);
+}
+.detail-plan-frame {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-element);
+  overflow: hidden;
+}
+.detail-chip {
+  min-height: var(--spacing-7);
+  background: var(--color-background-muted);
+  border-radius: var(--radius-element);
+}
+.detail-chip[data-status='open'] {
+  background: color-mix(in srgb, var(--color-error) 12%, var(--color-background-surface));
+}
+.detail-chip[data-status='doing'] {
+  background: color-mix(in srgb, var(--color-data-orange-4) 16%, var(--color-background-surface));
+}
+.detail-chip[data-status='done'] {
+  background: color-mix(in srgb, var(--color-data-shamrock-4) 14%, var(--color-background-surface));
+}
+.detail-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-actions > * {
+  flex: 1 1 9rem;
+}
+/* 바탕 없는 단추의 안쪽 여백만큼 밀어 글자와 아이콘을 오른쪽 선에 맞춘다. */
+.detail-page .help-trigger,
+.detail-tools {
+  flex-shrink: 0;
+  margin-inline-end: calc(-1 * var(--spacing-3));
+}
+/* 넓은 화면에서는 사진과 도면을 왼쪽, 정보와 처리를 오른쪽에 둔다. 읽는 순서는 좁은 화면과 같다. */
+.detail-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 800px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .detail-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .detail-plan {
+    grid-column: 1;
+  }
+}
+
 /* 메뉴 아이콘은 옆 글자와 같은 색을 쓴다. */
 .astryx-side-nav-item .astryx-icon {
   color: inherit;

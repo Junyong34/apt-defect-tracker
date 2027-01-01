@@ -15,20 +15,20 @@ export function RouteShell() {
     headingRef.current = element
     if (element && pendingFocusRef.current) {
       pendingFocusRef.current = false
-      element.focus({ preventScroll: true })
+      // 기다리는 동안 사용자가 다른 곳으로 옮긴 초점은 빼앗지 않는다.
+      const active = document.activeElement
+      if (!active || active === document.body || active.getAttribute('role') === 'main') element.focus({ preventScroll: true })
     }
   }, [])
 
   useEffect(() => {
     if (prevPathnameRef.current === pathname) return
     prevPathnameRef.current = pathname
-    const target = headingRef.current ?? document.querySelector<HTMLElement>('h1[tabindex="-1"], [role="main"]')
-    if (target) {
-      pendingFocusRef.current = false
-      target.focus({ preventScroll: true })
-    } else {
-      pendingFocusRef.current = true
-    }
+    const heading = headingRef.current ?? document.querySelector<HTMLElement>('h1[tabindex="-1"]')
+    // 글을 불러온 뒤에야 제목이 나오는 화면은 본문에 먼저 두었다가 제목이 나오면 옮긴다.
+    pendingFocusRef.current = !heading
+    const target = heading ?? document.querySelector<HTMLElement>('[role="main"]')
+    target?.focus({ preventScroll: true })
   }, [pathname])
 
   const controller = useMemo(() => ({ hasShell: true, registerHeading }), [registerHeading])

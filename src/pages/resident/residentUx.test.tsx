@@ -104,7 +104,7 @@ describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
     expect(backLink.getAttribute('href')).toContain('space=')
 
     // 다음 하자 링크로 연속 탐색 가능
-    const nextLink = screen.getByRole('link', { name: /다음 \(\d+번\)/ })
+    const nextLink = screen.getByRole('link', { name: /다음 \d+번/ })
     fireEvent.click(nextLink)
     expect(await screen.findByText(/^2 \/ \d+$/)).toBeTruthy()
 
