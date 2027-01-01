@@ -837,7 +837,8 @@ describe('UI 개편 회귀: 입주민·관리자 홈, 제목·초점, 목록 낭
     expect(logoutButtons).toHaveLength(1)
     fireEvent.click(logoutButtons[0])
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.login))
-    expect(document.title).toBe('로그인 · 하자 관리')
+    // 주소가 먼저 바뀌고 제목과 초점은 화면이 그려진 뒤에 바뀐다.
+    await waitFor(() => expect(document.title).toBe('로그인 · 하자 관리'))
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '로그인' }))
   })
 

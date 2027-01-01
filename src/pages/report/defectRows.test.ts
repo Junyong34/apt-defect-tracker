@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { DefectView } from '../../domain/types'
-import { COLUMN, datesOf, lineCount, paginateRows, rowHeight, ROWS_HEIGHT } from './defectRows'
+import { COLUMN, lineCount, paginateRows, rowHeight, ROWS_HEIGHT } from './defectRows'
 
 const defect = (no: number, over: Partial<DefectView> = {}) =>
   ({
@@ -14,20 +14,16 @@ it('목록의 칸 너비를 더하면 종이 폭과 같다', () => {
   expect(Object.values(COLUMN).reduce((sum, width) => sum + width, 0)).toBe(714)
 })
 
-it('네 가지 날짜를 모두 남긴다', () => {
-  expect(datesOf(defect(1))).toEqual(['발견 26.12.04 · 등록 27.01.01', '수정 27.01.01 · 완료 -'])
-})
-
 it('칸보다 긴 글은 여러 줄로 센다', () => {
   expect(lineCount('거실', 84, 14)).toBe(1)
   expect(lineCount('', 84, 14)).toBe(1)
   expect(lineCount('가'.repeat(30), 84, 14)).toBeGreaterThanOrEqual(5)
 })
 
-it.each([true, false])('보통 글은 한 쪽에 16건이 들어간다 (동·호수 %s)', (showUnit) => {
+it.each([true, false])('보통 글은 한 쪽에 17건이 들어간다 (동·호수 %s)', (showUnit) => {
   const unit = { dong: 101, ho: 1203 } as DefectView['unit']
-  const defects = many(32, { unit, part: '전기·기기', symptom: '흔들림·빠짐', note: '[예시 2번] 환풍기를 켜면 떨리는 소리가 남', doneOn: '2026-12-28' })
-  expect(paginateRows(defects, showUnit).map((page) => page.length)).toEqual([16, 16])
+  const defects = many(34, { unit, part: '전기·기기', symptom: '흔들림·빠짐', note: '[예시 2번] 환풍기를 켜면 떨리는 소리가 남', doneOn: '2026-12-28' })
+  expect(paginateRows(defects, showUnit).map((page) => page.length)).toEqual([17, 17])
 })
 
 it.each([

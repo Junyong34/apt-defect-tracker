@@ -6,10 +6,10 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
-import { photoKindLabel, shortDate, unitName } from '../../domain/format'
+import { photoKindLabel, shortDate, statusLabel, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
-import { CELL_PADDING, COLUMN, datesOf, FONT, LINE, nameOf, noteOf, paginateRows, placeOf, titleOf, tradeOf } from './defectRows'
+import { CELL_PADDING, COLUMN, FONT, LINE, nameOf, noteOf, paginateRows, placeOf, titleOf, tradeOf } from './defectRows'
 
 const SITE_NAME = '루시안트'
 const CARDS_PER_PAGE = 6
@@ -165,13 +165,14 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
   const box: CSSProperties = { ...cell, padding: `${CELL_PADDING.block}px ${CELL_PADDING.inline}px` }
   const title: CSSProperties = { fontSize: FONT.title, lineHeight: `${LINE.title}px` }
   const note: CSSProperties = { fontSize: FONT.note, lineHeight: `${LINE.note}px` }
+  const side: CSSProperties = { ...box, fontSize: FONT.note, lineHeight: `${LINE.title}px`, whiteSpace: 'nowrap' }
   const meta: CSSProperties = { fontSize: FONT.meta, lineHeight: `${LINE.meta}px`, color: 'var(--color-text-secondary)' }
   const heads: [string, number][] = [
     ['번호', COLUMN.no],
     [showUnit ? '공간 · 동·호수' : '공간', COLUMN.space],
     ['하자 내용', COLUMN.defect],
     ['상태', COLUMN.status],
-    ['날짜', COLUMN.dates],
+    ['등록일', COLUMN.created],
   ]
   return (
     <VStack gap={3}>
@@ -200,16 +201,8 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
                 </p>
                 <p style={{ ...note, margin: 0 }}>{noteOf(d)}</p>
               </td>
-              <td style={box}>
-                <StatusLabel status={d.status} />
-              </td>
-              <td style={{ ...box, whiteSpace: 'nowrap' }}>
-                {datesOf(d).map((text) => (
-                  <p key={text} style={{ ...meta, margin: 0 }}>
-                    {text}
-                  </p>
-                ))}
-              </td>
+              <td style={side}>{statusLabel[d.status]}</td>
+              <td style={side}>{shortDate(d.createdOn)}</td>
             </tr>
           ))}
         </tbody>

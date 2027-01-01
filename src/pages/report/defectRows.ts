@@ -1,23 +1,17 @@
-import { shortDate } from '../../domain/format'
 import type { DefectView } from '../../domain/types'
 
-/** 종이에서 12pt, 10.5pt, 9.75pt. 공간과 하자 이름을 먼저 읽고 설명, 날짜 순으로 읽게 한다. */
+/** 종이에서 12pt, 10.5pt, 9.75pt. 공간과 하자 이름을 먼저 읽고 설명을 읽게 한다. 날짜는 얼마나 밀렸는지 보이도록 등록일만 넣고, 나머지는 사진 카드에 적는다. */
 export const FONT = { title: 16, note: 14, meta: 13 }
 export const LINE = { title: 22, note: 20, meta: 20 }
-export const CELL_PADDING = { block: 6, inline: 4 }
+export const CELL_PADDING = { block: 4, inline: 4 }
 /** 너비의 합은 여백을 뺀 종이 폭 714px이다. */
-export const COLUMN = { no: 52, space: 104, defect: 306, status: 80, dates: 172 }
+export const COLUMN = { no: 52, space: 124, defect: 382, status: 64, created: 92 }
 /** 한 쪽에서 표의 본문이 쓸 수 있는 높이. 쪽 머리, 제목, 표 머리를 빼고 조금 남겼다. */
-export const ROWS_HEIGHT = 912
+export const ROWS_HEIGHT = 900
 const NOTE_LENGTH = 40
 
 export const nameOf = (d: DefectView) => (d.unit ? `${d.unit.dong}-${d.unit.ho}` : '공용부')
 export const placeOf = (d: DefectView) => (d.placeDetail ? `${d.space} (${d.placeDetail})` : d.space)
-const dateOf = (date: string | null) => (date ? shortDate(date.slice(2)) : '-')
-export const datesOf = (d: DefectView) => [
-  `발견 ${dateOf(d.foundOn)} · 등록 ${dateOf(d.createdOn)}`,
-  `수정 ${dateOf(d.updatedOn)} · 완료 ${dateOf(d.doneOn)}`,
-]
 export const titleOf = (d: DefectView) => `${d.part} ${d.symptom}`
 export const noteOf = ({ note }: DefectView) => (note.length > NOTE_LENGTH ? `${note.slice(0, NOTE_LENGTH)}…` : note)
 export const tradeOf = (d: DefectView) => `공종 ${d.trade || '모름'}`
@@ -54,7 +48,7 @@ export function rowHeight(d: DefectView, showUnit: boolean): number {
   const height = (text: string, width: number, kind: keyof typeof FONT) => lineCount(text, width - CELL_PADDING.inline * 2, FONT[kind]) * LINE[kind]
   const space = height(placeOf(d), COLUMN.space, 'title') + (showUnit ? LINE.meta : 0)
   const defect = height(`${titleOf(d)}  ${tradeOf(d)}`, COLUMN.defect, 'title') + height(noteOf(d), COLUMN.defect, 'note')
-  return Math.max(space, defect, LINE.meta * 2) + CELL_PADDING.block * 2 + 1
+  return Math.max(space, defect) + CELL_PADDING.block * 2 + 1
 }
 
 /** 줄 수가 아니라 높이로 쪽을 나눠, 내용이 길어 여러 줄이 되어도 잘리지 않게 한다. */
