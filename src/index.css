@@ -296,6 +296,15 @@ body {
 .detail-actions > * {
   flex: 1 1 9rem;
 }
+/* 누르면 크게 열리는 사진 */
+.photo-trigger {
+  cursor: zoom-in;
+  border-radius: var(--radius-element);
+}
+.photo-trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 /* 바탕 없는 단추의 안쪽 여백만큼 밀어 글자와 아이콘을 오른쪽 선에 맞춘다. */
 .detail-page .help-trigger,
 .detail-tools {

@@ -1,16 +1,16 @@
 import { Banner } from '@astryxdesign/core/Banner'
 import { Divider } from '@astryxdesign/core/Divider'
 import { Grid } from '@astryxdesign/core/Grid'
-import { StackItem, VStack } from '@astryxdesign/core/Stack'
+import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import type { ReactNode } from 'react'
 import { useQuery } from '../api/context'
-import { photoKindLabel, shortDate, unitName } from '../domain/format'
+import { shortDate, unitName } from '../domain/format'
 import type { DefectView } from '../domain/types'
 import { DetailCard, DetailRow } from './DetailCard'
 import { FloorPlan } from './FloorPlan'
 import { HouseholdCount, StatusLabel } from './labels'
-import { Photo } from './Photo'
+import { PhotoGallery } from './PhotoGallery'
 
 type Props = {
   defect: DefectView
@@ -45,13 +45,12 @@ export function DefectDetail({ defect, showUnit, header, actions }: Props) {
             {header}
             {header && <Divider />}
             <VStack gap={2}>
-              <Text color="secondary">하자 사진</Text>
+              <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                <Text color="secondary">하자 사진</Text>
+                {defect.photos.length > 0 && <Text type="supporting">누르면 크게 보입니다</Text>}
+              </HStack>
               {defect.photos.length > 0 ? (
-                <Grid columns={{ minWidth: 112, max: 2 }} gap={3}>
-                  {defect.photos.map((photo) => (
-                    <Photo key={photo.id} photo={photo} alt={`${photoKindLabel[photo.kind]} 찍은 사진`} caption={photoKindLabel[photo.kind]} />
-                  ))}
-                </Grid>
+                <PhotoGallery photos={defect.photos} />
               ) : (
                 <Text>사진이 없습니다.</Text>
               )}

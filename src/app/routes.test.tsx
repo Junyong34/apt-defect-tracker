@@ -122,6 +122,14 @@ describe('권한에 따라 표시하는 작업', () => {
     expect(await screen.findByText('이 글을 지울까요?')).toBeTruthy()
   })
 
+  it('사진을 누르면 크게 열리고 좌우 버튼으로 넘긴다', async () => {
+    open(paths.defect('unit-1-1'), demoUids.residentA)
+    fireEvent.click(await screen.findByRole('button', { name: '멀리서 찍은 사진 크게 보기' }))
+    const viewer = await screen.findByRole('dialog', { name: /멀리서 찍은 사진/ })
+    fireEvent.click(within(viewer).getByRole('button', { name: /Next|다음/ }))
+    expect(await screen.findByRole('dialog', { name: /가까이 찍은 사진/ })).toBeTruthy()
+  })
+
   it('목록에서 상세로 가면 글을 불러온 뒤 제목으로 초점이 간다', async () => {
     const { router } = open(paths.defects, demoUids.residentA)
     await title('우리 집 하자')

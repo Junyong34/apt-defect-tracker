@@ -98,7 +98,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | [처리 상태](src/components/StatusFilter.tsx)와 [필터 묶음](src/components/ResidentFilters.tsx) | `SegmentedControl`, `Selector`, `ToggleButton`, 기존 검색창 | 상태는 하나만 선택한다. ‘도면 미표시 {건수}’은 두 화면에서 같은 이름을 쓴다. 누름 상태와 해제 방법을 제공한다. |
 | [결과 도구](src/pages/resident/DefectsPage.tsx) | 정렬은 아이콘이 있는 `Button`, 묶기는 `ToggleButton`, 지운 글은 `Link` | 현재 정렬 기준과 변경 가능성을 함께 보인다. 모바일 더보기 안에서도 ‘공간별 묶기’의 선택 상태와 ‘지운 글 보기’의 건수를 유지한다. |
 | [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
-| [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 강조 버튼은 ‘완료 처리’ 하나다. ‘처리 중으로 바꾸기’는 `soft`, ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 처리 단계에서는 지금 단계만 상태색을 쓴다. |
+| [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 강조 버튼은 ‘완료 처리’ 하나다. ‘처리 중으로 바꾸기’는 `soft`, ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. 처리 단계에서는 지금 단계만 상태색을 쓴다. |
 | [위치 작업 영역](src/pages/resident/FloorplanPage.tsx) | 안내는 `Banner`, 확정 동작은 `Grid`와 `Button` | 현재 대상, 남은 수, 다음 동작을 한곳에 둔다. 둘러보기 중 도면 아래의 위치 작업 버튼은 하나만 노출한다(미표시 편집 대상이 있으면 ‘미표시 위치 찍기’, 모두 표시되었으면 ‘위치 찍기’). 위치 미리보기 중 저장 버튼은 한 개만 노출한다. |
 
 **같은 문구가 다른 역할을 할 때**는 문구도 분리한다. ‘도면 미표시 {건수}’은 결과를 거르는 토글, 행의 ‘위치 미표시’는 읽기 전용 정보, ‘미표시 위치 찍기’는 작업을 시작하는 버튼이다. 홈에서 이 작업은 도면으로 이동하므로 버튼 모양의 링크를 쓰고 도면 안에서는 실행 버튼을 쓴다.
