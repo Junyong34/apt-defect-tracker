@@ -108,7 +108,8 @@ type DirectionProps = {
   submitLabel?: string
   /** null이면 모르겠다는 단추를 없앤다. */
   unsureLabel?: string | null
-  onSubmit: (mirrored: boolean | null) => Promise<void>
+  /** wasShown이 거짓이면 보여줄 도면이 없어 묻지 못한 것이다. */
+  onSubmit: (mirrored: boolean | null, wasShown: boolean) => Promise<void>
 }
 
 export function DirectionStep({ planType, current, submitLabel = '이 도면으로 신청', unsureLabel = '잘 모르겠어요. 관리자에게 맡길게요', onSubmit }: DirectionProps) {
@@ -139,8 +140,8 @@ export function DirectionStep({ planType, current, submitLabel = '이 도면으�
                 </SelectableCard>
               ))}
             </Grid>
-            <Button label={submitLabel} variant="primary" size="lg" width="100%" isDisabled={picked === null || picked === current} clickAction={() => onSubmit(picked)} />
-            {unsureLabel && <Button label={unsureLabel} variant="ghost" size="lg" width="100%" clickAction={() => onSubmit(null)} />}
+            <Button label={submitLabel} variant="primary" size="lg" width="100%" isDisabled={picked === null || picked === current} clickAction={() => onSubmit(picked, true)} />
+            {unsureLabel && <Button label={unsureLabel} variant="ghost" size="lg" width="100%" clickAction={() => onSubmit(null, true)} />}
           </VStack>
         ) : (
           <VStack gap={4}>
@@ -148,7 +149,7 @@ export function DirectionStep({ planType, current, submitLabel = '이 도면으�
               <Heading level={2}>도면은 관리자가 확인합니다</Heading>
               <Text color="secondary">{planType ? `${planType} 도면을 지금은 보여드릴 수 없습니다.` : '평면 타입을 모르면 도면을 고를 수 없습니다.'}{unsureLabel && ' 이대로 신청해도 됩니다.'}</Text>
             </VStack>
-            {unsureLabel && <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={() => onSubmit(null)} />}
+            {unsureLabel && <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={() => onSubmit(null, false)} />}
           </VStack>
         )
       }
@@ -157,15 +158,15 @@ export function DirectionStep({ planType, current, submitLabel = '이 도면으�
 }
 
 /** 로그인한 사람이 다시 신청하거나 호수를 바꿀 때. 동·호수, 타입 확인, 도면 방향을 이어서 묻는다. */
-export function UnitFlow({ onDone }: { onDone: () => void }) {
+export function UnitFlow({ onDone }: { onDone: (wasDirectionAsked: boolean) => void }) {
   const api = useApi()
   const act = useAction()
   const funnel = useFunnel<Steps>({ id: 'unit', initial: { step: 'address', context: {} }, disableCleanup: true })
 
-  const submit = async (request: UnitRequest) => {
+  const submit = async (request: UnitRequest, wasDirectionAsked: boolean) => {
     if (!(await act(() => api.requestUnit(request), '관리자에게 승인을 요청했습니다.'))) return
     if (funnel.index > 0) funnel.history.go(-funnel.index)
-    onDone()
+    onDone(wasDirectionAsked)
   }
 
   return (
@@ -177,9 +178,9 @@ export function UnitFlow({ onDone }: { onDone: () => void }) {
       {funnel.step === 'direction' && (
         <DirectionStep
           planType={funnel.context.planType}
-          onSubmit={(mirrored) => {
+          onSubmit={(mirrored, wasShown) => {
             const { dong, ho, planType } = funnel.context
-            return submit({ dong, ho, planType, mirrored })
+            return submit({ dong, ho, planType, mirrored }, wasShown)
           }}
         />
       )}

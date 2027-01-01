@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { defectRules, input } from '../../src/api/defectContract'
-import { floorplanRules } from '../../src/api/floorplanContract'
+import { floorplanRules, planBytes } from '../../src/api/floorplanContract'
 import { approve, code, memberRules, type Who } from '../../src/api/memberContract'
 import { photoRules } from '../../src/api/photoContract'
 import { createSupabaseApi } from '../../src/api/supabaseApi'
@@ -59,12 +59,38 @@ describe('빠른 가입', () => {
     expect((await api.listDefects()).map((d) => d.id)).toEqual([world.ids.defectA])
   })
 
-  it('승인되기 전에는 승인이 필요한 기능을 하나도 쓰지 못하고, 도면도 받지 못한다', async () => {
+  it('승인되기 전에는 승인이 필요한 기능을 하나도 쓰지 못한다', async () => {
     const { api } = await apply()
     for (const { needs, call } of Object.values({ ...memberRules, ...defectRules, ...floorplanRules, ...photoRules })) {
       if (needs !== 'public' && needs !== 'member') await expect((call as (a: typeof api, w: typeof world) => Promise<unknown>)(api, world)).rejects.toEqual(code('forbidden'))
     }
-    await expect(api.floorplan('74A')).resolves.toBeNull()
+  })
+
+  it('승인되기 전에는 신청한 호수의 타입 도면만 보고, 반려되거나 정지되면 보지 못한다', async () => {
+    const plan = Buffer.from(planBytes(800, 500))
+    await sql`insert into private.floorplans (plan_type, width, height, view, image, mirrored_image) values ('59A', 800, 500, '[0, 0, 800, 500]', ${plan}, ${plan})`
+    const { api } = await apply()
+    await expect(api.floorplan('74A')).resolves.toMatchObject({ type: '74A' })
+    await expect(api.floorplan('59A')).resolves.toBeNull()
+    const me = await api.me()
+    // 신청에 다른 타입을 적어도 호수 표의 타입만 열린다.
+    await api.requestUnit({ ...me.unitRequest!, planType: '59A' })
+    await expect(api.floorplan('59A')).resolves.toBeNull()
+    for (const approval of ['rejected', 'suspended']) {
+      await sql`update private.members set approval = ${approval} where uid = ${me.uid}`
+      await expect(api.floorplan('74A')).resolves.toBeNull()
+    }
+  })
+
+  it('신청하면서 고른 방향은 승인될 때 적용되고, 이미 확인된 방향은 바꾸지 않는다', async () => {
+    const admin = world.as('admin')
+    for (const [address, expected] of [[world.ids.guessedUnit, false], [{ dong: 101, ho: 1204 }, true]] as const) {
+      const { api } = await apply(address)
+      const { uid, unitRequest } = await api.me()
+      await api.requestUnit({ ...unitRequest!, mirrored: false })
+      await approve(admin, uid)
+      expect((await api.me()).unit).toMatchObject({ ...address, mirrored: expected, isOrientationChecked: true })
+    }
   })
 
   it('신청하지 않은 익명 세션은 가장 낮은 단계의 기능도 쓰지 못하고 회원도 되지 않는다', async () => {

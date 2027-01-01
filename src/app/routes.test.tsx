@@ -559,6 +559,43 @@ describe('승인된 뒤 도면 방향 고르기', () => {
   })
 })
 
+describe('승인 대기 화면의 도면 방향', () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  beforeEach(() => localStorage.clear())
+
+  it('빠른 가입에서 모르겠다고 한 뒤에도 동·호수를 다시 적지 않고 방향만 고른다', async () => {
+    const db = createDemoDb()
+    const member = db.members.find((m) => m.uid === demoUids.pending)!
+    Object.assign(member, { email: null, quickCode: '4821', unitRequest: { dong: 101, ho: 1301, planType: '74A', mirrored: null } })
+    open(paths.pending, demoUids.pending, db)
+    await screen.findByText('우리 집과 같은 도면은 어느 쪽인가요?')
+    press('잘 모르겠어요. 관리자에게 맡길게요')
+    await screen.findByRole('heading', { name: '4821' })
+    press('도면 방향 고르기')
+    fireEvent.click(await screen.findByLabelText('좌우 반전'))
+    press('이 도면으로 바꾸기')
+    expect(await screen.findByText('74A · 좌우 반전')).toBeTruthy()
+    expect(member.unitRequest).toEqual({ dong: 101, ho: 1301, planType: '74A', mirrored: true })
+    press('도면 방향 고치기')
+    press('바꾸지 않기')
+    expect(screen.getByRole('button', { name: '동·호수 고치기' })).toBeTruthy()
+  })
+
+  it('빠른 가입에서 타입이 다른 호수로 고치면 신청한 뒤에 그 집 도면을 묻는다', async () => {
+    const db = createDemoDb()
+    const member = db.members.find((m) => m.uid === demoUids.pending)!
+    Object.assign(member, { email: null, quickCode: '4821', unitRequest: { dong: 104, ho: 502, planType: '59A', mirrored: null } })
+    open(paths.pending, demoUids.pending, db)
+    fireEvent.click(await screen.findByRole('button', { name: '동·호수 고치기' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: /^동/ }), { target: { value: '101' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^호/ }), { target: { value: '1301' } })
+    press('다음')
+    fireEvent.click(await screen.findByRole('button', { name: '네, 74A가 맞아요' }))
+    fireEvent.click(await screen.findByRole('button', { name: '신청하기' }))
+    await screen.findByText('우리 집과 같은 도면은 어느 쪽인가요?')
+  })
+})
+
 describe('빠른 가입', () => {
   const type = (name: string | RegExp, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
@@ -577,8 +614,13 @@ describe('빠른 가입', () => {
     expect(db.members.some((m) => m.name === '바다맘')).toBe(false)
     type(/간편번호/, '730518')
     press('신청하기')
-    await title('관리자 승인을 기다리는 중입니다')
+    await screen.findByText('우리 집과 같은 도면은 어느 쪽인가요?')
     const member = db.members.find((m) => m.name === '바다맘')!
+    for (const name of ['기본 방향', '좌우 반전']) expect((screen.getByLabelText(name) as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByLabelText('좌우 반전'))
+    press('이 도면으로 신청')
+    await title('관리자 승인을 기다리는 중입니다')
+    expect(member.unitRequest).toMatchObject({ mirrored: true })
     expect(await screen.findByRole('heading', { name: member.quickCode! })).toBeTruthy()
     expect(document.body.textContent).toContain('간편번호 6자리와 동·호수는 카페에 쓰지 마세요')
     expect(document.body.textContent).not.toContain('730518')
