@@ -12,7 +12,9 @@ export const input = (extra: object = {}): DefectInput => ({
   space: '거실',
   placeDetail: '',
   part: '벽',
+  partDetail: '',
   symptom: '긁힘',
+  symptomDetail: '',
   trade: '',
   note: '시험',
   foundOn: '2026-01-01',
@@ -177,6 +179,29 @@ export function describeDefectContract(name: string, createWorld: () => DefectWo
         expect({ note, version }).toEqual({ note: '고침', version: 2 })
         expect(updatedOn > createdOn).toBe(true)
       })
+      it("'기타'에 직접 적은 말은 따로 저장되고, 다른 것을 고르면 버려진다", async () => {
+        const other = { part: '기타', partDetail: ' 빨래 건조대 ', symptom: '기타', symptomDetail: "커버 ' 누락", note: '' }
+        const saved = { ...other, partDetail: '빨래 건조대' }
+        for (const [create, extra] of [[a.createDefect, {}], [a.createType, {}], [a.createCommon, { space: '기타', placeDetail: '정문 옆' }]] as const) {
+          const id = await create(input({ ...other, ...extra }))
+          await expect(a.getDefect(id)).resolves.toMatchObject({ ...saved, ...extra })
+          await a.updateDefect(id, input({ ...extra, part: '벽', partDetail: '남은 말', symptomDetail: '남은 말' }))
+          await expect(a.getDefect(id)).resolves.toMatchObject({ part: '벽', partDetail: '', symptom: '긁힘', symptomDetail: '' })
+          await a.updateDefect(id, input({ ...other, ...extra }))
+          await expect(a.getDefect(id)).resolves.toMatchObject(saved)
+        }
+        for (const words of ['건조대 누락', '기타']) {
+          await expect(boss.adminDefectPage({ words }, 1)).resolves.toMatchObject({ total: 1 })
+          await expect(admin.adminCommonPage({ words }, 1)).resolves.toMatchObject({ total: 2 })
+        }
+      })
+      it("직접 적는 칸이 생기기 전처럼 설명만 적은 '기타'도 받는다", async () => {
+        const id = await a.createDefect(input({ symptom: '기타', symptomDetail: undefined, partDetail: undefined, note: '소리가 남' }))
+        const made = await a.getDefect(id)
+        expect(made).toMatchObject({ symptom: '기타', symptomDetail: '', partDetail: '' })
+        await a.updateDefect(id, { ...input(made), pin: { x: 0.5, y: 0.5 } })
+        await expect(a.getDefect(id)).resolves.toMatchObject({ symptom: '기타', note: '소리가 남', pin: { x: 0.5, y: 0.5 } })
+      })
       it('완료하면 완료일이 생기고, 되돌리면 비워진다', async () => {
         const { id } = await a.getDefect(world.ids.defectA)
         await a.setDefectStatus(id, 'done')
@@ -208,7 +233,12 @@ export function describeDefectContract(name: string, createWorld: () => DefectWo
         ['없는 증상', { symptom: 'x' }],
         ['글자가 아닌 설명', { note: { a: 1 } }],
         ['너무 긴 설명', { note: '가'.repeat(1001) }],
-        ['설명 없는 기타', { symptom: '기타', note: '  ' }],
+        ['아무것도 적지 않은 증상 기타', { symptom: '기타', symptomDetail: '  ', note: '  ' }],
+        ['어디인지 적지 않은 부위 기타', { part: '기타', partDetail: '  ' }],
+        ['칸을 빼고 보낸 부위 기타', { part: '기타', partDetail: undefined }],
+        ['너무 길게 적은 부위', { part: '기타', partDetail: '가'.repeat(31) }],
+        ['너무 길게 적은 증상', { symptom: '기타', symptomDetail: '가'.repeat(31) }],
+        ['글자가 아닌 직접 입력', { symptom: '기타', symptomDetail: null }],
         ['미래의 발견일', { foundOn: '2999-01-01' }],
         ['없는 날짜', { foundOn: '2026-02-30' }],
         ['글자가 붙은 날짜', { foundOn: "2026-02-01'--" }],

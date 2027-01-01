@@ -20,8 +20,8 @@ const texts: Record<Scope, { title: string; editTitle: string; back: { label: st
   type: { title: '우리 타입에 올리기', editTitle: '타입 글 수정', back: { label: '우리 타입 하자', href: paths.commonType } },
 }
 
-const inputOf = ({ space, placeDetail, part, symptom, trade, note, foundOn, pin, photos }: DefectInput): DefectInput => ({
-  space, placeDetail, part, symptom, trade, note, foundOn, pin, photos,
+const inputOf = ({ space, placeDetail, part, partDetail, symptom, symptomDetail, trade, note, foundOn, pin, photos }: DefectInput): DefectInput => ({
+  space, placeDetail, part, partDetail, symptom, symptomDetail, trade, note, foundOn, pin, photos,
 })
 
 /** scope가 null이면 시설과 타입 중 무엇을 올릴지 폼에서 고른다. */

@@ -6,7 +6,7 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
-import { photoKindLabel, shortDate, statusLabel, unitName } from '../../domain/format'
+import { partName, photoKindLabel, shortDate, statusLabel, symptomName, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
 
@@ -187,8 +187,8 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
                 <td style={cell}>{d.no}</td>
                 {showUnit && <td style={{ ...cell, whiteSpace: 'nowrap' }}>{nameOf(d)}</td>}
                 <td style={cell}>{placeOf(d)}</td>
-                <td style={cell}>{d.part}</td>
-                <td style={cell}>{d.symptom}</td>
+                <td style={cell}>{partName(d)}</td>
+                <td style={cell}>{symptomName(d)}</td>
                 <td style={cell}>{d.trade || '모름'}</td>
                 <td style={cell}>{d.note.length > 40 ? `${d.note.slice(0, 40)}…` : d.note}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>{statusLabel[d.status]}</td>
@@ -218,7 +218,7 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
         </Text>
         <StackItem size="fill">
           <Text size="sm" maxLines={1} hasTruncateTooltip={false}>
-            {placeOf(d)} · {d.part} · {d.symptom}
+            {placeOf(d)} · {partName(d)} · {symptomName(d)}
           </Text>
         </StackItem>
         <StatusLabel status={d.status} />

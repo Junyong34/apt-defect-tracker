@@ -19,7 +19,7 @@ import { StatusMark } from '../../components/StatusMark'
 import { Page, PageHeading, QueryView } from '../../components/Page'
 import { PhotoInput } from '../../components/PhotoInput'
 import { useAction } from '../../components/useAction'
-import { defectTitle, statusLabel } from '../../domain/format'
+import { defectTitle, partName, statusLabel } from '../../domain/format'
 import type { DefectView, PhotoRef, Scope, Status } from '../../domain/types'
 import { MAX_PHOTOS } from '../../domain/validate'
 import { NotFoundPage } from '../NotFoundPage'
@@ -92,7 +92,7 @@ function SameTypeSection({ defect }: { defect: DefectView }) {
         <DefectList defects={matches} hrefOf={(d) => paths.commonDefect(d.id)} emptyTitle="" />
       ) : (
         <Text color="secondary">
-          {defect.space} {defect.part}에 대한 이웃 글이 아직 없습니다.
+          {defect.space} {partName(defect)}에 대한 이웃 글이 아직 없습니다.
         </Text>
       )}
       <HStack>
