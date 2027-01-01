@@ -1,7 +1,7 @@
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
@@ -9,7 +9,7 @@ import { StatusLegend } from '../../components/StatusLegend'
 import { photoKindLabel, shortDate, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
-import { CELL_PADDING, columnsOf, nameOf, paginateRows, placeOf, ROW_FONT_SIZE, ROW_LINE_HEIGHT } from './defectRows'
+import { CELL_PADDING, COLUMN, datesOf, FONT, LINE, nameOf, noteOf, paginateRows, placeOf, titleOf, tradeOf } from './defectRows'
 
 const SITE_NAME = '루시안트'
 const CARDS_PER_PAGE = 6
@@ -20,7 +20,7 @@ const SHEET_HEIGHT = 1122
 const COVER_PLAN_MAX_HEIGHT = 520
 
 const line = '1px solid var(--color-border-emphasized)'
-const cell: CSSProperties = { padding: CELL_PADDING, fontWeight: 400, borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
+const cell: CSSProperties = { padding: 4, fontWeight: 400, borderBlockEnd: line, textAlign: 'start', verticalAlign: 'top' }
 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
@@ -162,32 +162,26 @@ function Cover({ title, defects, unit, plan }: { title: string; defects: DefectV
 }
 
 function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: boolean }) {
-  const columns = columnsOf(showUnit)
-  const stack = (texts: string[]) =>
-    texts.map((text, i) => (
-      <Fragment key={i}>
-        {i > 0 && <br />}
-        {text}
-      </Fragment>
-    ))
+  const box: CSSProperties = { ...cell, padding: `${CELL_PADDING.block}px ${CELL_PADDING.inline}px` }
+  const title: CSSProperties = { fontSize: FONT.title, lineHeight: `${LINE.title}px` }
+  const note: CSSProperties = { fontSize: FONT.note, lineHeight: `${LINE.note}px` }
+  const meta: CSSProperties = { fontSize: FONT.meta, lineHeight: `${LINE.meta}px`, color: 'var(--color-text-secondary)' }
+  const heads: [string, number][] = [
+    ['번호', COLUMN.no],
+    [showUnit ? '공간 · 동·호수' : '공간', COLUMN.space],
+    ['하자 내용', COLUMN.defect],
+    ['상태', COLUMN.status],
+    ['날짜', COLUMN.dates],
+  ]
   return (
     <VStack gap={3}>
       <Heading level={2}>하자 목록</Heading>
-      <table
-        style={{
-          borderCollapse: 'collapse',
-          tableLayout: 'fixed',
-          width: '100%',
-          fontSize: ROW_FONT_SIZE,
-          lineHeight: `${ROW_LINE_HEIGHT}px`,
-          borderBlockStart: '2px solid var(--color-text-primary)',
-        }}
-      >
+      <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: '100%', borderBlockStart: '2px solid var(--color-text-primary)' }}>
         <thead>
           <tr>
-            {columns.map(({ heads, width }) => (
-              <th key={heads[0]} style={{ ...cell, width }}>
-                {stack(heads)}
+            {heads.map(([head, width], i) => (
+              <th key={head} style={{ ...box, ...meta, width, whiteSpace: 'nowrap', textAlign: i === 0 ? 'center' : 'start' }}>
+                {head}
               </th>
             ))}
           </tr>
@@ -195,11 +189,27 @@ function DefectRows({ defects, showUnit }: { defects: DefectView[]; showUnit: bo
         <tbody>
           {defects.map((d) => (
             <tr key={d.id}>
-              {columns.map(({ heads, cells }) => (
-                <td key={heads[0]} style={cell}>
-                  {stack(cells(d))}
-                </td>
-              ))}
+              <td style={{ ...box, ...title, textAlign: 'center', verticalAlign: 'middle' }}>{d.no}</td>
+              <td style={box}>
+                <p style={{ ...title, margin: 0, fontWeight: 600 }}>{placeOf(d)}</p>
+                {showUnit && <p style={{ ...meta, margin: 0, whiteSpace: 'nowrap' }}>{nameOf(d)}</p>}
+              </td>
+              <td style={box}>
+                <p style={{ ...title, margin: 0, fontWeight: 600 }}>
+                  {titleOf(d)} <span style={{ ...meta, fontWeight: 400, marginInlineStart: 4 }}>{tradeOf(d)}</span>
+                </p>
+                <p style={{ ...note, margin: 0 }}>{noteOf(d)}</p>
+              </td>
+              <td style={box}>
+                <StatusLabel status={d.status} />
+              </td>
+              <td style={{ ...box, whiteSpace: 'nowrap' }}>
+                {datesOf(d).map((text) => (
+                  <p key={text} style={{ ...meta, margin: 0 }}>
+                    {text}
+                  </p>
+                ))}
+              </td>
             </tr>
           ))}
         </tbody>
