@@ -128,6 +128,7 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
     },
     requestUnit: (request) => call('request_unit', { request }),
     household: () => call('household'),
+    setDirection: (mirrored) => call('set_direction', { mirrored }),
 
     adminMemberPage: ({ isWaiting = false, state = null, words = '' }: Loose<MemberFilter>, page) => call('admin_member_page', { is_waiting: isWaiting, state, words, page }),
     adminMembers: () => call('admin_members'),

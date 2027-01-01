@@ -9,18 +9,20 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
-import { useAuth, useQuery } from '../../api/context'
+import { useApi, useAuth, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
-import { unitName } from '../../domain/format'
-import { UnitFlow } from '../auth/UnitFlow'
+import { orientationLabel, unitName } from '../../domain/format'
+import { DirectionStep, UnitFlow } from '../auth/UnitFlow'
 
 export function MePage() {
   const { signOut } = useAuth()
   const act = useAction()
+  const api = useApi()
   const query = useQuery('me', async (a) => ({ me: await a.me(), household: await a.household() }))
   const [isChanging, setIsChanging] = useState(false)
+  const [isTurning, setIsTurning] = useState(false)
 
   return (
     <Page
@@ -36,9 +38,33 @@ export function MePage() {
               {!me.quickCode && <MetadataListItem label="이메일">{me.email}</MetadataListItem>}
               <MetadataListItem label="동·호수">{me.unit ? unitName(me.unit) : '없음'}</MetadataListItem>
               <MetadataListItem label="평면 타입">
-                {me.unit?.planType ? `${me.unit.planType}${me.unit.mirrored ? ' (좌우 반전)' : ''}` : '미정'}
+                {me.unit?.planType ? `${me.unit.planType} · ${orientationLabel(me.unit.mirrored)}${me.unit.isOrientationChecked ? '' : ' (추정)'}` : '미정'}
               </MetadataListItem>
             </MetadataList>
+            {me.unit?.planType &&
+              (isTurning ? (
+                <VStack gap={3}>
+                  <Text color="secondary">같은 호수의 가족에게도 함께 바뀝니다. 이미 표시한 하자는 같은 방에 남으니, 바꾼 뒤 위치가 맞는지 도면에서 확인해 주세요.</Text>
+                  <DirectionStep
+                    planType={me.unit.planType}
+                    current={me.unit.isOrientationChecked ? me.unit.mirrored : undefined}
+                    submitLabel="이 도면으로 바꾸기"
+                    unsureLabel={null}
+                    onSubmit={async (mirrored) => {
+                      if (mirrored === null || !(await act(() => api.setDirection(mirrored), '우리 집 도면을 바꿨습니다.'))) return
+                      setIsTurning(false)
+                      query.reload()
+                    }}
+                  />
+                  <HStack>
+                    <Button className="flush-start" label="바꾸지 않기" variant="ghost" onClick={() => setIsTurning(false)} />
+                  </HStack>
+                </VStack>
+              ) : (
+                <HStack>
+                  <Button label="도면 방향 바꾸기" onClick={() => setIsTurning(true)} />
+                </HStack>
+              ))}
             {me.quickCode && <Text color="secondary">다른 기기에서는 로그인 화면에 동·호수, 카페 닉네임, 간편번호를 넣으면 됩니다. 간편번호를 바꾸려면 로그아웃한 뒤 같은 닉네임으로 빠른 가입을 다시 신청해 주세요.</Text>}
             {me.unit && (
               <>

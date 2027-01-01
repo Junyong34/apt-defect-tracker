@@ -13,6 +13,7 @@ import { Outlet, useLocation } from 'react-router'
 import logo from '../assets/luciant.svg'
 import { paths } from '../app/paths'
 import { useCanOpen } from '../auth/useCanOpen'
+import { DirectionGate } from './DirectionGate'
 
 const items = [
   { label: '홈', href: paths.home, icon: House },
@@ -91,7 +92,9 @@ export function ResidentLayout() {
               paddingInlineEnd: `max(${isNarrow ? 'var(--spacing-4)' : 'var(--spacing-6)'}, env(safe-area-inset-right, 0px))`,
             }}
           >
-            <Outlet />
+            <DirectionGate>
+              <Outlet />
+            </DirectionGate>
           </VStack>
         </StackItem>
         {isNarrow && (

@@ -1,6 +1,6 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, ErasePreview, Me, MemberRow, UnitStat } from '../api/types'
-import { contactOf, defectTitle, lineOf, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
+import { contactOf, defectTitle, lineOf, orientationLabel, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
 import { pageOf } from '../domain/page'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
@@ -230,6 +230,18 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
         db.members
           .filter((m) => actor.unitId && m.unitId === actor.unitId && m.approval === 'approved')
           .map((m) => `${m.name} (${m.relation})`),
+    },
+    setDirection: {
+      needs: 'resident',
+      run: async (actor, mirrored) => {
+        if (typeof mirrored !== 'boolean') throw new ApiError('invalid', '도면 방향을 골라 주세요.')
+        const unit = unitOf(actor.unitId)
+        if (!unit) throw new ApiError('forbidden', '연결된 호수가 없습니다.')
+        if (!unit.planType) throw new ApiError('conflict', '평면 타입이 정해진 뒤에 고를 수 있습니다.')
+        if (unit.isOrientationChecked && unit.mirrored === mirrored) return
+        Object.assign(unit, { mirrored, isOrientationChecked: true })
+        log(actor, '도면 방향 선택', `${unitName(unit)} ${orientationLabel(mirrored)}`)
+      },
     },
     requestUnit: {
       needs: 'member',

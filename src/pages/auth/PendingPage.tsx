@@ -9,6 +9,7 @@ import { QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import { orientationLabel, shortDate, unitName } from '../../domain/format'
 import { AuthCard } from './AuthCard'
+import { useDirectionSkip } from './directionSkip'
 import { DirectionStep, UnitFlow } from './UnitFlow'
 
 const titles = {
@@ -17,9 +18,6 @@ const titles = {
   suspended: '이용이 정지된 계정입니다',
   approved: '승인되었습니다',
 }
-
-/** 방향을 관리자에게 맡긴 사람. 다시 로그인할 때마다 묻지 않도록 이 기기에 남긴다. */
-const SKIPPED_KEY = 'direction-skipped'
 
 export function PendingPage() {
   const { signOut } = useAuth()
@@ -31,19 +29,14 @@ export function PendingPage() {
   })
   const api = useApi()
   const [isEditing, setIsEditing] = useState(false)
-  const [skippedUid, setSkippedUid] = useState(() => localStorage.getItem(SKIPPED_KEY))
   const me = query.data?.me
-  const skip = () => {
-    if (!me) return
-    localStorage.setItem(SKIPPED_KEY, me.uid)
-    setSkippedUid(me.uid)
-  }
+  const { isSkipped, skip } = useDirectionSkip(me?.uid)
   const approval = me?.approval ?? 'pending'
   const isAsking = approval === 'rejected' || (approval === 'pending' && (isEditing || me?.unitRequest === null))
   const request = me?.unitRequest
   // 가입할 때는 도면을 보여주지 않으므로 이메일 인증을 마친 여기서 방향을 묻는다.
   // 신청은 이미 접수됐다. 고를 도면이 없으면 물을 것도 없다.
-  const isPicking = approval === 'pending' && !isAsking && skippedUid !== me?.uid && request?.mirrored === null && query.data?.hasPlan
+  const isPicking = approval === 'pending' && !isAsking && !isSkipped && request?.mirrored === null && query.data?.hasPlan
 
   return (
     <AuthCard title={isPicking || (approval === 'pending' && isAsking) ? '우리 집을 확인해 주세요' : titles[approval]} maxWidth={720}>

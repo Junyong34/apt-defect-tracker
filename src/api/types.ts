@@ -83,6 +83,8 @@ export type Api = {
   /** 가입 신청, 반려 뒤 다시 신청, 호수 변경 신청 */
   requestUnit(request: UnitRequest): Promise<void>
   floorplan(type: PlanType): Promise<Floorplan | null>
+  /** 우리 집 도면의 방향. 같은 호수의 가족에게도 적용된다. */
+  setDirection(mirrored: boolean): Promise<void>
 
   household(): Promise<string[]>
   listDefects(): Promise<DefectView[]>
