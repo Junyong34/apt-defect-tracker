@@ -97,7 +97,7 @@ describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
     // 상세 진입
     const [firstKitchen] = await screen.findAllByRole('link', { name: /주방\/식당/ })
     fireEvent.click(firstKitchen)
-    expect(await screen.findByRole('button', { name: '완료 처리' })).toBeTruthy()
+    expect(await screen.findByRole('group', { name: '처리 상태' })).toBeTruthy()
 
     // 상세의 뒤로 가기 링크가 공간 필터를 그대로 보존한다.
     const backLink = screen.getByRole('link', { name: '우리 집 하자' })

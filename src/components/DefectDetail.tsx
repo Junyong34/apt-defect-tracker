@@ -17,7 +17,7 @@ type Props = {
   showUnit?: boolean
   /** 첫 카드 맨 위의 번호·상태·제목. 없으면 상태를 상세 정보에 적는다. */
   header?: ReactNode
-  /** 상세 정보 아래에 두는 처리 카드 */
+  /** 상세 정보 아래에 두는 카드 */
   actions?: ReactNode
 }
 

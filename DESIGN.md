@@ -74,7 +74,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 ## Elevation & Depth
 
 - **입주민 핵심 3화면(홈·우리 집 하자·우리 집 도면)**은 공통으로 옅은 회색 바탕(`--color-background-body`) 위에 흰 섹션 면(`--color-background-surface`, `--radius-container`)을 올려 필터·목록·도면·현황 영역을 분리한다. 한 면 안의 항목은 가는 구분선으로 나눈다.
-- **하자 상세**도 같은 바탕을 쓰고 요약(번호·상태·제목·사진·내용), 상세 정보, 처리, 도면 위치, 이웃 하자를 각각 [DetailCard](src/components/DetailCard.tsx)로 나눈다. 800px 이상에서는 사진과 도면을 왼쪽, 정보와 처리를 오른쪽에 둔다.
+- **하자 상세**도 같은 바탕을 쓰고 요약(번호·제목·처리 상태·사진·내용), 상세 정보, 도면 위치, 이웃 하자를 각각 [DetailCard](src/components/DetailCard.tsx)로 나눈다. 800px 이상에서는 사진과 도면을 왼쪽, 상세 정보를 오른쪽에 둔다.
 - **도면 영역**은 중첩 카드나 그림자 없이 얇은 외곽선(`--color-border`)으로 이미지 경계만 표시한다.
 - **겹치는 요소**는 더보기 메뉴, 선택 처리 하단 작업 바, 확인 대화상자처럼 본문 위에 뜰 때만 그림자를 쓴다. 도면 위에 작업 버튼을 띄워 핀을 가리지 않는다.
 
@@ -98,7 +98,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | [처리 상태](src/components/StatusFilter.tsx)와 [필터 묶음](src/components/ResidentFilters.tsx) | `SegmentedControl`, `Selector`, `ToggleButton`, 기존 검색창 | 상태는 하나만 선택한다. ‘도면 미표시 {건수}’은 두 화면에서 같은 이름을 쓴다. 누름 상태와 해제 방법을 제공한다. |
 | [결과 도구](src/pages/resident/DefectsPage.tsx) | 정렬은 아이콘이 있는 `Button`, 묶기는 `ToggleButton`, 지운 글은 `Link` | 현재 정렬 기준과 변경 가능성을 함께 보인다. 모바일 더보기 안에서도 ‘공간별 묶기’의 선택 상태와 ‘지운 글 보기’의 건수를 유지한다. |
 | [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
-| [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 강조 버튼은 ‘완료 처리’ 하나다. ‘처리 중으로 바꾸기’는 `soft`, ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. 처리 단계에서는 지금 단계만 상태색을 쓴다. |
+| [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 처리 상태는 제목 바로 아래 한 줄(미처리·처리 중·완료)에서 보고 바꾼다. 지금 상태만 상태색을 쓴다. 완료일이 지워지는 변경은 먼저 묻는다. ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. |
 | [위치 작업 영역](src/pages/resident/FloorplanPage.tsx) | 안내는 `Banner`, 확정 동작은 `Grid`와 `Button` | 현재 대상, 남은 수, 다음 동작을 한곳에 둔다. 둘러보기 중 도면 아래의 위치 작업 버튼은 하나만 노출한다(미표시 편집 대상이 있으면 ‘미표시 위치 찍기’, 모두 표시되었으면 ‘위치 찍기’). 위치 미리보기 중 저장 버튼은 한 개만 노출한다. |
 
 **같은 문구가 다른 역할을 할 때**는 문구도 분리한다. ‘도면 미표시 {건수}’은 결과를 거르는 토글, 행의 ‘위치 미표시’는 읽기 전용 정보, ‘미표시 위치 찍기’는 작업을 시작하는 버튼이다. 홈에서 이 작업은 도면으로 이동하므로 버튼 모양의 링크를 쓰고 도면 안에서는 실행 버튼을 쓴다.
