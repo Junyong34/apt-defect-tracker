@@ -1,3 +1,4 @@
+import { partName, symptomName } from '../../domain/format'
 import type { DefectView } from '../../domain/types'
 
 /** 종이에서 12pt, 10.5pt, 9.75pt. 공간과 하자 이름을 먼저 읽고 설명을 읽게 한다. 날짜는 얼마나 밀렸는지 보이도록 점검일만 넣고, 나머지는 사진 카드에 적는다. */
@@ -12,7 +13,7 @@ const NOTE_LENGTH = 40
 
 export const nameOf = (d: DefectView) => (d.unit ? `${d.unit.dong}-${d.unit.ho}` : '공용부')
 export const placeOf = (d: DefectView) => (d.placeDetail ? `${d.space} (${d.placeDetail})` : d.space)
-export const titleOf = (d: DefectView) => `${d.part} ${d.symptom}`
+export const titleOf = (d: DefectView) => `${partName(d)} ${symptomName(d)}`
 export const noteOf = ({ note }: DefectView) => (note.length > NOTE_LENGTH ? `${note.slice(0, NOTE_LENGTH)}…` : note)
 export const tradeOf = (d: DefectView) => `공종 ${d.trade || '모름'}`
 

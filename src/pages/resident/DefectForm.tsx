@@ -26,6 +26,7 @@ import { type Pin } from '../../components/plan'
 import { defectTitle, photoKindLabel, shortDate, todayInSeoul } from '../../domain/format'
 import {
   COMMON_PLACES,
+  OTHER,
   PARTS,
   PART_SYMPTOMS,
   TRADES,
@@ -39,7 +40,7 @@ import {
   type Scope,
   type Symptom,
 } from '../../domain/types'
-import { MAX_NOTE } from '../../domain/validate'
+import { MAX_NOTE, MAX_OTHER } from '../../domain/validate'
 import { TermsButton } from '../../help/TermsButton'
 import { PageLoading } from '../PageLoading'
 
@@ -81,7 +82,9 @@ const emptyDraft = (): Omit<Draft, 'scope'> => ({
   space: '',
   placeDetail: '',
   part: null,
+  partDetail: '',
   symptom: null,
+  symptomDetail: '',
   trade: '',
   note: '',
   foundOn: todayInSeoul(),
@@ -109,6 +112,8 @@ function Choice<T extends string>({ label, description, options, value, onChange
       isGroupLabel
       description={description}
       isRequired={isRequired}
+      // 기본값은 입력칸 하나의 아래에 붙는 모양이라, 여러 줄로 나뉜 버튼에서는 마지막 줄을 덮는다.
+      statusVariant="detached"
       status={error ? { type: 'error', message: error } : undefined}
     >
       <ToggleButtonGroup
@@ -149,15 +154,19 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
   const parts: Part[] = [...new Set<Part>([...PARTS, ...(initial ? [initial.part] : [])])]
   const symptomsOf = (part: Part): Symptom[] => [...new Set([...PART_SYMPTOMS[part], ...(initial?.part === part ? [initial.symptom] : [])])]
 
+  const needsPlace = scope === 'common' && draft.space === OTHER
+
   const errors: Record<StepKey, Record<string, string>> = {
     where: {
       scope: scope ? '' : '어디에 있는 하자인지 골라 주세요.',
       space: draft.space ? '' : !isUnit ? '장소를 골라 주세요.' : hasRooms ? '도면을 누르거나 목록에서 공간을 골라 주세요.' : '공간을 골라 주세요.',
+      placeDetail: needsPlace && !draft.placeDetail.trim() ? "'기타'를 골랐으면 어디인지 적어 주세요." : '',
     },
     what: {
       part: draft.part ? '' : '부위를 골라 주세요.',
       symptom: draft.symptom ? '' : '증상을 골라 주세요.',
-      note: draft.symptom === '기타' && !draft.note.trim() ? "'기타'를 골랐으면 어떤 하자인지 적어 주세요." : '',
+      partDetail: draft.part === OTHER && !draft.partDetail.trim() ? '어느 부위인지 적어 주세요.' : '',
+      symptomDetail: draft.symptom === OTHER && !draft.symptomDetail.trim() ? '어떤 증상인지 적어 주세요.' : '',
       foundOn: draft.foundOn ? '' : '점검일을 골라 주세요.',
     },
     photos: {},
@@ -336,10 +345,12 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
               />
               <TextInput
                 label="자세한 위치"
+                isRequired={needsPlace}
                 size="lg"
                 placeholder="예: 101동 3층 계단참"
                 value={draft.placeDetail}
                 onChange={(placeDetail) => update({ placeDetail: placeDetail.slice(0, 60) })}
+                status={errorOf('where', 'placeDetail') ? { type: 'error', message: errorOf('where', 'placeDetail') } : undefined}
               />
             </>
           ))}
@@ -366,6 +377,17 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
             }
             error={errorOf('what', 'part')}
           />
+          {draft.part === OTHER && (
+            <TextInput
+              label="부위 직접 입력"
+              isRequired
+              size="lg"
+              placeholder="예: 빨래 건조대"
+              value={draft.partDetail}
+              onChange={(partDetail) => update({ partDetail: partDetail.slice(0, MAX_OTHER) })}
+              status={errorOf('what', 'partDetail') ? { type: 'error', message: errorOf('what', 'partDetail') } : undefined}
+            />
+          )}
           {draft.part ? (
             <Choice
               label="증상"
@@ -378,6 +400,17 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
           ) : (
             <Text color="secondary">부위를 고르면 증상이 나옵니다.</Text>
           )}
+          {draft.part && draft.symptom === OTHER && (
+            <TextInput
+              label="증상 직접 입력"
+              isRequired
+              size="lg"
+              placeholder="예: 커버 누락"
+              value={draft.symptomDetail}
+              onChange={(symptomDetail) => update({ symptomDetail: symptomDetail.slice(0, MAX_OTHER) })}
+              status={errorOf('what', 'symptomDetail') ? { type: 'error', message: errorOf('what', 'symptomDetail') } : undefined}
+            />
+          )}
           {draft.part && (
             <Choice
               label="공종"
@@ -389,12 +422,10 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
           )}
           <TextArea
             label="설명"
-            isRequired={draft.symptom === '기타'}
             placeholder="예: 창가 쪽 벽지 이음매가 손바닥만큼 떠 있음"
             rows={3}
             value={draft.note}
             onChange={(note) => update({ note: note.slice(0, MAX_NOTE) })}
-            status={errorOf('what', 'note') ? { type: 'error', message: errorOf('what', 'note') } : undefined}
           />
           <DateInput
             label="점검일"
@@ -462,7 +493,7 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
       {current === 'check' && draft.part && draft.symptom && (
         <VStack gap={4}>
           <VStack gap={1}>
-            <Heading level={2}>{defectTitle({ space: draft.space, part: draft.part, symptom: draft.symptom })}</Heading>
+            <Heading level={2}>{defectTitle({ ...draft, part: draft.part, symptom: draft.symptom })}</Heading>
             {scope !== 'unit' && (
               <Text color="secondary">
                 관리자가 승인하면 {scope === 'type' ? '같은 타입 입주민' : '모든 입주민'}에게 공개됩니다. 작성자는 '입주민'으로만 보입니다.

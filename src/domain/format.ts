@@ -1,3 +1,4 @@
+import { OTHER } from './types'
 import type { Approval, DefectInput, Member, PhotoKind, Review, Role, Status, UnitLabel } from './types'
 
 export const statusLabel: Record<Status, string> = { open: '미처리', doing: '처리 중', done: '완료' }
@@ -19,7 +20,10 @@ export const unitName = (unit: UnitLabel) => `${unit.dong}동 ${unit.ho}호`
 /** 1203호와 1103호처럼 위아래로 이어진 호수는 평면이 같다. */
 export const lineOf = (unit: UnitLabel) => unit.ho % 100
 export const orientationLabel = (mirrored: boolean | null) => (mirrored === null ? '방향 모름' : mirrored ? '좌우 반전' : '기본 방향')
-export const defectTitle = (d: Pick<DefectInput, 'space' | 'part' | 'symptom'>) => `${d.space} ${d.part} ${d.symptom}`
+/** '기타'를 골랐으면 직접 적은 말로 보여준다. */
+export const partName = (d: Pick<DefectInput, 'part' | 'partDetail'>) => (d.part === OTHER && d.partDetail) || d.part
+export const symptomName = (d: Pick<DefectInput, 'symptom' | 'symptomDetail'>) => (d.symptom === OTHER && d.symptomDetail) || d.symptom
+export const defectTitle = (d: Pick<DefectInput, 'space' | 'part' | 'partDetail' | 'symptom' | 'symptomDetail'>) => `${d.space} ${partName(d)} ${symptomName(d)}`
 export const shortDate = (iso: string | null) => (iso ? iso.replaceAll('-', '.') : '-')
 
 /** 한국 시간 기준 오늘(YYYY-MM-DD) */

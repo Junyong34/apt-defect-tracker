@@ -2,6 +2,7 @@ import { ApiError } from '../api/ApiError'
 import {
   COMMON_PLACES,
   OLD_PARTS,
+  OTHER,
   PARTS,
   PLAN_TYPES,
   SYMPTOMS,
@@ -23,6 +24,8 @@ export const MAX_WAITING_PHOTOS = 60
 export const MAX_PHOTO_BYTES = 2_000_000
 export const MAX_PLAN_BYTES = 1_000_000
 export const MAX_NOTE = 1000
+/** '기타'를 골랐을 때 직접 적는 부위와 증상. 제목에 들어가므로 짧게 받는다. */
+export const MAX_OTHER = 30
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -39,6 +42,9 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, name: st
   if (!found) throw new ApiError('invalid', `${name}을(를) 선택해 주세요.`)
   return found
 }
+
+/** 아직 새로 고치지 않은 이전 화면은 이 칸을 보내지 않는다. */
+const otherText = (choice: string, raw: unknown, name: string) => (choice === OTHER && raw !== undefined ? text(raw, MAX_OTHER, name) : '')
 
 function point(value: unknown): Point | null {
   if (value === null || value === undefined) return null
@@ -79,12 +85,18 @@ export function parseDefectInput(raw: unknown, scope: Scope, today: string): Def
   const part = oneOf([...PARTS, ...OLD_PARTS], raw.part, '부위')
   const symptom = oneOf(SYMPTOMS, raw.symptom, '증상')
   const note = text(raw.note, MAX_NOTE, '설명')
-  if (symptom === '기타' && !note) throw new ApiError('invalid', "증상이 '기타'이면 설명을 적어 주세요.")
+  const partDetail = otherText(part, raw.partDetail, '직접 적은 부위')
+  const symptomDetail = otherText(symptom, raw.symptomDetail, '직접 적은 증상')
+  if (part === OTHER && !partDetail) throw new ApiError('invalid', "부위가 '기타'이면 어디인지 적어 주세요.")
+  // 직접 적는 칸이 생기기 전의 글은 설명에만 적혀 있다.
+  if (symptom === OTHER && !symptomDetail && !note) throw new ApiError('invalid', "증상이 '기타'이면 어떤 증상인지 적어 주세요.")
   return {
     space: oneOf<string>(scope === 'common' ? COMMON_PLACES : UNIT_SPACES, raw.space, '위치'),
     placeDetail: scope === 'common' ? text(raw.placeDetail, 60, '자세한 위치') : '',
     part,
+    partDetail,
     symptom,
+    symptomDetail,
     trade: raw.trade === '' ? '' : oneOf(TRADES[part], raw.trade, '공종'),
     note,
     foundOn: date(raw.foundOn, today),

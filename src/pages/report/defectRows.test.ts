@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { DefectView } from '../../domain/types'
-import { COLUMN, lineCount, paginateRows, rowHeight, ROWS_HEIGHT } from './defectRows'
+import { COLUMN, lineCount, paginateRows, rowHeight, ROWS_HEIGHT, titleOf } from './defectRows'
 
 const defect = (no: number, over: Partial<DefectView> = {}) =>
   ({
@@ -26,14 +26,18 @@ it.each([true, false])('보통 글은 한 쪽에 17건이 들어간다 (동·호
   expect(paginateRows(defects, showUnit).map((page) => page.length)).toEqual([17, 17])
 })
 
-it.each([
+it.each<[string, Partial<DefectView>]>([
   ['짧은 글', {}],
-  ['긴 위치와 긴 내용', { placeDetail: '가'.repeat(60), note: '나'.repeat(1000) }],
+  ['긴 위치와 긴 내용', { part: '기타', partDetail: '다'.repeat(30), symptom: '기타', symptomDetail: '라'.repeat(30), placeDetail: '가'.repeat(60), note: '나'.repeat(1000) }],
 ])('%s: 쪽마다 높이를 넘지 않고 빠지거나 겹치는 하자가 없다', (_, over) => {
   const defects = many(50, over)
   const pages = paginateRows(defects, true)
   expect(pages.flat()).toEqual(defects)
   for (const page of pages) expect(page.reduce((sum, d) => sum + rowHeight(d, true), 0)).toBeLessThanOrEqual(ROWS_HEIGHT)
+})
+
+it("'기타'는 직접 적은 말로 보여준다", () => {
+  expect(titleOf(defect(1, { part: '기타', partDetail: '빨래 건조대', symptom: '기타', symptomDetail: '커버 누락' }))).toBe('빨래 건조대 커버 누락')
 })
 
 it('하자가 없으면 목록 쪽도 없다', () => {

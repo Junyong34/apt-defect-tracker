@@ -327,8 +327,8 @@ describe('하자 글', () => {
   it('내려보내는 항목은 정해진 것뿐이고, 글쓴이 계정과 이웃 호수는 원본 응답에도 없다', async () => {
     await world.as('residentA').markSame(world.ids.typeByB, true)
     const allowed = [
-      'canDelete', 'canEdit', 'canMarkSame', 'canSetStatus', 'createdOn', 'deletedOn', 'doneOn', 'foundOn', 'households', 'id', 'isMarkedSame', 'isMine', 'no', 'note', 'part',
-      'photos', 'pin', 'placeDetail', 'planType', 'review', 'reviewReason', 'scope', 'space', 'status', 'symptom', 'trade', 'unit', 'updatedOn', 'version',
+      'canDelete', 'canEdit', 'canMarkSame', 'canSetStatus', 'createdOn', 'deletedOn', 'doneOn', 'foundOn', 'households', 'id', 'isMarkedSame', 'isMine', 'no', 'note', 'part', 'partDetail',
+      'photos', 'pin', 'placeDetail', 'planType', 'review', 'reviewReason', 'scope', 'space', 'status', 'symptom', 'symptomDetail', 'trade', 'unit', 'updatedOn', 'version',
     ]
     for (const [who, target] of [['residentB', world.ids.commonApproved], ['residentA', world.ids.typeByB], ['admin', world.ids.commonPending]] as const) {
       const { status, text } = await post('rpc/get_defect', world.token(who), { target })
@@ -380,7 +380,7 @@ describe('하자 글', () => {
   })
   it('고를 수 있는 공간, 부위, 증상, 공종이 화면과 DB에서 같다', async () => {
     const accepts = async (scope: string, extra: object) =>
-      sql`select private.parse_defect(${sql.json(input({ note: 'x', ...extra }) as never)}, ${scope})`.then(() => true, () => false)
+      sql`select private.parse_defect(${sql.json(input({ note: 'x', partDetail: 'x', ...extra }) as never)}, ${scope})`.then(() => true, () => false)
     const trades = [...new Set(Object.values(TRADES).flat())]
     for (const part of [...PARTS, ...OLD_PARTS]) for (const trade of trades) expect([part, trade, await accepts('unit', { part, trade })]).toEqual([part, trade, TRADES[part].includes(trade)])
     for (const symptom of SYMPTOMS) expect(await accepts('unit', { symptom })).toBe(true)

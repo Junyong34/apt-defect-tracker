@@ -1,4 +1,4 @@
-import { isStatus } from '../../domain/format'
+import { defectTitle, isStatus } from '../../domain/format'
 import type { DefectInput, DefectView, Status } from '../../domain/types'
 import type { StatusFilterValue } from '../../components/StatusFilter'
 
@@ -47,7 +47,7 @@ export function filterAndSortDefects(defects: readonly DefectView[], filters: Re
     if (filters.space && defect.space !== filters.space) return false
     if (filters.unplacedOnly && defect.pin !== null) return false
     if (query) {
-      const haystack = `${defect.no} ${defect.no}번 ${defect.space} ${defect.part} ${defect.symptom} ${defect.trade} ${defect.note} ${defect.placeDetail}`.toLowerCase()
+      const haystack = `${defect.no} ${defect.no}번 ${defectTitle(defect)} ${defect.part} ${defect.symptom} ${defect.trade} ${defect.note} ${defect.placeDetail}`.toLowerCase()
       if (!haystack.includes(query) && String(defect.no) !== numericQuery) return false
     }
     return true
@@ -93,7 +93,9 @@ export function toDefectInput(defect: DefectView, changes: Partial<DefectInput> 
     space: defect.space,
     placeDetail: defect.placeDetail,
     part: defect.part,
+    partDetail: defect.partDetail,
     symptom: defect.symptom,
+    symptomDetail: defect.symptomDetail,
     trade: defect.trade,
     note: defect.note,
     foundOn: defect.foundOn,

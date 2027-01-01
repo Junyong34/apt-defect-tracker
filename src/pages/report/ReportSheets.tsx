@@ -6,7 +6,7 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel } from '../../components/labels'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
-import { photoKindLabel, shortDate, statusLabel, unitName } from '../../domain/format'
+import { partName, photoKindLabel, shortDate, statusLabel, symptomName, unitName } from '../../domain/format'
 import type { DefectView, Floorplan, Status, Unit } from '../../domain/types'
 import { pinsOf } from '../resident/pinsOf'
 import { CELL_PADDING, COLUMN, FONT, LINE, nameOf, noteOf, paginateRows, placeOf, titleOf, tradeOf } from './defectRows'
@@ -225,7 +225,7 @@ function DefectCard({ defect: d, plan, showUnit }: { defect: DefectView; plan: F
         </Text>
         <StackItem size="fill">
           <Text size="sm" maxLines={1} hasTruncateTooltip={false}>
-            {placeOf(d)} · {d.part} · {d.symptom}
+            {placeOf(d)} · {partName(d)} · {symptomName(d)}
           </Text>
         </StackItem>
         <StatusLabel status={d.status} />
