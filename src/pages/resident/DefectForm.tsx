@@ -22,7 +22,7 @@ import { FloorPlan } from '../../components/FloorPlan'
 import { Photo } from '../../components/Photo'
 import { PickedPhoto } from '../../components/PickedPhoto'
 import { PhotoInput } from '../../components/PhotoInput'
-import { roomAt } from '../../components/plan'
+import { type Pin } from '../../components/plan'
 import { defectTitle, photoKindLabel, shortDate, todayInSeoul } from '../../domain/format'
 import {
   COMMON_PLACES,
@@ -58,6 +58,8 @@ type Props = {
   mirrored: boolean
   /** 우리 집 평면 타입. 확인되기 전에는 타입 글을 올릴 수 없다. */
   planType?: string | null
+  /** 같은 집에 이미 표시된 다른 하자 핀. 겹침을 피하도록 흐리게 참고 표시한다. */
+  existingPins?: Pin[]
   initial?: DefectInput
   /** 도면 화면에서 선택한 공간으로 바로 등록할 때 미리 채운다. */
   initialSpace?: string
@@ -124,7 +126,7 @@ function Choice<T extends string>({ label, description, options, value, onChange
   )
 }
 
-export function DefectForm({ scope: initialScope, canPickScope = false, plan, mirrored, planType, initial, initialSpace = '', initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
+export function DefectForm({ scope: initialScope, canPickScope = false, plan, mirrored, planType, existingPins = [], initial, initialSpace = '', initialPhotos = [], isPhotoFirst = false, submitLabel, onSubmit }: Props) {
   // 단계는 방문 기록에 남겨 휴대폰 뒤로 가기가 이전 단계로 가게 한다.
   const funnel = useFunnel<FunnelSteps>({ id: 'defect', initial: { step: 'where', context: {} }, disableCleanup: true })
   const step = Math.max(0, stepKeys.indexOf(funnel.step))
@@ -179,10 +181,7 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
 
   const pickOnPlan = (point: Point) => {
     if (!plan) return
-    // 방 위치가 없는 도면에서는 위치만 찍고 공간은 목록에서 고른다.
-    if (!hasRooms) return update({ pin: point })
-    const space = roomAt(plan, point)
-    if (space) update({ space, pin: point })
+    update({ pin: point })
   }
 
   const photoOf = (kind: PhotoKind) => draft.photos.find((photo) => photo.kind === kind)
@@ -277,22 +276,35 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
           {scope && isUnit && plan && (
             <VStack gap={2}>
               <Text color="secondary">
-                {draft.pin ? '표시를 옮기려면 다른 곳을 누르세요.' : `도면에서 하자가 있는 곳을 누르세요. ${hasRooms ? '공간은 자동으로 선택됩니다.' : '공간은 아래 목록에서 골라 주세요.'}`}
+                {hasRooms && !draft.space
+                  ? '1단계: 먼저 도면이나 아래 목록에서 방을 고르세요. 고른 방이 확대됩니다.'
+                  : draft.pin
+                    ? '표시한 핀을 끌거나 다른 곳을 눌러 위치를 미세 조정할 수 있습니다.'
+                    : hasRooms
+                      ? `2단계: 확대된 ${draft.space} 안에서 하자가 있는 곳을 눌러 표시하세요.`
+                      : '도면을 확대해 하자가 있는 곳을 눌러 표시하세요. 공간은 아래 목록에서 골라 주세요.'}
               </Text>
               <Card padding={0}>
                 <FloorPlan
                   plan={plan}
                   mirrored={mirrored}
-                  label="하자 위치를 고르는 도면"
+                  label={hasRooms && !draft.space ? '방을 고르는 도면' : '하자 위치를 고르는 도면'}
                   selectedRoom={draft.space}
                   isZoomed={hasRooms && draft.space !== ''}
-                  onPick={pickOnPlan}
-                  pins={draft.pin ? [{ id: 'new', no: 0, status: 'open', at: draft.pin, label: '새 하자' }] : []}
+                  referencePins={existingPins}
+                  draftPin={draft.pin}
+                  draftPinLabel={draft.space ? `${draft.space} 하자 위치` : '새 하자 위치'}
+                  onRoomClick={hasRooms && !draft.space ? (roomName) => update({ space: roomName, pin: null }) : undefined}
+                  onPick={!hasRooms || draft.space !== '' ? pickOnPlan : undefined}
+                  hasZoomControls
                 />
               </Card>
-              {hasRooms && draft.space && (
-                <HStack>
-                  <Button label="전체 도면 보기" size="sm" onClick={() => update({ space: '', pin: null })} />
+              {(draft.pin || (hasRooms && draft.space)) && (
+                <HStack gap={2} wrap="wrap">
+                  {draft.pin && <Button label="표시 지우기" size="sm" variant="secondary" onClick={() => update({ pin: null })} />}
+                  {hasRooms && draft.space && (
+                    <Button label="다른 방 고르기" size="sm" variant="ghost" onClick={() => update({ space: '', pin: null })} />
+                  )}
                 </HStack>
               )}
             </VStack>
@@ -306,7 +318,10 @@ export function DefectForm({ scope: initialScope, canPickScope = false, plan, mi
               placeholder="목록에서 고르기"
               options={spaces}
               value={draft.space || undefined}
-              onChange={(space) => update({ space: space ?? '', ...(hasRooms && { pin: null }) })}
+              onChange={(space) => {
+                const next = space ?? ''
+                update({ space: next, ...(hasRooms && next !== draft.space && { pin: null }) })
+              }}
               status={errorOf('where', 'space') ? { type: 'error', message: errorOf('where', 'space') } : undefined}
             />
           ) : (

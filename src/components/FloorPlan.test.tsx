@@ -88,4 +88,53 @@ describe('FloorPlan 겹침 핀 선택', () => {
     fireEvent.keyDown(living, { key: 'Enter' })
     expect(onRoomClick).toHaveBeenCalledWith('거실')
   })
+
+  it('overlapMode=cluster에서는 겹친 핀을 건수 배지로 묶고, 이 위치 확대로 풀어서 볼 수 있다', () => {
+    observedWidth = 288
+    const onPinClick = vi.fn()
+    render(<FloorPlan plan={plan} mirrored={false} pins={pins} overlapMode="cluster" hasZoomControls onPinClick={onPinClick} label="우리 집 도면" />)
+
+    // 1번은 단독 핀, 3·5번은 2건 클러스터 배지로 표시된다.
+    expect(screen.getByRole('button', { name: '1번 현관 벽 긁힘, 미처리' })).toBeTruthy()
+    const cluster = screen.getByRole('button', { name: '가까운 하자 2건 (3번, 5번)' })
+    fireEvent.click(cluster)
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('3번 거실 벽 들뜸')).toBeTruthy()
+    expect(within(dialog).getByText('5번 침실1 창 작동 불량')).toBeTruthy()
+
+    // 이 위치 확대해서 보기를 누르면 확대되어 3번과 5번이 개별 핀으로 풀린다.
+    fireEvent.click(within(dialog).getByRole('button', { name: '이 위치 확대해서 보기' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(/확대 225%/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '3번 거실 벽 들뜸, 미처리' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '5번 침실1 창 작동 불량, 처리 중' })).toBeTruthy()
+
+    // 원래 크기로 되돌리면 다시 묶인다.
+    fireEvent.click(screen.getByRole('button', { name: '원래 크기' }))
+    expect(screen.getByRole('button', { name: '가까운 하자 2건 (3번, 5번)' })).toBeTruthy()
+  })
+
+  it('overlapMode=spread에서는 겹친 핀을 분산 배치하고 원래 위치로 지시선을 그린다', () => {
+    observedWidth = 288
+    const { container } = render(<FloorPlan plan={plan} mirrored={false} pins={pins} overlapMode="spread" label="인쇄 도면" />)
+    expect(container.querySelectorAll('line').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('임시 핀은 방향키로 미세 조정할 수 있고, 좌우 반전에서도 화면 방향대로 움직인다', () => {
+    const onPick = vi.fn()
+    render(<FloorPlan plan={plan} mirrored={false} draftPin={{ x: 0.5, y: 0.5 }} onPick={onPick} label="위치 고르기" />)
+
+    const pin = screen.getByRole('button', { name: /선택한 하자 위치/ })
+    fireEvent.keyDown(pin, { key: 'ArrowRight' })
+    expect(onPick).toHaveBeenLastCalledWith({ x: 0.51, y: 0.5 })
+    fireEvent.keyDown(pin, { key: 'ArrowDown', shiftKey: true })
+    expect(onPick).toHaveBeenLastCalledWith({ x: 0.5, y: 0.53 })
+
+    cleanup()
+    onPick.mockClear()
+    render(<FloorPlan plan={plan} mirrored draftPin={{ x: 0.5, y: 0.5 }} onPick={onPick} label="반전 위치 고르기" />)
+    fireEvent.keyDown(screen.getByRole('button', { name: /선택한 하자 위치/ }), { key: 'ArrowRight' })
+    expect(onPick).toHaveBeenLastCalledWith({ x: 0.49, y: 0.5 })
+  })
 })

@@ -42,6 +42,7 @@ export function FloorplanPage() {
   const [isWholePlan, setIsWholePlan] = useState(false)
   const [isSelectedZoomed, setIsSelectedZoomed] = useState(false)
   const [isSavingPin, setIsSavingPin] = useState(false)
+  const [pending, setPending] = useState<{ targetId: string; point: Point } | null>(null)
   const listContainerRef = useRef<HTMLElement>(null)
   const restoreIdRef = useRef<string | null>(null)
 
@@ -62,11 +63,13 @@ export function FloorplanPage() {
 
   const openDetail = (id: string) => {
     restoreIdRef.current = id
+    setPending(null)
     setSelectedId(id)
   }
 
   const returnToList = () => {
     setIsPlacing(false)
+    setPending(null)
     setIsSelectedZoomed(false)
     setSelectedId(null)
   }
@@ -135,9 +138,18 @@ export function FloorplanPage() {
               restoreIdRef.current = target.id
               setSelectedId(target.id)
             }
+            setPending(null)
             setIsWholePlan(false)
             setIsPlacing(true)
           }
+
+          const stopPlacing = () => {
+            setPending(null)
+            setIsPlacing(false)
+          }
+
+          const pendingPin = isPlacing && activeId && pending?.targetId === activeId ? pending.point : null
+          const floorPins = isPlacing && pendingPin && activeId ? shownPins.filter((pin) => pin.id !== activeId) : shownPins
 
           const skipPlacingTarget = () => {
             if (!activeTarget) return
@@ -145,14 +157,16 @@ export function FloorplanPage() {
             if (pool.length <= 1) return
             const index = pool.findIndex((d) => d.id === activeTarget.id)
             const next = pool[(index + 1) % pool.length]
+            setPending(null)
             setIsWholePlan(false)
             openDetail(next.id)
           }
 
-          const placePinAt = async (point: Point) => {
-            if (!activeTarget || !activeTarget.canEdit || isSavingPin) return
+          const confirmPin = async () => {
+            if (!activeTarget || !activeTarget.canEdit || !pendingPin || isSavingPin) return
             setIsSavingPin(true)
             const target = activeTarget
+            const point = pendingPin
             const remainingUnplaced = unplacedEditable.filter((d) => d.id !== target.id)
             const ok = await act(
               () => api.updateDefect(target.id, toDefectInput(target, { pin: point })),
@@ -160,6 +174,7 @@ export function FloorplanPage() {
             )
             setIsSavingPin(false)
             if (!ok) return
+            setPending(null)
 
             if (remainingUnplaced.length > 0) {
               const currentPos = unplacedEditable.findIndex((d) => d.id === target.id)
@@ -222,7 +237,7 @@ export function FloorplanPage() {
                       isPressed={isPlacing}
                       onPressedChange={(on) => {
                         if (on) startQuickPlace(activeTarget ?? unplacedEditable[0] ?? editableShown[0])
-                        else setIsPlacing(false)
+                        else stopPlacing()
                       }}
                     />
                   )}
@@ -232,18 +247,30 @@ export function FloorplanPage() {
               {isPlacing && activeTarget && (
                 <Banner
                   status="info"
-                  title={`${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 도면에서 눌러 주세요`}
+                  title={
+                    pendingPin
+                      ? `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 확인해 주세요`
+                      : `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 도면에서 눌러 주세요`
+                  }
                   description={
-                    unplacedEditable.length > 0
-                      ? `누르면 바로 저장되고 다음 미표시 하자로 넘어갑니다. (남은 미표시 ${unplacedEditable.length}건)`
-                      : '도면을 누르면 이 하자의 표시 위치가 바뀝니다.'
+                    pendingPin
+                      ? "파란 핀을 끌거나 다른 곳을 눌러 미세 조정한 뒤 '이 위치 저장'을 눌러 확정하세요."
+                      : unplacedEditable.length > 0
+                        ? `도면을 눌러 미리 표시하고, 확인 뒤 저장하면 다음 미표시 하자로 넘어갑니다. (남은 미표시 ${unplacedEditable.length}건)`
+                        : "도면을 눌러 위치를 미리 확인한 뒤 '이 위치 저장'을 눌러 확정하세요."
                   }
                   endContent={
                     <HStack gap={2} wrap="wrap">
-                      {(unplacedEditable.length > 1 || editableShown.length > 1) && (
-                        <Button label="건너뛰기" size="sm" variant="secondary" onClick={skipPlacingTarget} />
+                      {pendingPin && (
+                        <>
+                          <Button label="이 위치 저장" size="sm" variant="primary" isLoading={isSavingPin} onClick={() => void confirmPin()} />
+                          <Button label="다시 찍기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={() => setPending(null)} />
+                        </>
                       )}
-                      <Button label="종료" size="sm" variant="ghost" onClick={() => setIsPlacing(false)} />
+                      {(unplacedEditable.length > 1 || editableShown.length > 1) && (
+                        <Button label="건너뛰기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={skipPlacingTarget} />
+                      )}
+                      <Button label="종료" size="sm" variant="ghost" isDisabled={isSavingPin} onClick={stopPlacing} />
                     </HStack>
                   }
                 />
@@ -295,11 +322,20 @@ export function FloorplanPage() {
                     <FloorPlan
                       plan={plan}
                       mirrored={unit?.mirrored ?? false}
-                      pins={shownPins}
+                      pins={floorPins}
+                      draftPin={pendingPin}
+                      draftPinLabel={activeTarget ? `${activeTarget.no}번 표시할 위치` : '표시할 위치'}
+                      previousPin={isPlacing && pendingPin ? activeTarget?.pin ?? null : null}
                       selectedPinId={activeId}
                       selectedRoom={selectedRoom}
                       isZoomed={isZoomed}
-                      onPick={isPlacing && activeTarget?.canEdit ? (point) => void placePinAt(point) : undefined}
+                      overlapMode={isPlacing ? 'none' : 'cluster'}
+                      hasZoomControls
+                      onPick={
+                        isPlacing && activeTarget?.canEdit
+                          ? (point) => setPending({ targetId: activeTarget.id, point })
+                          : undefined
+                      }
                       onPinClick={isPlacing ? undefined : openDetail}
                       onRoomClick={
                         isPlacing
@@ -312,6 +348,18 @@ export function FloorplanPage() {
                       label={isPlacing ? '하자 위치를 찍는 도면' : '하자 위치가 표시된 도면'}
                     />
                   </Card>
+
+                  {isPlacing && activeTarget?.canEdit && pendingPin && (
+                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                      <Text type="supporting" color="secondary">
+                        파란 핀을 끌어서 위치를 더 정밀하게 맞출 수 있습니다.
+                      </Text>
+                      <HStack gap={2} wrap="wrap">
+                        <Button label="다시 찍기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={() => setPending(null)} />
+                        <Button label="이 위치 저장" size="sm" variant="primary" isLoading={isSavingPin} onClick={() => void confirmPin()} />
+                      </HStack>
+                    </HStack>
+                  )}
 
                   <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
                     {unplacedShown.length > 0 ? (

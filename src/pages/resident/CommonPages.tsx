@@ -73,6 +73,8 @@ export function TypePage() {
                     plan={plan}
                     mirrored={unit?.mirrored ?? false}
                     pins={pinsOf(defects)}
+                    overlapMode="cluster"
+                    hasZoomControls
                     label={`${plan.type} 이웃이 올린 하자 위치`}
                     onPinClick={(id) => navigate(paths.commonDefect(id))}
                   />

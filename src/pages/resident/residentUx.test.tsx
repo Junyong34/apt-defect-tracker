@@ -11,6 +11,20 @@ import { createDemoDb, demoUids, type DemoDb } from '../../demo/fixtures'
 
 vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+vi.stubGlobal(
+  'DOMPoint',
+  class {
+    x: number
+    y: number
+    constructor(x = 0, y = 0) {
+      this.x = x
+      this.y = y
+    }
+    matrixTransform() {
+      return { x: this.x, y: this.y }
+    }
+  },
+)
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -144,5 +158,58 @@ describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
     fireEvent.click(screen.getByRole('button', { name: '종료' }))
     fireEvent.click(screen.getByRole('button', { name: '목록으로' }))
     expect(await screen.findByText(/총 5건/)).toBeTruthy()
+  })
+
+  it('도면: 위치 찍기에서 누르면 즉시 저장되지 않고 미리보기 확인 후 저장해야 반영된다', async () => {
+    const db = dbWithUnplacedMany(2)
+    open(`${paths.floorplan}?pin=unplaced&place=1`, db)
+
+    expect(await screen.findByText(/1\. 거실 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
+    const svg = screen.getByRole('group', { name: '하자 위치를 찍는 도면' }) as unknown as SVGSVGElement
+    svg.getScreenCTM = () => ({ inverse: () => ({}) }) as unknown as DOMMatrix
+
+    // 첫 클릭은 미리보기만 표시하고 DB에 즉시 저장하지 않는다.
+    fireEvent.click(svg, { clientX: 500, clientY: 250 })
+    expect(await screen.findByText(/1\. 거실 .* 위치를 확인해 주세요/)).toBeTruthy()
+    expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toBeNull()
+
+    // 다시 찍기를 누르면 미리보기만 취소된다.
+    fireEvent.click(screen.getAllByRole('button', { name: '다시 찍기' })[0])
+    expect(await screen.findByText(/1\. 거실 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
+
+    // 다시 찍고 이 위치 저장을 눌러야 DB에 저장되고 2번 하자로 넘어간다.
+    fireEvent.click(svg, { clientX: 520, clientY: 260 })
+    expect(await screen.findByText(/1\. 거실 .* 위치를 확인해 주세요/)).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: '이 위치 저장' })[0])
+
+    await waitFor(() => expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toEqual({ x: 520 / 800, y: 260 / 500 }))
+    expect(await screen.findByText(/2\. 주방\/식당 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
+  })
+
+  it('하자 등록: 방을 먼저 선택해 확대한 뒤 위치를 표시하고, 표시 지우기와 다른 방 고르기가 분리된다', async () => {
+    open(paths.defectNew)
+    expect(await screen.findByText(/1단계: 먼저 도면이나 아래 목록에서 방을 고르세요/)).toBeTruthy()
+
+    // 1단계에서 도면의 방(거실)을 누르면 핀은 찍히지 않고 거실만 확대된다.
+    const roomPickerSvg = screen.getByRole('group', { name: '방을 고르는 도면' })
+    const livingText = within(roomPickerSvg).getByText('거실')
+    fireEvent.click(livingText.parentElement!)
+    expect(await screen.findByText(/2단계: 확대된 거실 안에서 하자가 있는 곳을 눌러 표시하세요/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '표시 지우기' })).toBeNull()
+
+    // 2단계에서 도면을 누르면 핀이 표시된다.
+    const svg = screen.getByRole('group', { name: '하자 위치를 고르는 도면' }) as unknown as SVGSVGElement
+    svg.getScreenCTM = () => ({ inverse: () => ({}) }) as unknown as DOMMatrix
+    fireEvent.click(svg, { clientX: 520, clientY: 260 })
+    expect(await screen.findByRole('button', { name: '표시 지우기' })).toBeTruthy()
+
+    // 표시 지우기는 방 선택은 유지하고 핀만 지운다.
+    fireEvent.click(screen.getByRole('button', { name: '표시 지우기' }))
+    expect(screen.queryByRole('button', { name: '표시 지우기' })).toBeNull()
+    expect(screen.getByText(/2단계: 확대된 거실 안에서/)).toBeTruthy()
+
+    // 다른 방 고르기를 누르면 1단계 전체 도면으로 돌아간다.
+    fireEvent.click(screen.getByRole('button', { name: '다른 방 고르기' }))
+    expect(await screen.findByText(/1단계: 먼저 도면이나 아래 목록에서 방을 고르세요/)).toBeTruthy()
   })
 })
