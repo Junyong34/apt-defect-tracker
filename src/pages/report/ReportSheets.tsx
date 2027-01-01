@@ -92,7 +92,7 @@ function GroupCounts({ defects }: { defects: DefectView[] }) {
 
 /** 관리센터의 종이 접수증 머리 칸. 빈칸은 출력한 뒤 손으로 적으며, 적은 내용은 사이트에 저장하지 않는다. */
 function ReceiptFields({ unit }: { unit: Unit }) {
-  const box: CSSProperties = { border: line, padding: '0 10px', height: 38, textAlign: 'start' }
+  const box: CSSProperties = { border: line, padding: '0 10px', height: 48, textAlign: 'start' }
   const head: CSSProperties = { ...box, width: 84, fontWeight: 700, whiteSpace: 'nowrap', background: 'var(--color-background-muted)' }
   const rows = [
     ['현장명', SITE_NAME, '고객명', ''],
