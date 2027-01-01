@@ -505,6 +505,60 @@ describe('동·호수 확인', () => {
   })
 })
 
+describe('승인된 뒤 도면 방향 고르기', () => {
+  const guessedDb = () => {
+    const db = createDemoDb()
+    Object.assign(db.units.find((unit) => unit.id === 'unit-1')!, { mirrored: true, isOrientationChecked: false })
+    return db
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const unitOf = (db: DemoDb) => db.units.find((unit) => unit.id === 'unit-1')
+  beforeEach(() => localStorage.clear())
+
+  it('추정뿐이면 처음 연 화면보다 먼저 묻고, 고르면 그 화면으로 이어지며 가족에게는 다시 묻지 않는다', async () => {
+    const db = guessedDb()
+    open(paths.defectNew, demoUids.residentA, db)
+    await title('도면 방향을 골라 주세요')
+    await screen.findByText('우리 집과 같은 도면은 어느 쪽인가요?')
+    for (const name of ['기본 방향', '좌우 반전']) expect((screen.getByLabelText(name) as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByLabelText('기본 방향'))
+    press('이 도면으로 정하기')
+    await title('하자 등록')
+    expect(unitOf(db)).toMatchObject({ mirrored: false, isOrientationChecked: true })
+    cleanup()
+    open(paths.home, demoUids.spouseA, db)
+    await title('101동 1203호')
+    expect(screen.queryByText('도면 방향을 골라 주세요')).toBeNull()
+  })
+
+  it('모르겠다고 하면 추정한 방향을 그대로 두고 이 기기에서 다시 묻지 않는다', async () => {
+    const db = guessedDb()
+    open(paths.home, demoUids.residentA, db)
+    await screen.findByText('우리 집과 같은 도면은 어느 쪽인가요?')
+    press('잘 모르겠어요. 나중에 고를게요')
+    await title('101동 1203호')
+    expect(unitOf(db)).toMatchObject({ mirrored: true, isOrientationChecked: false })
+    cleanup()
+    open(paths.home, demoUids.residentA, db)
+    await title('101동 1203호')
+    expect(await screen.findByRole('group', { name: '우리 집 도면' })).toBeTruthy()
+    expect(screen.queryByText('도면 방향을 골라 주세요')).toBeNull()
+  })
+
+  it('내 정보에서 나중에 바꿀 수 있고, 지금 방향 그대로는 저장되지 않는다', async () => {
+    const db = createDemoDb()
+    open(paths.me, demoUids.residentA, db)
+    fireEvent.click(await screen.findByRole('button', { name: '도면 방향 바꾸기' }))
+    expect(((await screen.findByLabelText('기본 방향')) as HTMLInputElement).checked).toBe(true)
+    press('이 도면으로 바꾸기')
+    expect(unitOf(db)).toMatchObject({ mirrored: false })
+    fireEvent.click(screen.getByLabelText('좌우 반전'))
+    press('이 도면으로 바꾸기')
+    expect(await screen.findByText('74A · 좌우 반전')).toBeTruthy()
+    expect(unitOf(db)).toMatchObject({ mirrored: true, isOrientationChecked: true })
+  })
+})
+
 describe('빠른 가입', () => {
   const type = (name: string | RegExp, value: string) => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))

@@ -101,9 +101,19 @@ export function TypeStep({ found, onNext }: { found: Found; onNext: (planType: P
   )
 }
 
-export function DirectionStep({ planType, onSubmit }: { planType: PlanType | null; onSubmit: (mirrored: boolean | null) => Promise<void> }) {
+type DirectionProps = {
+  planType: PlanType | null
+  /** 이미 정한 방향을 바꿀 때만 준다. 추정한 방향을 미리 골라 두면 확인 없이 누르게 된다. */
+  current?: boolean
+  submitLabel?: string
+  /** null이면 모르겠다는 단추를 없앤다. */
+  unsureLabel?: string | null
+  onSubmit: (mirrored: boolean | null) => Promise<void>
+}
+
+export function DirectionStep({ planType, current, submitLabel = '이 도면으로 신청', unsureLabel = '잘 모르겠어요. 관리자에게 맡길게요', onSubmit }: DirectionProps) {
   const query = useQuery(`direction-${planType}`, async (api) => ({ plan: planType ? await api.floorplan(planType) : null }))
-  const [picked, setPicked] = useState<boolean | null>(null)
+  const [picked, setPicked] = useState<boolean | null>(current ?? null)
   return (
     <QueryView query={query}>
       {({ plan }) =>
@@ -129,16 +139,16 @@ export function DirectionStep({ planType, onSubmit }: { planType: PlanType | nul
                 </SelectableCard>
               ))}
             </Grid>
-            <Button label="이 도면으로 신청" variant="primary" size="lg" width="100%" isDisabled={picked === null} clickAction={() => onSubmit(picked)} />
-            <Button label="잘 모르겠어요. 관리자에게 맡길게요" variant="ghost" size="lg" width="100%" clickAction={() => onSubmit(null)} />
+            <Button label={submitLabel} variant="primary" size="lg" width="100%" isDisabled={picked === null || picked === current} clickAction={() => onSubmit(picked)} />
+            {unsureLabel && <Button label={unsureLabel} variant="ghost" size="lg" width="100%" clickAction={() => onSubmit(null)} />}
           </VStack>
         ) : (
           <VStack gap={4}>
             <VStack gap={1}>
               <Heading level={2}>도면은 관리자가 확인합니다</Heading>
-              <Text color="secondary">{planType ? `${planType} 도면을 지금은 보여드릴 수 없습니다.` : '평면 타입을 모르면 도면을 고를 수 없습니다.'} 이대로 신청해도 됩니다.</Text>
+              <Text color="secondary">{planType ? `${planType} 도면을 지금은 보여드릴 수 없습니다.` : '평면 타입을 모르면 도면을 고를 수 없습니다.'}{unsureLabel && ' 이대로 신청해도 됩니다.'}</Text>
             </VStack>
-            <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={() => onSubmit(null)} />
+            {unsureLabel && <Button label="신청하기" variant="primary" size="lg" width="100%" clickAction={() => onSubmit(null)} />}
           </VStack>
         )
       }

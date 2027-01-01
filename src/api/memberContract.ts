@@ -46,6 +46,7 @@ export const memberRules = {
   me: { needs: 'member', call: (api) => api.me() },
   lookupUnit: { needs: 'public', call: (api) => api.lookupUnit({ dong: 101, ho: 1203 }) },
   requestUnit: { needs: 'member', call: (api) => api.requestUnit(request) },
+  setDirection: { needs: 'resident', call: (api) => api.setDirection(true) },
   household: { needs: 'resident', call: (api) => api.household() },
   adminSummary: { needs: 'admin', call: (api) => api.adminSummary() },
   adminMembers: { needs: 'admin', call: (api) => api.adminMembers() },
@@ -306,6 +307,39 @@ export function describeMemberContract(name: string, createWorld: () => MemberWo
         await world.as('pending').requestUnit({ ...request, ...world.ids.guessedUnit, mirrored: false })
         await approve(admin, world.uid.pending)
         expect((await world.as('pending').me()).unit).toMatchObject({ mirrored: false, isOrientationChecked: true })
+      })
+    })
+
+    describe('우리 집 도면 방향', () => {
+      const guess = async (uid: string) => {
+        await world.as('pending').requestUnit({ ...request, ...world.ids.guessedUnit, mirrored: null })
+        await approve(admin, uid)
+      }
+      it('승인된 뒤 추정이던 방향을 직접 정하면 확인된 방향이 되고 기록이 남는다', async () => {
+        const pending = world.as('pending')
+        await guess(world.uid.pending)
+        expect((await pending.me()).unit).toMatchObject({ mirrored: true, isOrientationChecked: false })
+        // 추정과 같은 방향을 골라도 확인된 것으로 바뀐다.
+        await pending.setDirection(true)
+        expect((await pending.me()).unit).toMatchObject({ mirrored: true, isOrientationChecked: true })
+        expect((await boss.adminLogs())[0]).toMatchObject({ action: '도면 방향 선택', target: '101동 1301호 좌우 반전' })
+      })
+      it('가족에게 함께 적용되고, 다른 호수와 평면 타입은 바뀌지 않는다', async () => {
+        const before = await admin.adminUnits()
+        await a.setDirection(true)
+        expect((await world.as('spouseA').me()).unit).toMatchObject({ mirrored: true })
+        expect(await admin.adminUnits()).toEqual(before.map((unit) => (unit.id === world.ids.unitA ? { ...unit, mirrored: true } : unit)))
+        await world.as('spouseA').setDirection(false)
+        expect(await admin.adminUnits()).toEqual(before)
+      })
+      it('이미 정한 방향을 다시 고르면 기록을 더 남기지 않는다', async () => {
+        const before = await boss.adminLogs()
+        await a.setDirection(false)
+        expect(await boss.adminLogs()).toEqual(before)
+      })
+      it('연결된 호수가 없으면 관리자도 정할 수 없고, 방향이 아닌 값은 거절한다', async () => {
+        for (const api of [admin, boss]) await expect(api.setDirection(true)).rejects.toEqual(code('forbidden'))
+        for (const bad of [null, 'nope']) await expect(a.setDirection(bad as unknown as boolean)).rejects.toEqual(code('invalid'))
       })
     })
 
