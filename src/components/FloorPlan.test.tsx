@@ -137,4 +137,27 @@ describe('FloorPlan 겹침 핀 선택', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: /선택한 하자 위치/ }), { key: 'ArrowRight' })
     expect(onPick).toHaveBeenLastCalledWith({ x: 0.49, y: 0.5 })
   })
+
+  it('여러 사각형으로 이루어진 방은 하나의 그룹으로 묶이고 어느 영역을 눌러도 같은 방이 선택된다', () => {
+    const multiPlan = {
+      ...plan,
+      rooms: [
+        {
+          name: '주방/식당',
+          rects: [
+            [448, 150, 642, 331] as [number, number, number, number],
+            [423, 247, 447, 331] as [number, number, number, number],
+          ],
+        },
+      ],
+    }
+    const onRoomClick = vi.fn()
+    const { container } = render(<FloorPlan plan={multiPlan} mirrored={false} onRoomClick={onRoomClick} label="주방 선택 도면" />)
+    const groups = container.querySelectorAll('g.floorplan-room')
+    expect(groups).toHaveLength(1)
+    const rects = groups[0].querySelectorAll('rect')
+    expect(rects).toHaveLength(2)
+    fireEvent.click(rects[1])
+    expect(onRoomClick).toHaveBeenCalledWith('주방/식당')
+  })
 })

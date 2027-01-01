@@ -6,7 +6,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import type { Floorplan, Point, Status } from '../domain/types'
 import { StatusLabel } from './labels'
 import { Photo } from './Photo'
@@ -378,47 +378,51 @@ export function FloorPlan({
         }}
       >
         {image && <image href={image} width={plan.width} height={plan.height} />}
-        {plan.rooms.map((room) =>
-          room.rects.map((rect, rectIndex) => {
-            const [x, y, width, height] = mirrorBox([rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]], plan, mirrored)
-            const isSelected = room.name === selectedRoom
-            return (
-              <g
-                key={`${room.name}-${rect.join()}`}
-                className={roomClickable ? 'floorplan-room' : undefined}
-                onClick={
-                  roomClickable
-                    ? (event: MouseEvent) => {
-                        event.stopPropagation()
-                        if (didDragRef.current) {
-                          didDragRef.current = false
-                          return
-                        }
-                        onRoomClick?.(room.name)
+        {plan.rooms.map((room) => {
+          const isSelected = room.name === selectedRoom
+          return (
+            <g
+              key={room.name}
+              className={roomClickable ? 'floorplan-room' : undefined}
+              onClick={
+                roomClickable
+                  ? (event: MouseEvent) => {
+                      event.stopPropagation()
+                      if (didDragRef.current) {
+                        didDragRef.current = false
+                        return
                       }
-                    : undefined
-                }
-                style={roomClickable ? { cursor: 'pointer' } : undefined}
-              >
-                <rect
-                  x={x}
-                  y={y}
-                  width={width}
-                  height={height}
-                  fill={isSelected ? 'var(--color-accent)' : 'transparent'}
-                  fillOpacity={isSelected ? 0.16 : 1}
-                  stroke={isSelected ? 'var(--color-accent)' : image ? 'none' : 'var(--color-border-emphasized)'}
-                  strokeWidth={isSelected ? 2.5 * unit : 2}
-                />
-                {showsRoomText && rectIndex === 0 && (
-                  <text x={x + width / 2} y={y + height / 2} fontSize={13} textAnchor="middle" fill="var(--color-text-secondary)">
-                    {room.name}
-                  </text>
-                )}
-              </g>
-            )
-          }),
-        )}
+                      onRoomClick?.(room.name)
+                    }
+                  : undefined
+              }
+              style={roomClickable ? { cursor: 'pointer' } : undefined}
+            >
+              {room.rects.map((rect, rectIndex) => {
+                const [x, y, width, height] = mirrorBox([rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]], plan, mirrored)
+                return (
+                  <Fragment key={rect.join()}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={width}
+                      height={height}
+                      fill={isSelected ? 'var(--color-accent)' : 'transparent'}
+                      fillOpacity={isSelected ? 0.16 : 1}
+                      stroke={isSelected ? 'var(--color-accent)' : image ? 'none' : 'var(--color-border-emphasized)'}
+                      strokeWidth={isSelected ? 2.5 * unit : 2}
+                    />
+                    {showsRoomText && rectIndex === 0 && (
+                      <text x={x + width / 2} y={y + height / 2} fontSize={13} textAnchor="middle" fill="var(--color-text-secondary)">
+                        {room.name}
+                      </text>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </g>
+          )
+        })}
 
         {/* 등록·수정 시 이미 찍힌 다른 하자를 흐리게 참고 표시한다. */}
         {referencePins.map((pin) => {
