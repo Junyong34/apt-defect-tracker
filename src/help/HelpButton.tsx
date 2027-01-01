@@ -12,9 +12,9 @@ import { matchPath, useLocation } from 'react-router'
 import { GuideContext } from './GuideContext'
 
 /** 지금 주소에 맞는 설명을 연다. 설명이 없는 주소에서는 나오지 않는다. */
-export function HelpButton({ title }: { title: string }) {
+export function HelpButton({ title, isQuiet = false }: { title: string; isQuiet?: boolean }) {
   const { pathname } = useLocation()
-  const compact = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan
+  const compact = isQuiet || pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan
   const guide = use(GuideContext).find(([path]) => matchPath(path, pathname))?.[1]
   const [isOpen, setIsOpen] = useState(false)
   if (!guide) return null

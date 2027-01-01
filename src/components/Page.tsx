@@ -15,6 +15,8 @@ type PageProps = {
   description?: ReactNode
   back?: { label: string; href: string }
   actions?: ReactNode
+  /** 제목을 본문 카드 안의 PageHeading이 보여줄 때 쓴다. 위에는 돌아가기와 사용법만 남는다. */
+  isTitleInBody?: boolean
   /** 글과 입력은 narrow, 표와 도면은 wide */
   width?: 'narrow' | 'wide' | 'full'
   children: ReactNode
@@ -22,27 +24,46 @@ type PageProps = {
 
 const maxWidths = { narrow: 640, wide: 1080, full: undefined }
 
-export function Page({ title, description, back, actions, width = 'wide', children }: PageProps) {
+/** 화면에 하나뿐인 1단계 제목. 경로가 바뀌면 초점이 여기로 온다. */
+export function PageHeading({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
   useRouteHeadingFocus(headingRef, pageTitleForPath(pathname))
+  return (
+    <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
+      {children}
+    </Heading>
+  )
+}
+
+export function Page({ title, description, back, actions, isTitleInBody = false, width = 'wide', children }: PageProps) {
+  const backButton = back && (
+    <Button className="flush-start" label={back.label} href={back.href} variant="ghost" size="sm" icon={<Icon icon="chevronLeft" size="sm" />} />
+  )
+  if (isTitleInBody) {
+    return (
+      <VStack width="100%" hAlign="center">
+        <VStack className="detail-page" gap={4} width="100%" maxWidth={maxWidths[width]}>
+          <HStack gap={3} vAlign="center" hAlign="between">
+            {backButton}
+            <HelpButton title={title} isQuiet />
+          </HStack>
+          {children}
+        </VStack>
+      </VStack>
+    )
+  }
 
   return (
     <VStack width="100%" hAlign="center">
       <VStack gap={5} width="100%" maxWidth={maxWidths[width]}>
         <VStack gap={2}>
-          {back && (
-            <HStack>
-              <Button className="flush-start" label={back.label} href={back.href} variant="ghost" size="sm" icon={<Icon icon="chevronLeft" size="sm" />} />
-            </HStack>
-          )}
+          {backButton && <HStack>{backButton}</HStack>}
           <HStack gap={3} vAlign="center" wrap="wrap">
             <StackItem size="fill" style={{ minWidth: 'min(100%, 14rem)' }}>
               <VStack gap={1}>
                 <HStack gap={3} vAlign="center" wrap="wrap">
-                  <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
-                    {title}
-                  </Heading>
+                  <PageHeading>{title}</PageHeading>
                   <HelpButton title={title} />
                 </HStack>
                 {description && <Text color="secondary">{description}</Text>}
