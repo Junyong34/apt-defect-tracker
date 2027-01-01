@@ -764,7 +764,7 @@ describe('UI 개편 회귀: 입주민·관리자 홈, 제목·초점, 목록 낭
     expect(screen.getByRole('link', { name: /우리 집 하자 미처리 \d+건 보기/ }).getAttribute('href')).toBe(`${paths.defects}?status=open`)
 
     // 목록의 상태 도형은 장식 처리되어 중복 낭독하지 않고 완료일/등록일을 구분한다.
-    const commonList = screen.getByRole('list')
+    const commonList = within(screen.getByRole('region', { name: '최근 공용부 하자' })).getByRole('list')
     expect(within(commonList).queryByRole('img', { name: /미처리|처리 중|완료/ })).toBeNull()
     expect(commonList.textContent).toMatch(/등록일|완료일/)
   })

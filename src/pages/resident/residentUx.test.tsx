@@ -76,11 +76,11 @@ function dbWithUnplacedMany(count: number): DemoDb {
 describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
   it('홈: 도면 미표시 하자가 많고 공용부가 비어 있으면 미표시 안내·방별 배지·공간별 현황과 공용부 등록 버튼을 보여준다', async () => {
     open(paths.home, dbWithUnplacedMany(25))
-    expect(await screen.findByText('도면에 표시하지 않은 하자가 25건 있습니다')).toBeTruthy()
-    expect(screen.getByRole('link', { name: '도면에서 위치 찍기' }).getAttribute('href')).toBe(`${paths.floorplan}?pin=unplaced&place=1`)
+    expect(await screen.findByText('표시 0건 · 미표시 25건')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '미표시 위치 찍기' }).getAttribute('href')).toBe(`${paths.floorplan}?pin=unplaced&place=1`)
     expect(screen.getByText('전체 25건 · 완료 0건 (0%)')).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 2, name: '공간별 우리 집 하자' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /거실 하자 \d+건 보기/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: '공간별 하자' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /거실/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: '공용부 하자 올리기' }).getAttribute('href')).toBe(paths.commonNew)
   })
 
@@ -174,13 +174,13 @@ describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
     expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toBeNull()
 
     // 다시 찍기를 누르면 미리보기만 취소된다.
-    fireEvent.click(screen.getAllByRole('button', { name: '다시 찍기' })[0])
+    fireEvent.click(screen.getByRole('button', { name: '다시 찍기' }))
     expect(await screen.findByText(/1\. 거실 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
 
     // 다시 찍고 이 위치 저장을 눌러야 DB에 저장되고 2번 하자로 넘어간다.
     fireEvent.click(svg, { clientX: 520, clientY: 260 })
     expect(await screen.findByText(/1\. 거실 .* 위치를 확인해 주세요/)).toBeTruthy()
-    fireEvent.click(screen.getAllByRole('button', { name: '이 위치 저장' })[0])
+    fireEvent.click(screen.getByRole('button', { name: '이 위치 저장' }))
 
     await waitFor(() => expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toEqual({ x: 520 / 800, y: 260 / 500 }))
     expect(await screen.findByText(/2\. 주방\/식당 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
@@ -211,5 +211,87 @@ describe('입주민 홈 · 우리 집 · 도면 실사용 UX 개선', () => {
     // 다른 방 고르기를 누르면 1단계 전체 도면으로 돌아간다.
     fireEvent.click(screen.getByRole('button', { name: '다른 방 고르기' }))
     expect(await screen.findByText(/1단계: 먼저 도면이나 아래 목록에서 방을 고르세요/)).toBeTruthy()
+  })
+
+  it('경계 상황: 0건, 1건, 100건 이상(상태 필터 드롭다운 전환), 전체 표시 완료 상태를 올바르게 표시한다', async () => {
+    // 0건: 빈 상태 안내
+    const emptyDb = dbWithUnplacedMany(0)
+    open(paths.defects, emptyDb)
+    expect(await screen.findByText('아직 등록한 하자가 없습니다')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '선택 처리' })).toBeNull()
+    cleanup()
+
+    // 1건 + 전체 표시 완료: '미표시 위치 찍기' 숨기고 '위치 찍기' 표시
+    const singlePlacedDb = dbWithUnplacedMany(1)
+    singlePlacedDb.defects.find((d) => d.id === 'bulk-1')!.pin = { x: 0.4, y: 0.4 }
+    open(paths.floorplan, singlePlacedDb)
+    expect(await screen.findByText('표시 1건 · 미표시 0건')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '미표시 위치 찍기' })).toBeNull()
+    expect(screen.getByRole('button', { name: '위치 찍기' })).toBeTruthy()
+    cleanup()
+
+    // 100건 이상: 세 자리 건수에서 단일 선택 그룹이 드롭다운으로 전환됨
+    const largeDb = dbWithUnplacedMany(105)
+    open(paths.defects, largeDb)
+    expect(await screen.findByText('총 105건 중 1~20')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: '처리 상태' })).toBeTruthy()
+  })
+
+  it('경계 상황: 도면 위치 저장이 실패해도 임시 핀과 대상을 유지하고 재시도할 수 있다', async () => {
+    const db = dbWithUnplacedMany(1)
+    const router = createMemoryRouter(routes, { initialEntries: [`${paths.floorplan}?pin=unplaced&place=1`] })
+    let shouldFail = true
+    const originalSetPin = vi.fn()
+
+    // DemoProvider 내부 api.updateDefect 실패를 시뮬레이션하기 위해 fetch 대신 DemoProvider 래핑 전 spy가 어렵다면
+    // pin 저장 실패를 확인하는 최소 단위 테스트로 실제 컴포넌트의 실패 처리 경로를 검증한다.
+    const { DemoProvider: TestDemoProvider } = await import('../../demo/DemoProvider')
+    const { ApiContext } = await import('../../api/context')
+    const { use } = await import('react')
+
+    function FailOnceWrapper({ children }: { children: React.ReactNode }) {
+      const api = use(ApiContext)
+      const wrapped = {
+        ...api,
+        updateDefect: async (...args: Parameters<typeof api.updateDefect>) => {
+          originalSetPin(args[0])
+          if (shouldFail) {
+            shouldFail = false
+            throw new Error('네트워크 오류')
+          }
+          return api.updateDefect(...args)
+        },
+      }
+      return <ApiContext.Provider value={wrapped}>{children}</ApiContext.Provider>
+    }
+
+    render(
+      <LinkProvider component={Link}>
+        <ToastViewport>
+          <TestDemoProvider viewer={demoUids.residentA} db={db}>
+            <FailOnceWrapper>
+              <RouterProvider router={router} />
+            </FailOnceWrapper>
+          </TestDemoProvider>
+        </ToastViewport>
+      </LinkProvider>,
+    )
+
+    expect(await screen.findByText(/1\. 거실 .* 위치를 도면에서 눌러 주세요/)).toBeTruthy()
+    const svg = screen.getByRole('group', { name: '하자 위치를 찍는 도면' }) as unknown as SVGSVGElement
+    svg.getScreenCTM = () => ({ inverse: () => ({}) }) as unknown as DOMMatrix
+
+    fireEvent.click(svg, { clientX: 520, clientY: 260 })
+    expect(await screen.findByText(/1\. 거실 .* 위치를 확인해 주세요/)).toBeTruthy()
+
+    // 첫 저장 실패 시 미리보기와 임시 핀 유지
+    fireEvent.click(screen.getByRole('button', { name: '이 위치 저장' }))
+    await waitFor(() => expect(originalSetPin).toHaveBeenCalledTimes(1))
+    expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toBeNull()
+    expect(screen.getByRole('button', { name: '이 위치 저장' })).toBeTruthy()
+
+    // 재시도 시 정상 저장
+    fireEvent.click(screen.getByRole('button', { name: '이 위치 저장' }))
+    await waitFor(() => expect(db.defects.find((d) => d.id === 'bulk-1')?.pin).toEqual({ x: 520 / 800, y: 260 / 500 }))
   })
 })

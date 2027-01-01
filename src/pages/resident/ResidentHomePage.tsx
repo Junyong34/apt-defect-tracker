@@ -1,13 +1,15 @@
-import { Banner } from '@astryxdesign/core/Banner'
+import { Icon } from '@astryxdesign/core/Icon'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
-import { ClickableCard } from '@astryxdesign/core/ClickableCard'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Link } from '@astryxdesign/core/Link'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import { MapPinPlus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '../../api/context'
@@ -16,8 +18,8 @@ import { DefectList } from '../../components/DefectList'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
 import { StatusLegend } from '../../components/StatusLegend'
-import { StatusTiles } from '../../components/StatusTiles'
-import { unitName } from '../../domain/format'
+import { StatusLabel } from '../../components/labels'
+import { statusLabel, unitName } from '../../domain/format'
 import { roomCountsOf, statusCountsOf, summarizeSpaces } from './defectFilters'
 import { loadHome } from './loadHome'
 import { pinsOf } from './pinsOf'
@@ -27,21 +29,38 @@ const MAX_HOME_SPACES = 6
 /** 홈의 작은 미리보기 도면에서 번호가 너무 겹치지 않게 공간별 건수 보기를 기본으로 전환하는 기준 */
 const DENSE_PIN_LIMIT = 24
 
-function SectionHeading({ title, actionLabel, href }: { title: string; actionLabel: string; href: string }): ReactNode {
+function HomeSection({
+  title,
+  href,
+  action = '전체 보기',
+  linkLabel,
+  isNarrow,
+  children,
+}: {
+  title: string
+  href: string
+  action?: string
+  linkLabel?: string
+  isNarrow: boolean
+  children: ReactNode
+}) {
   return (
-    <HStack gap={2} vAlign="center" wrap="wrap">
-      <StackItem size="fill" style={{ minWidth: 'min(100%, 11rem)' }}>
+    <VStack role="region" aria-label={title} gap={3} padding={isNarrow ? 4 : 5} className="resident-surface">
+      <HStack gap={2} vAlign="center" wrap="wrap" hAlign="between">
         <Heading level={2}>{title}</Heading>
-      </StackItem>
-      <Link href={href} className="standalone-link" style={{ flexShrink: 0 }}>
-        {actionLabel}
-      </Link>
-    </HStack>
+        <Link href={href} label={linkLabel ?? (action === '전체 보기' ? `${title} ${action}` : action)} className="standalone-link">
+          {action}
+          <Icon icon="chevronRight" size="sm" color="inherit" />
+        </Link>
+      </HStack>
+      {children}
+    </VStack>
   )
 }
 
 export function ResidentHomePage() {
   const navigate = useNavigate()
+  const isNarrow = useMediaQuery('(max-width: 48em)')
   const [mapMode, setMapMode] = useState<'auto' | 'counts' | 'pins'>('auto')
   const query = useQuery('resident-home', async (api) => {
     const [home, defects, common] = await Promise.all([loadHome(api), api.listDefects(), api.listCommon()])
@@ -61,14 +80,7 @@ export function ResidentHomePage() {
           const spaceSummaries = summarizeSpaces(defects)
           const roomCounts = roomCountsOf(defects)
           const hasDensePins = pins.length > DENSE_PIN_LIMIT
-          const effectiveMapMode =
-            pins.length === 0
-              ? 'counts'
-              : mapMode === 'auto'
-                ? hasDensePins
-                  ? 'counts'
-                  : 'pins'
-                : mapMode
+          const effectiveMapMode = pins.length === 0 ? 'counts' : mapMode === 'auto' ? (hasDensePins ? 'counts' : 'pins') : mapMode
           const showsRoomCounts = total > 0 && effectiveMapMode === 'counts'
           const topSpaces = spaceSummaries.slice(0, MAX_HOME_SPACES)
           const extraSpaceCount = Math.max(0, spaceSummaries.length - topSpaces.length)
@@ -76,83 +88,64 @@ export function ResidentHomePage() {
 
           const spaceSection =
             unit && spaceSummaries.length > 0 ? (
-              <VStack gap={3}>
-                <SectionHeading title="공간별 우리 집 하자" actionLabel="공간별 전체 보기" href={`${paths.defects}?view=grouped`} />
-                <Grid columns={{ minWidth: 148, max: plan ? 2 : 3 }} gap={2}>
+              <HomeSection title="공간별 하자" href={`${paths.defects}?view=grouped`} isNarrow={isNarrow}>
+                <List hasDividers edge="flush">
                   {topSpaces.map((item) => (
-                    <ClickableCard
+                    <ListItem
                       key={item.space}
-                      label={`${item.space} 하자 ${item.total}건 보기`}
                       href={`${paths.defects}?space=${encodeURIComponent(item.space)}`}
-                      padding={3}
-                    >
-                      <VStack gap={1}>
-                        <HStack gap={2} vAlign="center" hAlign="between">
-                          <Text weight="semibold">{item.space}</Text>
-                          <Text weight="semibold" color="accent" hasTabularNumbers>
+                      label={<Text weight="semibold">{item.space}</Text>}
+                      description={`미처리 ${item.open}${item.doing ? ` · 처리 중 ${item.doing}` : ''}${item.done ? ` · 완료 ${item.done}` : ''}`}
+                      endContent={
+                        <HStack gap={1} vAlign="center">
+                          <Text weight="semibold" hasTabularNumbers>
                             {item.total}건
                           </Text>
+                          <Icon icon="chevronRight" color="secondary" size="sm" />
                         </HStack>
-                        <Text type="supporting" hasTabularNumbers>
-                          미처리 {item.open}
-                          {item.doing > 0 ? ` · 처리 중 ${item.doing}` : ''}
-                          {item.done > 0 ? ` · 완료 ${item.done}` : ''}
-                        </Text>
-                      </VStack>
-                    </ClickableCard>
+                      }
+                    />
                   ))}
-                </Grid>
-                {extraSpaceCount > 0 && (
-                  <Text type="supporting">외 {extraSpaceCount}개 공간은 공간별 전체 보기에서 확인할 수 있습니다.</Text>
-                )}
-              </VStack>
+                </List>
+                {extraSpaceCount > 0 && <Text type="supporting">전체 보기에서 나머지 {extraSpaceCount}개 공간을 확인할 수 있습니다.</Text>}
+              </HomeSection>
             ) : null
 
           const commonSection = (
-            <VStack gap={3} maxWidth={unit && plan && !spaceSection ? undefined : 720}>
-              <SectionHeading title="최근 공용부 하자" actionLabel="공용부 전체 보기" href={paths.common} />
+            <HomeSection title="최근 공용부 하자" linkLabel="공용부 전체 보기" href={paths.common} isNarrow={isNarrow}>
               <DefectList
                 defects={common.slice(0, 3)}
                 hrefOf={(d) => paths.commonDefect(d.id)}
                 emptyTitle="공개된 공용부 하자가 없습니다"
-                emptyDescription="주차장·엘리베이터처럼 함께 쓰는 곳의 하자를 올리면 관리자가 확인한 뒤 공개됩니다."
-                emptyAction={<Button label="공용부 하자 올리기" href={paths.commonNew} />}
+                emptyDescription="관리자가 확인한 공용부 하자가 여기에 표시됩니다."
+                compactEmpty
+                emptyAction={<Button label="공용부 하자 올리기" variant="soft" href={paths.commonNew} />}
               />
-            </VStack>
+            </HomeSection>
           )
 
           const planSection =
             unit && plan ? (
-              <VStack gap={3}>
-                <SectionHeading title="도면에서 보기" actionLabel="도면과 목록 보기" href={paths.floorplan} />
-                {total > 0 && pins.length === 0 ? (
-                  <Banner
-                    status="info"
-                    title={`도면에 표시하지 않은 하자가 ${unplaced}건 있습니다`}
-                    description="방의 숫자를 누르면 그 공간의 하자 목록으로 이동합니다."
-                    endContent={<Button label="도면에서 위치 찍기" size="sm" variant="primary" href={placeHref} />}
-                  />
-                ) : (
-                  <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                    {showsRoomCounts ? (
-                      <Text type="supporting">방의 숫자를 누르면 그 공간의 하자 목록으로 이동합니다.</Text>
-                    ) : (
-                      <StatusLegend />
-                    )}
-                    {hasDensePins && (
-                      <SegmentedControl
-                        label="도면 표시 방식"
-                        size="sm"
-                        value={effectiveMapMode}
-                        onChange={(next) => setMapMode(next === 'pins' ? 'pins' : 'counts')}
-                      >
-                        <SegmentedControlItem value="counts" label="공간별 건수" />
-                        <SegmentedControlItem value="pins" label="번호 표시" />
-                      </SegmentedControl>
-                    )}
-                  </HStack>
-                )}
-                <Card padding={0}>
+              <HomeSection title="도면" action="도면과 목록 보기" href={paths.floorplan} isNarrow={isNarrow}>
+                <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                  {showsRoomCounts ? (
+                    <Text type="supporting">방의 숫자를 누르면 그 공간의 하자 목록으로 이동합니다.</Text>
+                  ) : (
+                    <StatusLegend compact />
+                  )}
+                  {hasDensePins && (
+                    <SegmentedControl
+                      label="도면 표시 방식"
+                      size="sm"
+                      value={effectiveMapMode}
+                      onChange={(next) => setMapMode(next === 'pins' ? 'pins' : 'counts')}
+                    >
+                      <SegmentedControlItem value="counts" label="공간별 건수" />
+                      <SegmentedControlItem value="pins" label="번호 표시" />
+                    </SegmentedControl>
+                  )}
+                </HStack>
+                <VStack style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-element)', overflow: 'hidden' }}>
                   <FloorPlan
                     plan={plan}
                     mirrored={unit.mirrored}
@@ -164,57 +157,87 @@ export function ResidentHomePage() {
                     onPinClick={(id) => navigate(paths.defect(id))}
                     onRoomClick={(room) => navigate(`${paths.defects}?space=${encodeURIComponent(room)}`)}
                   />
-                </Card>
-                {pins.length > 0 && unplaced > 0 && (
-                  <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                    <Text type="supporting">도면에 표시하지 않은 하자가 {unplaced}건 있습니다.</Text>
-                    <Link href={placeHref} className="standalone-link">
-                      미표시 위치 찍기
-                    </Link>
-                  </HStack>
-                )}
-              </VStack>
+                </VStack>
+                <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                  <Text type="supporting" hasTabularNumbers>
+                    표시 {pins.length}건 · 미표시 {unplaced}건
+                  </Text>
+                  {defects.some((d) => !d.pin && d.canEdit) && (
+                    <Button label="미표시 위치 찍기" icon={<Icon icon={MapPinPlus} size="sm" />} variant="soft" href={placeHref} />
+                  )}
+                </HStack>
+              </HomeSection>
             ) : null
 
           return (
-            <VStack gap={6}>
+            <VStack gap={4}>
               {unit ? (
-                <VStack gap={2}>
-                  <StatusTiles
-                    scopeLabel="우리 집 하자"
-                    counts={counts}
-                    hrefOf={(status) => `${paths.defects}?status=${status}`}
-                  />
-                  {total > 0 && (
-                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                      <Text type="supporting" hasTabularNumbers>
-                        전체 {total}건 · 완료 {counts.done}건 ({donePercent}%)
-                      </Text>
-                      <Link href={paths.defects} className="standalone-link">
-                        우리 집 전체 보기
-                      </Link>
-                    </HStack>
-                  )}
-                </VStack>
+                <HomeSection title="처리 현황" href={paths.defects} isNarrow={isNarrow}>
+                  <VStack gap={2}>
+                    <Text color="secondary" hasTabularNumbers>
+                      전체 {total}건 · 완료 {counts.done}건 ({donePercent}%)
+                    </Text>
+                    <ProgressBar
+                      label="전체 완료율"
+                      isLabelHidden
+                      value={donePercent}
+                      max={100}
+                      variant={donePercent === 100 && total > 0 ? 'success' : 'accent'}
+                    />
+                  </VStack>
+                  <VStack className="status-tiles resident-status">
+                    <Grid className="status-tiles-grid" columns={3} gap={2}>
+                      {(['open', 'doing', 'done'] as const).map((status) => (
+                        <Link
+                          key={status}
+                          display="block"
+                          style={{ width: '100%', justifyContent: 'center' }}
+                          color="primary"
+                          label={`우리 집 하자 ${statusLabel[status]} ${counts[status]}건 보기`}
+                          href={`${paths.defects}?status=${status}`}
+                        >
+                          <VStack className="status-tiles-body" gap={1.5} paddingBlock={3} paddingInline={3} hAlign="center" width="100%">
+                            <StatusLabel status={status} isDecorative />
+                            <HStack gap={1} vAlign="end">
+                              <Text
+                                type="display-3"
+                                weight="bold"
+                                color={counts[status] > 0 ? 'primary' : 'secondary'}
+                                hasTabularNumbers
+                              >
+                                {counts[status]}
+                              </Text>
+                              <Text type="supporting" color="secondary">
+                                건
+                              </Text>
+                            </HStack>
+                          </VStack>
+                        </Link>
+                      ))}
+                    </Grid>
+                  </VStack>
+                </HomeSection>
               ) : (
-                <EmptyState
-                  headingLevel={2}
-                  isCompact
-                  title="연결된 호수가 없습니다"
-                  description="내 정보에서 동·호수를 신청하면 우리 집 하자를 등록할 수 있습니다."
-                  actions={<Button label="내 정보에서 동·호수 확인" href={paths.me} />}
-                />
+                <VStack className="resident-surface" padding={isNarrow ? 4 : 5}>
+                  <EmptyState
+                    headingLevel={2}
+                    isCompact
+                    title="연결된 호수가 없습니다"
+                    description="내 정보에서 동·호수를 신청하면 우리 집 하자를 등록할 수 있습니다."
+                    actions={<Button label="내 정보에서 동·호수 확인" variant="primary" href={paths.me} />}
+                  />
+                </VStack>
               )}
               {planSection && spaceSection ? (
                 <>
-                  <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
+                  <Grid className="home-pair-grid" columns={{ minWidth: 320, max: 2 }} gap={4}>
                     {planSection}
                     {spaceSection}
                   </Grid>
                   {commonSection}
                 </>
               ) : planSection ? (
-                <Grid columns={{ minWidth: 320, max: 2 }} gap={6}>
+                <Grid className="home-pair-grid" columns={{ minWidth: 320, max: 2 }} gap={4}>
                   {planSection}
                   {commonSection}
                 </Grid>

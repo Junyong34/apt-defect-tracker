@@ -1,3 +1,6 @@
+import { Icon } from '@astryxdesign/core/Icon'
+import { CircleHelp } from 'lucide-react'
+import { paths } from '../app/paths'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
@@ -11,13 +14,22 @@ import { GuideContext } from './GuideContext'
 /** 지금 주소에 맞는 설명을 연다. 설명이 없는 주소에서는 나오지 않는다. */
 export function HelpButton({ title }: { title: string }) {
   const { pathname } = useLocation()
+  const compact = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan
   const guide = use(GuideContext).find(([path]) => matchPath(path, pathname))?.[1]
   const [isOpen, setIsOpen] = useState(false)
   if (!guide) return null
   const tips = guide.tips ?? []
   return (
     <>
-      <Button label="사용법" size="sm" className="no-print" style={{ flexShrink: 0 }} onClick={() => setIsOpen(true)} />
+      <Button
+        label="사용법"
+        variant={compact ? 'ghost' : 'secondary'}
+        icon={compact && <Icon icon={CircleHelp} size="sm" />}
+        size="sm"
+        className={compact ? 'no-print help-trigger' : 'no-print'}
+        style={{ flexShrink: 0 }}
+        onClick={() => setIsOpen(true)}
+      />
       {isOpen && (
         <Dialog isOpen onOpenChange={setIsOpen} width={480}>
           <Layout

@@ -11,6 +11,7 @@ export {};
 
 declare module '@astryxdesign/core/Button' {
   interface ButtonVariantMap {
+    'soft': true;
     'permission': true;
     'permission-primary': true;
   }

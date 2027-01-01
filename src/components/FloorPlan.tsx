@@ -325,12 +325,12 @@ export function FloorPlan({
           style={{ borderBlockEnd: '1px solid var(--color-border)' }}
         >
           <Text type="supporting" color="secondary" hasTabularNumbers>
-            {zoom > 1 ? `확대 ${Math.round(zoom * 100)}% · 끌어서 이동` : '도면 확대'}
+            {zoom > 1 ? `확대 ${Math.round(zoom * 100)}% · 끌어서 이동` : '확대 100%'}
           </Text>
           <HStack gap={1} vAlign="center">
             <Button
               label="도면 축소"
-              size="sm"
+              size="md"
               variant="ghost"
               isIconOnly
               icon={<Icon icon={ZoomOut} size="sm" />}
@@ -339,7 +339,7 @@ export function FloorPlan({
             />
             <Button
               label="도면 확대"
-              size="sm"
+              size="md"
               variant="ghost"
               isIconOnly
               icon={<Icon icon={ZoomIn} size="sm" />}
@@ -349,7 +349,7 @@ export function FloorPlan({
             {zoom > 1 && (
               <Button
                 label="원래 크기"
-                size="sm"
+                size="md"
                 variant="ghost"
                 icon={<Icon icon={RotateCcw} size="sm" />}
                 onClick={() => setZoomPan(1, { x: 0, y: 0 })}

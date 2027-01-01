@@ -7,6 +7,12 @@ Project-specific guidance for AI coding agents.
 - 주소는 `src/app/paths.ts`의 상수를 쓴다.
 - 변경 후 `npm run lint`, `npm test`, `npm run build`를 통과시킨다.
 
+## 작업할 때 참고할 문서
+
+- [PRODUCT.md](PRODUCT.md)에서 사용자, 핵심 흐름, 공개 범위와 용어를 확인한다. 제품 동작이나 정책이 바뀌면 해당 설명을 갱신한다.
+- [DESIGN.md](DESIGN.md)는 화면을 만들거나 수정할 때 따르는 공통 디자인 기준이다. 색상, 배치, 컴포넌트와 상호작용 규칙을 관리한다.
+- [입주민 화면 개편 계획](docs/plans/resident-ui-redesign.md)은 홈·하자 목록·도면 작업에 사용한다. 개편 전 진단과 현재 구현을 구분하고 작업 진행 상황과 검수 결과는 계획서에 기록한다.
+
 <!-- ASTRYX:START -->
 Astryx v0.7.36 · 180 components
 CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).

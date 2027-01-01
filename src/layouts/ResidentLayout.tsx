@@ -29,6 +29,7 @@ export function ResidentLayout() {
   const canOpenAdmin = useCanOpen('admin')
   const bottomNavRef = useRef<HTMLDivElement>(null)
   const isSelected = (href: string) => (href === paths.home ? pathname === href : pathname.startsWith(href))
+  const usesSurfaceCanvas = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan
 
   // 하단 고정 메뉴가 키보드 초점을 가리지 않도록 AppShell의 실제 스크롤 영역([role="main"])에 실측 높이를 반영한다.
   // 하단 메뉴 자체가 env(safe-area-inset-bottom)를 포함하므로 main의 하단 안전 영역 여백은 중복 적용하지 않는다.
@@ -81,7 +82,7 @@ export function ResidentLayout() {
         />
       }
     >
-      <VStack minHeight="100%">
+      <VStack minHeight="100%" style={{ background: usesSurfaceCanvas ? 'var(--color-background-body)' : undefined }}>
         <StackItem size="fill">
           <VStack
             paddingBlock={isNarrow ? 4 : 6}
@@ -102,9 +103,9 @@ export function ResidentLayout() {
             style={{
               position: 'sticky',
               bottom: 0,
-              zIndex: 1,
+              zIndex: 10,
               background: 'var(--color-background-surface)',
-              borderBlockStart: '1px solid var(--color-border-emphasized)',
+              borderBlockStart: '1px solid var(--color-border)',
               paddingBlockEnd: 'env(safe-area-inset-bottom, 0px)',
             }}
           >

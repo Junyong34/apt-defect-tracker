@@ -1,24 +1,24 @@
+import { Divider } from '@astryxdesign/core/Divider'
+import { ArrowDown, ArrowUp, MapPin, MapPinPlus } from 'lucide-react'
+import { ResidentFilters, SortButton } from '../../components/ResidentFilters'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
+import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
-import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { FloorPlan } from '../../components/FloorPlan'
-import { StatusLabel } from '../../components/labels'
+import { StatusLabel, UnplacedLabel } from '../../components/labels'
 import { Page, QueryView } from '../../components/Page'
 import { Photo } from '../../components/Photo'
-import { StatusFilter } from '../../components/StatusFilter'
 import { StatusLegend } from '../../components/StatusLegend'
 import { useAction } from '../../components/useAction'
 import { useListFilters } from '../../components/useListFilters'
@@ -29,10 +29,16 @@ import { loadHome } from './loadHome'
 import { pinsOf } from './pinsOf'
 import { RegisterButtons } from './RegisterButtons'
 
+function jumpTo(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true })
+  element?.scrollIntoView?.({ block: 'start' })
+}
+
 export function FloorplanPage() {
   const api = useApi()
   const act = useAction()
-  const isNarrow = useMediaQuery('(max-width: 640px)')
+  const isNarrow = useMediaQuery('(max-width: 48em)')
+  const isCompactList = useMediaQuery('(max-width: 60em)')
   const [params] = useSearchParams()
   const { search, set } = useListFilters()
   const query = useQuery('floorplan', async (a) => ({ ...(await loadHome(a)), defects: await a.listDefects() }), { keepsPrevious: true })
@@ -43,11 +49,18 @@ export function FloorplanPage() {
   const [isSelectedZoomed, setIsSelectedZoomed] = useState(false)
   const [isSavingPin, setIsSavingPin] = useState(false)
   const [pending, setPending] = useState<{ targetId: string; point: Point } | null>(null)
+  const mapRef = useRef<HTMLElement>(null)
+
   const listContainerRef = useRef<HTMLElement>(null)
   const restoreIdRef = useRef<string | null>(null)
 
   const filters = readResidentFilters(params, 'no')
   const unit = query.data?.unit
+
+  // 편집 안내가 렌더링된 후에 이동해야 대상 번호와 종료 버튼까지 함께 보인다.
+  useEffect(() => {
+    if (isNarrow && isPlacing && query.data) jumpTo(mapRef.current)
+  }, [isNarrow, isPlacing, selectedId, query.data])
 
   // 목록으로 돌아왔을 때 직전에 보던 항목 위치로 스크롤을 복원한다.
   useEffect(() => {
@@ -56,7 +69,8 @@ export function FloorplanPage() {
     restoreIdRef.current = null
     const container = listContainerRef.current
     if (!container) return
-    const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&')
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&')
     const row = container.querySelector<HTMLElement>(`[data-defect-id="${escaped}"]`)
     row?.scrollIntoView?.({ block: 'center' })
   }, [selectedId])
@@ -78,7 +92,7 @@ export function FloorplanPage() {
     <Page
       title="우리 집 도면"
       description={unit ? `${unitName(unit)} · ${unit.planType ?? '타입 미정'}` : undefined}
-      actions={unit && <RegisterButtons />}
+      actions={unit && <RegisterButtons subdued={isPlacing} />}
     >
       <QueryView query={query}>
         {({ plan, defects }) => {
@@ -110,7 +124,9 @@ export function FloorplanPage() {
 
           const directSelected = shown.find((d) => d.id === selectedId) ?? null
           const activeTarget: DefectView | null = isPlacing
-            ? (directSelected?.canEdit ? directSelected : (unplacedEditable[0] ?? editableShown[0] ?? null))
+            ? directSelected?.canEdit
+              ? directSelected
+              : (unplacedEditable[0] ?? editableShown[0] ?? null)
             : directSelected
           const activeId = activeTarget?.id ?? null
           const currentIndex = activeTarget ? shown.findIndex((d) => d.id === activeTarget.id) : -1
@@ -120,7 +136,11 @@ export function FloorplanPage() {
           const hasRoom = (name: string | null | undefined): name is string =>
             Boolean(name && plan.rooms.some((room) => room.name === name))
           const candidateZoomRoom = isPlacing
-            ? (hasRoom(activeTarget?.space) ? activeTarget.space : hasRoom(filters.space) ? filters.space : undefined)
+            ? hasRoom(activeTarget?.space)
+              ? activeTarget.space
+              : hasRoom(filters.space)
+                ? filters.space
+                : undefined
             : hasRoom(filters.space)
               ? filters.space
               : isSelectedZoomed && hasRoom(activeTarget?.space)
@@ -128,12 +148,13 @@ export function FloorplanPage() {
                 : undefined
           const isZoomed = Boolean(candidateZoomRoom && !isWholePlan)
           const selectedRoom = isPlacing
-            ? (hasRoom(activeTarget?.space) ? activeTarget.space : filters.space ?? undefined)
+            ? hasRoom(activeTarget?.space)
+              ? activeTarget.space
+              : (filters.space ?? undefined)
             : (filters.space ?? (hasRoom(activeTarget?.space) ? activeTarget.space : undefined))
           const canZoomSelectedRoom = Boolean(!isPlacing && !filters.space && hasRoom(activeTarget?.space))
 
-          const startQuickPlace = (target?: DefectView | null, filterUnplaced = false) => {
-            if (filterUnplaced) set({ pin: 'unplaced' })
+          const startQuickPlace = (target?: DefectView | null) => {
             if (target) {
               restoreIdRef.current = target.id
               setSelectedId(target.id)
@@ -178,8 +199,7 @@ export function FloorplanPage() {
 
             if (remainingUnplaced.length > 0) {
               const currentPos = unplacedEditable.findIndex((d) => d.id === target.id)
-              const nextTarget =
-                unplacedEditable.slice(currentPos + 1).find((d) => d.id !== target.id) ?? remainingUnplaced[0]
+              const nextTarget = unplacedEditable.slice(currentPos + 1).find((d) => d.id !== target.id) ?? remainingUnplaced[0]
               setIsWholePlan(false)
               openDetail(nextTarget.id)
             } else {
@@ -192,95 +212,70 @@ export function FloorplanPage() {
             query.reload()
           }
 
-          return (
-            <VStack gap={4}>
-              <HStack gap={3} wrap="wrap" vAlign="center" hAlign="between">
-                <HStack gap={3} wrap="wrap" vAlign="center">
-                  <StatusFilter
-                    value={filters.status}
-                    counts={counts}
-                    onChange={(next) => set({ status: next === 'all' ? null : next })}
-                  />
-                  <Selector
-                    label="공간"
-                    isLabelHidden
-                    hasClear
-                    placeholder="모든 공간"
-                    width={isNarrow ? '100%' : 190}
-                    options={spaceOptions}
-                    value={filters.space}
-                    onChange={(next) => {
-                      setIsWholePlan(false)
-                      set({ space: next })
-                    }}
-                  />
-                </HStack>
-                <HStack gap={2} wrap="wrap" vAlign="center">
-                  {unplacedTotal > 0 && (
-                    <ToggleButton
-                      label={`미표시만 ${unplacedTotal}`}
-                      size="sm"
-                      isPressed={filters.unplacedOnly}
-                      onPressedChange={(on) => set({ pin: on ? 'unplaced' : null })}
-                    />
-                  )}
-                  <Button
-                    label={filters.sort === 'no' ? '정렬: 번호순' : '정렬: 최신순'}
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => set({ sort: filters.sort === 'no' ? 'newest' : 'no' })}
-                  />
-                  {editableShown.length > 0 && (
-                    <ToggleButton
-                      label={isPlacing ? '위치 찍기 중' : '위치 찍기'}
-                      size="sm"
-                      isPressed={isPlacing}
-                      onPressedChange={(on) => {
-                        if (on) startQuickPlace(activeTarget ?? unplacedEditable[0] ?? editableShown[0])
-                        else stopPlacing()
-                      }}
-                    />
-                  )}
-                </HStack>
-              </HStack>
-
-              {isPlacing && activeTarget && (
-                <Banner
-                  status="info"
-                  title={
-                    pendingPin
-                      ? `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 확인해 주세요`
-                      : `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 도면에서 눌러 주세요`
-                  }
-                  description={
-                    pendingPin
-                      ? "파란 핀을 끌거나 다른 곳을 눌러 미세 조정한 뒤 '이 위치 저장'을 눌러 확정하세요."
-                      : unplacedEditable.length > 0
-                        ? `도면을 눌러 미리 표시하고, 확인 뒤 저장하면 다음 미표시 하자로 넘어갑니다. (남은 미표시 ${unplacedEditable.length}건)`
-                        : "도면을 눌러 위치를 미리 확인한 뒤 '이 위치 저장'을 눌러 확정하세요."
-                  }
-                  endContent={
-                    <HStack gap={2} wrap="wrap">
-                      {pendingPin && (
-                        <>
-                          <Button label="이 위치 저장" size="sm" variant="primary" isLoading={isSavingPin} onClick={() => void confirmPin()} />
-                          <Button label="다시 찍기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={() => setPending(null)} />
-                        </>
-                      )}
-                      {(unplacedEditable.length > 1 || editableShown.length > 1) && (
-                        <Button label="건너뛰기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={skipPlacingTarget} />
-                      )}
-                      <Button label="종료" size="sm" variant="ghost" isDisabled={isSavingPin} onClick={stopPlacing} />
-                    </HStack>
-                  }
-                />
+          const placingActions = activeTarget ? (
+            <HStack gap={2} wrap="wrap">
+              {(unplacedEditable.length > 1 || editableShown.length > 1) && (
+                <Button label="건너뛰기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={skipPlacingTarget} />
               )}
+              <Button label="종료" size="sm" variant="ghost" isDisabled={isSavingPin} onClick={stopPlacing} />
+            </HStack>
+          ) : null
 
-              <Grid columns={{ minWidth: 320, max: 2 }} gap={5}>
-                <VStack gap={2} className="floorplan-sticky-col">
+          return (
+            <VStack gap={3}>
+              <VStack className="resident-surface" padding={isNarrow ? 3 : 4}>
+                <ResidentFilters
+                  filters={filters}
+                  counts={counts}
+                  spaces={spaceOptions}
+                  unplaced={unplacedTotal}
+                  onSpaceChange={() => setIsWholePlan(false)}
+                />
+              </VStack>
+
+              <Grid className="floorplan-layout" gap={4}>
+                <VStack
+                  gap={3}
+                  padding={isNarrow ? 3 : 4}
+                  ref={mapRef}
+                  style={{ minWidth: 0 }}
+                  tabIndex={-1}
+                  aria-label="도면"
+                  role="region"
+                  className={isNarrow ? 'resident-surface floorplan-region' : 'resident-surface floorplan-sticky-col floorplan-region'}
+                >
+                  {isPlacing && !activeTarget && (
+                    <Banner
+                      status="info"
+                      title="현재 조건에서 위치를 찍을 수 있는 하자가 없습니다"
+                      endContent={<Button label="종료" size="sm" variant="ghost" onClick={stopPlacing} />}
+                    />
+                  )}
+                  {isPlacing && activeTarget && (
+                    <VStack gap={2}>
+                      <Banner
+                        status="info"
+                        title={
+                          pendingPin
+                            ? `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 확인해 주세요`
+                            : `${activeTarget.no}. ${defectTitle(activeTarget)} 위치를 도면에서 눌러 주세요`
+                        }
+                        description={
+                          pendingPin
+                            ? '핀을 끌거나 도면을 다시 눌러 위치를 조정하세요.'
+                            : unplacedEditable.length > 0
+                              ? `저장하면 다음 하자로 넘어갑니다. 남은 미표시 ${unplacedEditable.length}건`
+                              : "도면을 눌러 위치를 미리 확인한 뒤 '이 위치 저장'을 눌러 확정하세요."
+                        }
+                        endContent={!isNarrow ? placingActions : undefined}
+                      />
+                      {isNarrow && <HStack hAlign="end">{placingActions}</HStack>}
+                    </VStack>
+                  )}
+
                   <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
                     {shownPins.length > 0 || isPlacing ? (
-                      <StatusLegend />
+                      <StatusLegend compact />
                     ) : (
                       <Text type="supporting">도면에 표시된 하자가 없습니다.</Text>
                     )}
@@ -318,21 +313,21 @@ export function FloorplanPage() {
                     </HStack>
                   </HStack>
 
-                  <Card padding={0}>
+                  <VStack style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-element)', overflow: 'hidden' }}>
                     <FloorPlan
                       plan={plan}
                       mirrored={unit?.mirrored ?? false}
                       pins={floorPins}
                       draftPin={pendingPin}
                       draftPinLabel={activeTarget ? `${activeTarget.no}번 표시할 위치` : '표시할 위치'}
-                      previousPin={isPlacing && pendingPin ? activeTarget?.pin ?? null : null}
+                      previousPin={isPlacing && pendingPin ? (activeTarget?.pin ?? null) : null}
                       selectedPinId={activeId}
                       selectedRoom={selectedRoom}
                       isZoomed={isZoomed}
                       overlapMode={isPlacing ? 'none' : 'cluster'}
                       hasZoomControls
                       onPick={
-                        isPlacing && activeTarget?.canEdit
+                        isPlacing && activeTarget?.canEdit && !isSavingPin
                           ? (point) => setPending({ targetId: activeTarget.id, point })
                           : undefined
                       }
@@ -347,45 +342,62 @@ export function FloorplanPage() {
                       }
                       label={isPlacing ? '하자 위치를 찍는 도면' : '하자 위치가 표시된 도면'}
                     />
-                  </Card>
+                  </VStack>
 
                   {isPlacing && activeTarget?.canEdit && pendingPin && (
-                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                      <Text type="supporting" color="secondary">
-                        파란 핀을 끌어서 위치를 더 정밀하게 맞출 수 있습니다.
-                      </Text>
-                      <HStack gap={2} wrap="wrap">
-                        <Button label="다시 찍기" size="sm" variant="secondary" isDisabled={isSavingPin} onClick={() => setPending(null)} />
-                        <Button label="이 위치 저장" size="sm" variant="primary" isLoading={isSavingPin} onClick={() => void confirmPin()} />
-                      </HStack>
-                    </HStack>
+                    <Grid columns={2} gap={2}>
+                      <Button label="다시 찍기" size="lg" variant="secondary" isDisabled={isSavingPin} onClick={() => setPending(null)} />
+                      <Button label="이 위치 저장" size="lg" variant="primary" isLoading={isSavingPin} onClick={() => void confirmPin()} />
+                    </Grid>
                   )}
 
+                  <Divider />
+
                   <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                    {unplacedShown.length > 0 ? (
-                      <Text type="supporting">도면에 표시하지 않은 하자가 {unplacedShown.length}건 있습니다.</Text>
-                    ) : (
-                      <Text type="supporting">
-                        {filters.space
-                          ? `${filters.space}의 하자 ${shown.length}건을 보고 있습니다.`
-                          : '방을 누르면 그 공간으로 확대됩니다.'}
+                    <VStack gap={0.5}>
+                      <Text type="supporting" weight="medium" color="primary" hasTabularNumbers>
+                        표시 {shownPins.length}건 · 미표시 {unplacedShown.length}건
                       </Text>
-                    )}
-                    <HStack gap={2} wrap="wrap">
-                      {!isPlacing && unplacedEditable.length > 0 && (
+                      {!isPlacing && !isZoomed && (
+                        <Text type="supporting" color="secondary">
+                          {filters.space ? `${filters.space} 하자 ${shown.length}건` : '방을 누르면 그 공간으로 확대됩니다.'}
+                        </Text>
+                      )}
+                    </VStack>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      {!isPlacing && !activeTarget && unplacedEditable.length > 0 && (
                         <Button
                           label="미표시 위치 찍기"
-                          size="sm"
-                          variant="permission"
-                          onClick={() => startQuickPlace(unplacedEditable[0], false)}
+                          icon={<Icon icon={MapPinPlus} size="sm" />}
+                          variant="soft"
+                          size="md"
+                          onClick={() => startQuickPlace(unplacedEditable[0])}
                         />
                       )}
-                      {filters.space && (
+                      {!isPlacing && !activeTarget && unplacedEditable.length === 0 && editableShown.length > 0 && (
+                        <Button
+                          label="위치 찍기"
+                          icon={<Icon icon={MapPinPlus} size="sm" />}
+                          variant="secondary"
+                          size="md"
+                          onClick={() => startQuickPlace(editableShown[0])}
+                        />
+                      )}
+                      {!isPlacing && filters.space && (
                         <Button
                           label={`${filters.space} 하자 등록`}
-                          size="sm"
+                          size="md"
                           variant="ghost"
                           href={`${paths.defectNew}?space=${encodeURIComponent(filters.space)}`}
+                        />
+                      )}
+                      {!isPlacing && isNarrow && !activeTarget && shown.length > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="md"
+                          icon={<Icon icon={ArrowDown} size="sm" />}
+                          label="목록으로 이동"
+                          onClick={() => jumpTo(listContainerRef.current)}
                         />
                       )}
                     </HStack>
@@ -393,42 +405,54 @@ export function FloorplanPage() {
                 </VStack>
 
                 {activeTarget ? (
-                  <VStack gap={3}>
-                    {shown.length > 1 && (
-                      <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                        <Button
-                          label={prevDefect ? `이전 (${prevDefect.no}번)` : '이전'}
-                          size="sm"
-                          variant="secondary"
-                          icon={<Icon icon="chevronLeft" size="sm" />}
-                          isDisabled={!prevDefect}
-                          onClick={() => prevDefect && openDetail(prevDefect.id)}
-                        />
-                        <Text type="supporting" hasTabularNumbers>
-                          {currentIndex + 1} / {shown.length}
-                        </Text>
-                        <Button
-                          label={nextDefect ? `다음 (${nextDefect.no}번)` : '다음'}
-                          size="sm"
-                          variant="secondary"
-                          endContent={<Icon icon="chevronRight" size="sm" />}
-                          isDisabled={!nextDefect}
-                          onClick={() => nextDefect && openDetail(nextDefect.id)}
-                        />
-                      </HStack>
-                    )}
-                    <Heading level={2}>
-                      {activeTarget.no}. {defectTitle(activeTarget)}
-                    </Heading>
-                    <HStack gap={3} vAlign="center" wrap="wrap">
-                      <StatusLabel status={activeTarget.status} />
-                      {!activeTarget.pin && (
-                        <Text type="supporting" color="accent" weight="medium">
-                          도면 미표시
-                        </Text>
+                  <VStack gap={3} padding={isNarrow ? 3 : 4} className="resident-surface" style={{ minWidth: 0 }}>
+                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                      <Button
+                        label="목록으로"
+                        size="sm"
+                        variant="ghost"
+                        icon={<Icon icon="chevronLeft" size="sm" />}
+                        isDisabled={isSavingPin}
+                        onClick={returnToList}
+                      />
+                      {shown.length > 1 && (
+                        <HStack gap={1.5} vAlign="center">
+                          <Button
+                            label={prevDefect ? `이전 (${prevDefect.no}번)` : '이전'}
+                            size="sm"
+                            variant="secondary"
+                            icon={<Icon icon="chevronLeft" size="sm" />}
+                            isDisabled={!prevDefect || isSavingPin}
+                            onClick={() => prevDefect && openDetail(prevDefect.id)}
+                          />
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            {currentIndex + 1} / {shown.length}
+                          </Text>
+                          <Button
+                            label={nextDefect ? `다음 (${nextDefect.no}번)` : '다음'}
+                            size="sm"
+                            variant="secondary"
+                            endContent={<Icon icon="chevronRight" size="sm" />}
+                            isDisabled={!nextDefect || isSavingPin}
+                            onClick={() => nextDefect && openDetail(nextDefect.id)}
+                          />
+                        </HStack>
                       )}
                     </HStack>
-                    <Text>{activeTarget.note || '설명이 없습니다.'}</Text>
+                    <Divider />
+                    <VStack gap={1.5}>
+                      <Heading level={2}>
+                        <Text as="span" color="secondary" hasTabularNumbers>
+                          {activeTarget.no}.
+                        </Text>{' '}
+                        {defectTitle(activeTarget)}
+                      </Heading>
+                      <HStack gap={3} vAlign="center" wrap="wrap">
+                        <StatusLabel status={activeTarget.status} />
+                        {!activeTarget.pin && <UnplacedLabel />}
+                      </HStack>
+                    </VStack>
+                    <Text color="primary">{activeTarget.note || '설명이 없습니다.'}</Text>
                     {activeTarget.photos.length > 0 && (
                       <Grid columns={2} gap={2}>
                         {activeTarget.photos.slice(0, 2).map((photo) => (
@@ -437,49 +461,87 @@ export function FloorplanPage() {
                       </Grid>
                     )}
                     {activeTarget.photos.length > 2 && <Text type="supporting">사진 {activeTarget.photos.length - 2}장 더 있음</Text>}
-                    <HStack gap={2} wrap="wrap">
-                      <Button label="자세히 보기" variant="primary" href={`${paths.defect(activeTarget.id)}${search}`} />
+                    <HStack gap={3} vAlign="center" wrap="wrap" paddingBlockStart={1}>
                       {activeTarget.canEdit && !isPlacing && (
                         <Button
-                          label={activeTarget.pin ? '위치 옮기기' : '도면에 위치 찍기'}
-                          variant="permission"
+                          label={activeTarget.pin ? '위치 옮기기' : '이 항목 위치 찍기'}
+                          icon={<Icon icon={MapPin} size="sm" />}
+                          variant="soft"
+                          size="md"
                           onClick={() => startQuickPlace(activeTarget)}
                         />
                       )}
-                      <Button label="목록으로" variant="ghost" onClick={returnToList} />
+                      <Link href={`${paths.defect(activeTarget.id)}${search}`} className="standalone-link">
+                        자세히 보기
+                        <Icon icon="chevronRight" size="sm" color="inherit" />
+                      </Link>
                     </HStack>
                   </VStack>
                 ) : shown.length === 0 ? (
-                  <EmptyState
-                    headingLevel={2}
-                    title={defects.length ? '조건에 맞는 하자가 없습니다' : '아직 등록한 하자가 없습니다'}
-                    description={
-                      defects.length
-                        ? '다른 상태나 공간을 선택하거나 필터를 풀어 보세요.'
-                        : '하자를 등록하면 도면에서 위치별로 확인할 수 있습니다.'
-                    }
-                    actions={
-                      filters.status !== 'all' || filters.space || filters.unplacedOnly ? (
-                        <Button label="필터 초기화" onClick={() => set({ status: null, space: null, pin: null })} />
-                      ) : undefined
-                    }
-                  />
+                  <VStack className="resident-surface" padding={isNarrow ? 3 : 4} style={{ minWidth: 0 }}>
+                    <EmptyState
+                      headingLevel={2}
+                      title={defects.length ? '조건에 맞는 하자가 없습니다' : '아직 등록한 하자가 없습니다'}
+                      description={
+                        defects.length
+                          ? '다른 상태나 공간을 선택하거나 필터를 풀어 보세요.'
+                          : '하자를 등록하면 도면에서 위치별로 확인할 수 있습니다.'
+                      }
+                      actions={
+                        filters.status !== 'all' || filters.space || filters.unplacedOnly ? (
+                          <Button label="필터 초기화" variant="soft" onClick={() => set({ status: null, space: null, pin: null })} />
+                        ) : undefined
+                      }
+                    />
+                  </VStack>
                 ) : (
-                  <VStack ref={listContainerRef}>
-                    <List hasDividers edge="flush" header={`총 ${shown.length}건 · 도면 번호나 목록을 누르면 내용과 사진이 나옵니다`}>
+                  <VStack
+                    style={{ minWidth: 0 }}
+                    padding={isNarrow ? 3 : 4}
+                    ref={listContainerRef}
+                    tabIndex={-1}
+                    role="region"
+                    aria-label="하자 목록"
+                    className="resident-surface"
+                    gap={2}
+                  >
+                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                      <Heading level={2}>총 {shown.length}건</Heading>
+                      <HStack gap={1} vAlign="center" wrap="wrap">
+                        {isNarrow && (
+                          <Button
+                            label="도면으로 이동"
+                            icon={<Icon icon={ArrowUp} size="sm" />}
+                            size="md"
+                            variant="ghost"
+                            onClick={() => jumpTo(mapRef.current)}
+                          />
+                        )}
+                        <SortButton sort={filters.sort} />
+                      </HStack>
+                    </HStack>
+                    <Text type="supporting" color="secondary">
+                      도면 번호나 목록을 누르면 내용과 사진이 나옵니다.
+                    </Text>
+                    <List hasDividers edge="flush">
                       {shown.map((d) => (
                         <ListItem
                           key={d.id}
                           data-defect-id={d.id}
-                          label={`${d.no}. ${defectTitle(d)}`}
+                          label={
+                            <Text weight="medium">
+                              <Text as="span" color="secondary" hasTabularNumbers>
+                                {d.no}.
+                              </Text>{' '}
+                              {defectTitle(d)}
+                            </Text>
+                          }
+                          description={isCompactList && !d.pin ? <UnplacedLabel /> : undefined}
                           endContent={
                             <HStack gap={2} vAlign="center">
-                              {!d.pin && (
-                                <Text type="supporting" color="accent">
-                                  미표시
-                                </Text>
-                              )}
+                              {!isCompactList && !d.pin && <UnplacedLabel />}
                               <StatusLabel status={d.status} isDecorative />
+                              <Icon icon="chevronRight" size="sm" color="secondary" />
                             </HStack>
                           }
                           onClick={() => openDetail(d.id)}

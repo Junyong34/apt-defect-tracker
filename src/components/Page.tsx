@@ -28,7 +28,7 @@ export function Page({ title, description, back, actions, width = 'wide', childr
   useRouteHeadingFocus(headingRef, pageTitleForPath(pathname))
 
   return (
-    <VStack hAlign="center">
+    <VStack width="100%" hAlign="center">
       <VStack gap={5} width="100%" maxWidth={maxWidths[width]}>
         <VStack gap={2}>
           {back && (

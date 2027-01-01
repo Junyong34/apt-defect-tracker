@@ -1,3 +1,5 @@
+import { Icon } from '@astryxdesign/core/Icon'
+import { ImageOff } from 'lucide-react'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
@@ -31,10 +33,12 @@ type Props = {
   onMark?: (point: Point) => void
   /** 목록 썸네일처럼 화면에 가까워졌을 때만 사진을 요청한다. */
   isLazy?: boolean
+  compact?: boolean
 }
 
 /** 사진은 4:3 틀 안에 잘리지 않게 넣는다. 그래야 동그라미 위치가 어느 화면에서나 같다. */
-export function Photo({ photo, alt, caption, onMark, isLazy = false }: Props) {
+export function Photo({ photo, alt, caption, onMark, compact, isLazy = false }: Props) {
+  const [failedUrl, setFailedUrl] = useState<string>()
   const frameRef = useRef<HTMLElement>(null)
   const [isVisible, setIsVisible] = useState(false)
   const shouldLoad = !isLazy || isVisible || typeof IntersectionObserver === 'undefined'
@@ -66,16 +70,26 @@ export function Photo({ photo, alt, caption, onMark, isLazy = false }: Props) {
   return (
     <VStack gap={1}>
       <VStack ref={frameRef} as="figure" onClick={onMark && mark} style={{ ...frameStyle, margin: 0, cursor: onMark && 'crosshair' }}>
-        {url ? (
-          <img src={url} alt={alt} loading={isLazy ? 'lazy' : undefined} decoding="async" style={imageStyle} />
-        ) : error ? (
-          <VStack height="100%" hAlign="center" vAlign="center">
-            <Text type="supporting">사진을 불러오지 못했습니다</Text>
+        {url && failedUrl !== url ? (
+          <img
+            src={url}
+            onError={() => setFailedUrl(url)}
+            alt={alt}
+            loading={isLazy ? 'lazy' : undefined}
+            decoding="async"
+            style={imageStyle}
+          />
+        ) : error || url ? (
+          <VStack height="100%" gap={compact ? 0.5 : 1.5} padding={compact ? 1 : 3} hAlign="center" vAlign="center">
+            <Icon icon={ImageOff} size={compact ? 'sm' : 'md'} color="secondary" />
+            <Text type="supporting" size={compact ? 'xsm' : 'sm'} justify="center">
+              {compact ? '불러오기 실패' : '사진을 불러오지 못했습니다'}
+            </Text>
           </VStack>
         ) : (
           <Skeleton width="100%" height="100%" radius="none" />
         )}
-        {photo.mark && (
+        {photo.mark && url && failedUrl !== url && (
           <svg viewBox="0 0 400 300" aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
             <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="var(--color-on-dark)" strokeWidth={11} />
             <circle cx={photo.mark.x * 400} cy={photo.mark.y * 300} r={44} fill="none" stroke="var(--color-error)" strokeWidth={6} />
