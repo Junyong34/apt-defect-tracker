@@ -5,11 +5,12 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { Selector } from '@astryxdesign/core/Selector'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Heading, Text } from '@astryxdesign/core/Text'
+import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
 import { useApi, useQuery } from '../../api/context'
 import { ContactList, ContactSearch } from '../../components/ContactList'
+import { DetailCard } from '../../components/DetailCard'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import { CONTACT_CATEGORIES, groupContacts, searchContacts, type Contact, type ContactInput } from '../../domain/contacts'
@@ -113,16 +114,15 @@ export function ContactsAdminPage() {
   const close = () => setEditing(null)
 
   return (
-    <Page title="연락처" description="저장하면 입주민 화면에 바로 나옵니다." actions={<Button label="연락처 추가" variant="primary" onClick={() => setEditing('new')} />}>
+    <Page title="연락처" description="저장하면 입주민 화면에 바로 나옵니다." width="full" actions={<Button label="연락처 추가" variant="primary" onClick={() => setEditing('new')} />}>
       <QueryView query={query}>
         {(contacts) => {
           const groups = groupContacts(searchContacts(contacts, words))
           return (
-            <VStack gap={5}>
+            <VStack gap={4}>
               <ContactSearch value={words} onChange={setWords} />
               {groups.map(({ category, contacts: rows }) => (
-                <VStack key={category} gap={2}>
-                  <Heading level={2}>{category}</Heading>
+                <DetailCard key={category} title={category}>
                   <ContactList
                     label={category}
                     contacts={rows}
@@ -133,7 +133,7 @@ export function ContactsAdminPage() {
                       </HStack>
                     )}
                   />
-                </VStack>
+                </DetailCard>
               ))}
               {groups.length === 0 && <EmptyState isCompact title={contacts.length ? '맞는 연락처가 없습니다' : '아직 등록된 연락처가 없습니다'} />}
             </VStack>

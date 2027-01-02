@@ -75,6 +75,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 
 - **입주민 핵심 3화면(홈·우리 집 하자·우리 집 도면)**은 공통으로 옅은 회색 바탕(`--color-background-body`) 위에 흰 섹션 면(`--color-background-surface`, `--radius-container`)을 올려 필터·목록·도면·현황 영역을 분리한다. 한 면 안의 항목은 가는 구분선으로 나눈다.
 - **하자 상세**도 같은 바탕을 쓰고 요약(번호·제목·처리 상태·사진·내용), 상세 정보, 도면 위치, 이웃 하자를 각각 [DetailCard](src/components/DetailCard.tsx)로 나눈다. 800px 이상에서는 사진과 도면을 왼쪽, 상세 정보를 오른쪽에 둔다.
+- **관리자 화면**도 같은 회색 바탕에 기능마다 [DetailCard](src/components/DetailCard.tsx) 하나를 쓴다. 메뉴는 흰 면이고 승인과 처리, 하자 현황, 설정으로 묶는다. 폭은 [AdminLayout](src/layouts/AdminLayout.tsx)에서만 정한다. 카드 안의 상태 타일은 `isInset`으로 테두리 없이 옅은 면만 쓴다.
 - **도면 영역**은 중첩 카드나 그림자 없이 얇은 외곽선(`--color-border`)으로 이미지 경계만 표시한다.
 - **겹치는 요소**는 더보기 메뉴, 선택 처리 하단 작업 바, 확인 대화상자처럼 본문 위에 뜰 때만 그림자를 쓴다. 도면 위에 작업 버튼을 띄워 핀을 가리지 않는다.
 
@@ -100,6 +101,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 누르는 목록은 `List`에 `edge="flush"`와 `row-list`를 함께 써서, 마우스를 올린 배경만 글자보다 좌우로 8 넓고 둥글게 한다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
 | [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 처리 상태는 제목 바로 아래 한 줄(미처리·처리 중·완료)에서 보고 바꾼다. 지금 상태만 상태색을 쓴다. 완료일이 지워지는 변경은 먼저 묻는다. ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. |
 | [연락처](src/components/ContactList.tsx) | `List`, `ListItem`, `Link` | 행 전체가 아니라 오른쪽 번호만 누르면 전화가 걸린다. 같은 제품을 여러 업체가 맡으면 이름 아래에 맡는 증상을 적는다. 업체는 이름 옆에 두고 설명은 아래 줄에 모은다. 홈에는 이름과 번호만 한 줄로 둔다. |
+| [관리자 목록](src/pages/admin/DefectTable.tsx) | `DetailCard`, [`FilterBar`](src/components/FilterBar.tsx), `Table` 또는 `List` | 거르는 칸과 목록을 한 카드에 둔다. 대부분의 줄에서 같은 값(승인, 공개 중, 없음)은 배지로 반복하지 않고 다른 경우만 알린다. 보조 정보는 열을 늘리지 않고 제목 아래 한 줄에 모은다. 좁은 화면에서는 표 대신 목록을 쓴다. 홈에는 앞의 몇 개만 두고 나머지는 펼치거나 전체 화면으로 보낸다. |
 | [리포트](src/pages/report/ReportPage.tsx) | `SegmentedControl`, `Selector`, `Button` | 상단에는 돌아가기, 제목, 사용법, 인쇄만 두고 양 끝을 종이의 양 끝과 맞춘다. 휴대폰에서는 돌아가기를 윗줄로 올린다. 출력할 내용을 고르는 선택은 종이 바로 위 왼쪽에 작은 크기(`sm`)로 두고 인쇄물에는 넣지 않는다. |
 | [입주안내문](src/pages/resident/MoveInGuidePage.tsx) | `Banner`, `TextInput`, `Collapsible` | 경고는 닫을 수 없다. 평소에는 제목만 접어 두고, 찾으면 제목 아래에 맞는 줄을 세 줄까지 보여준다. 제목만 맞은 결과가 하나뿐이면 바로 펼친다. 출처와 쪽 번호는 내용과 늘 함께 나온다. 안내문에 없고 덧붙인 글은 출처 대신 덧붙였다고 적는다. |
 | [위치 작업 영역](src/pages/resident/FloorplanPage.tsx) | 안내는 `Banner`, 확정 동작은 `Grid`와 `Button` | 현재 대상, 남은 수, 다음 동작을 한곳에 둔다. 둘러보기 중 도면 아래의 위치 작업 버튼은 하나만 노출한다(미표시 편집 대상이 있으면 ‘미표시 위치 찍기’, 모두 표시되었으면 ‘위치 찍기’). 위치 미리보기 중 저장 버튼은 한 개만 노출한다. |

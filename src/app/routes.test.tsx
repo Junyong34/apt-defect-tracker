@@ -204,6 +204,29 @@ describe('휴대폰의 관리자 화면은 표 대신 목록에 작업 버튼을
     fireEvent.click(change)
     expect(await screen.findByRole('heading', { name: /평면$/ })).toBeTruthy()
   })
+
+  it('세대 하자와 변경 기록도 잘리는 표 대신 목록으로 나온다', async () => {
+    open(paths.adminDefects, demoUids.superAdmin)
+    await title('세대 하자')
+    const row = await screen.findByRole('link', { name: /발코니\(주방\) 천장 누수/ })
+    expect(row.getAttribute('href')).toMatch(/^\/admin\/defects\/unit-/)
+    expect(screen.queryByRole('table')).toBeNull()
+    cleanup()
+    open(paths.adminLogs, demoUids.superAdmin)
+    await title('변경 기록')
+    expect(await screen.findByText(/^사유: 이사 여부/)).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('관리자 홈의 공종은 많은 것만 보이고 나머지는 눌러서 펼친다', async () => {
+    open(paths.admin, demoUids.superAdmin)
+    await title('관리자 홈')
+    const more = await screen.findByRole('button', { name: /나머지 \d+개 공종 보기/ })
+    const shown = screen.getAllByRole('progressbar').length
+    fireEvent.click(more)
+    expect(screen.getAllByRole('progressbar').length).toBeGreaterThan(shown)
+    expect(screen.getByRole('button', { name: '접기' })).toBeTruthy()
+  })
 })
 
 it('리포트는 사진이 더 있는 하자에만 남은 장수를 적고, 완료 사진은 세지 않는다', async () => {

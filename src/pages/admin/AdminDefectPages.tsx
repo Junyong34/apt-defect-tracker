@@ -1,13 +1,14 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { useState } from 'react'
 import { useOutletContext, useParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectDetail } from '../../components/DefectDetail'
+import { DetailCard } from '../../components/DetailCard'
+import { FilterBar } from '../../components/FilterBar'
 import { Page, QueryView } from '../../components/Page'
 import { PagedList } from '../../components/PagedList'
 import { ReasonDialog } from '../../components/ReasonDialog'
@@ -39,8 +40,8 @@ export function AdminDefectsPage() {
   )
   return (
     <Page title="세대 하자" description="볼 수만 있고 내용은 고칠 수 없습니다." width="full">
-      <VStack gap={4}>
-        <HStack gap={3} wrap="wrap">
+      <DetailCard>
+        <FilterBar>
           <StatusFilter value={status ?? 'all'} onChange={(next) => set({ status: clearAll(next) })} />
           <DongSelector dongs={dongs.data ?? []} value={dong} onChange={(value) => set({ dong: value })} />
           <Selector
@@ -54,11 +55,11 @@ export function AdminDefectsPage() {
             onChange={(value) => set({ trade: value })}
           />
           <SearchInput placeholder="동·호수, 위치, 내용" width={240} value={words} onChange={(value) => set({ q: value })} />
-        </HStack>
+        </FilterBar>
         <PagedList query={query} onPage={(next) => set({ page: next })}>
           {(defects) => <DefectTable scope="unit" defects={defects} hrefOf={paths.adminDefect} />}
         </PagedList>
-      </VStack>
+      </DetailCard>
     </Page>
   )
 }
@@ -76,13 +77,13 @@ export function AdminCommonPage() {
   )
   return (
     <Page title="공용부 하자" description="아파트 시설 글과 같은 타입끼리 나누는 글을 함께 승인합니다." width="full">
-      <VStack gap={4}>
+      <DetailCard>
         <TabList value={tab} onChange={(next) => set({ tab: next })} edge="outsetStart" hasDivider>
           <Tab value="pending" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
           <Tab value="all" label={`전체 ${query.data?.all ?? ''}`} />
         </TabList>
         {tab === 'all' && (
-          <HStack gap={3} wrap="wrap">
+          <FilterBar>
             <StatusFilter value={status ?? 'all'} onChange={(next) => set({ tab: 'all', status: clearAll(next) })} />
             <Selector
               label="구분"
@@ -98,12 +99,12 @@ export function AdminCommonPage() {
               onChange={(value) => set({ tab: 'all', kind: value })}
             />
             <SearchInput placeholder="위치, 내용" width={240} value={words} onChange={(value) => set({ tab: 'all', q: value })} />
-          </HStack>
+          </FilterBar>
         )}
         <PagedList query={query.data?.tab === tab ? query : { ...query, data: undefined }} onPage={(next) => set({ page: next })}>
           {(defects) => <DefectTable scope="common" defects={defects} hrefOf={paths.adminCommonDefect} />}
         </PagedList>
-      </VStack>
+      </DetailCard>
     </Page>
   )
 }
@@ -132,6 +133,7 @@ function AdminDetailPage({ scope }: { scope: Scope }) {
 
   return (
     <Page
+      width="full"
       title={defect ? `${defect.unit ? `${unitName(defect.unit)} ` : ''}${defect.no}. ${defectTitle(defect)}` : '하자 상세'}
       description={scope === 'unit' ? '읽기 전용입니다. 내용과 처리 상태는 그 집 입주민만 바꿉니다.' : undefined}
       back={scope === 'unit' ? { label: '세대 하자', href: paths.adminDefects } : { label: '공용부 하자', href: paths.adminCommon }}

@@ -5,11 +5,17 @@ import { statusLabel } from '../domain/format'
 import type { Status } from '../domain/types'
 import { StatusMark } from './StatusMark'
 
-/** 상세 화면에서 기능별 영역을 나누는 흰 면 */
-export function DetailCard({ title, children }: { title?: string; children: ReactNode }) {
+/** 기능별 영역을 나누는 흰 면. action은 제목 오른쪽에 둔다. */
+export function DetailCard({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <VStack gap={3} padding={4} className="resident-surface detail-card">
-      {title && <Heading level={2}>{title}</Heading>}
+      {title && !action && <Heading level={2}>{title}</Heading>}
+      {title && action && (
+        <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+          <Heading level={2}>{title}</Heading>
+          {action}
+        </HStack>
+      )}
       {children}
     </VStack>
   )
