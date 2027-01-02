@@ -44,6 +44,12 @@ if (!readFileSync(join(dir, 'index.html'), 'utf8').includes('script-src &#39;sel
 // 기본값이 'none'이라 이 줄이 없으면 manifest를 읽지 못해 홈 화면에 설치할 수 없다.
 if (!readFileSync(join(dir, 'index.html'), 'utf8').includes('manifest-src &#39;self&#39;')) problems.push('index.html: manifest-src 없음')
 
+// 처음에 받지 않는 파일은 다시 배포한 뒤 열어 둔 화면에서 못 불러온다. lazyPage로 새로고침을 처리한 관리자 화면만 허락한다.
+const indexHtml = readFileSync(join(dir, 'index.html'), 'utf8')
+for (const name of readdirSync(join(dir, 'assets'))) {
+  if (name.endsWith('.js') && !indexHtml.includes(name) && !name.startsWith('AdminApp-')) problems.push(`assets/${name}: 나중에 따로 불러오는 파일`)
+}
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)

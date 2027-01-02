@@ -4,9 +4,10 @@ import { createBrowserRouter, createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Providers } from './app/Providers'
 import { routes } from './app/routes'
+import { ErrorPage } from './pages/ErrorPage'
 import './index.css'
 
-const appRoutes = [{ Component: Providers, children: routes }]
+const appRoutes = [{ Component: Providers, ErrorBoundary: ErrorPage, children: routes }]
 
 /**
  * 초안 미리보기 페이지는 주소를 바꿀 수 없어 #defects--new 꼴로 화면을 기억한다.
