@@ -91,8 +91,8 @@ export function UnitsPage() {
     { keepsPrevious: true },
   )
   const [editing, setEditing] = useState<Unit | null>(null)
-  // 휴대폰에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
-  const isNarrow = useMediaQuery('(max-width: 768px)')
+  // 휴대폰과 세로 태블릿에서는 표의 마지막 열에 있는 작업 버튼이 화면 밖으로 밀리므로 목록으로 보여준다.
+  const isNarrow = useMediaQuery('(max-width: 1023px)')
   const orientationOf = (unit: Unit) => `${orientationLabel(unit.mirrored)}${unit.isOrientationChecked ? '' : ' (추정)'}`
   const openEdit = (unit: Unit) => <Button label="바꾸기" size="sm" onClick={() => setEditing(unit)} />
   const columns: TableColumn<UnitRow>[] = [
@@ -284,7 +284,7 @@ export function LogsPage() {
     { key: 'actor', header: '처리한 사람', width: pixel(120) },
     { key: 'at', header: '시간', width: pixel(160) },
   ]
-  const isNarrow = useMediaQuery('(max-width: 768px)')
+  const isNarrow = useMediaQuery('(max-width: 1023px)')
   const noMatch = <EmptyState isCompact title="조건에 맞는 기록이 없습니다" />
   return (
     <Page title="변경 기록" description="승인과 권한 변경 기록은 관리자도 고치거나 지울 수 없습니다. 회원을 완전히 삭제하면 그 회원의 이름만 지워집니다." width="full">

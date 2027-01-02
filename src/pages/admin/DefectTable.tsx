@@ -21,7 +21,7 @@ const statusNode = (d: DefectView) => (d.scope === 'type' ? <HouseholdCount coun
 
 export function DefectTable({ defects, scope, hrefOf }: { defects: DefectView[]; scope: Scope; hrefOf: (id: string) => string }) {
   // 좁은 화면에서는 표의 오른쪽 열이 잘리므로 목록으로 보여준다.
-  const isNarrow = useMediaQuery('(max-width: 768px)')
+  const isNarrow = useMediaQuery('(max-width: 1023px)')
   const empty = <EmptyState isCompact title="조건에 맞는 하자가 없습니다" />
 
   if (isNarrow) {
