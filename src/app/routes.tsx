@@ -23,6 +23,7 @@ import { DefectsPage } from '../pages/resident/DefectsPage'
 import { FloorplanPage } from '../pages/resident/FloorplanPage'
 import { MePage } from '../pages/resident/MePage'
 import { PhotosPage } from '../pages/resident/PhotosPage'
+import { MoveInGuidePage } from '../pages/resident/MoveInGuidePage'
 import { ResidentHomePage } from '../pages/resident/ResidentHomePage'
 import { paths } from './paths'
 import { RouteShell } from './RouteShell'
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
               { path: paths.commonDefect(), Component: CommonDefectPage },
               { path: paths.commonEdit(), Component: EditCommonDefectPage },
               { path: paths.contacts, Component: ContactsPage },
+              { path: paths.moveInGuide, Component: MoveInGuidePage },
               { path: paths.me, Component: MePage },
             ],
           },

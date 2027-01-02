@@ -34,6 +34,7 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   [paths.common, '공용부 하자'],
   [paths.report, '리포트'],
   [paths.contacts, '연락처'],
+  [paths.moveInGuide, '입주안내문'],
   [paths.me, '내 정보'],
 
   [paths.admin, '관리자 홈'],

@@ -4,6 +4,7 @@ import { commonInput, input, type DefectWorld, type defectRules } from './defect
 import type { eraseRules } from './eraseContract'
 import type { contactRules } from './contactContract'
 import type { floorplanRules } from './floorplanContract'
+import type { moveInGuideRules } from './moveInGuideContract'
 import { code, describeRules, type memberRules, type Rule } from './memberContract'
 import type { Api } from './types'
 
@@ -11,7 +12,7 @@ export type PhotoWorld = Omit<DefectWorld, 'ids'> & { ids: DefectWorld['ids'] & 
 
 const jpeg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
 /** 나머지 기능 전부. 새 기능을 어느 규칙에도 적지 않으면 여기서 타입 검사가 실패한다. */
-export const photoRules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules | keyof typeof floorplanRules | keyof typeof eraseRules | keyof typeof contactRules>]: Rule<PhotoWorld> } = {
+export const photoRules: { [K in Exclude<keyof Api, keyof typeof memberRules | keyof typeof defectRules | keyof typeof floorplanRules | keyof typeof eraseRules | keyof typeof contactRules | keyof typeof moveInGuideRules>]: Rule<PhotoWorld> } = {
   uploadPhoto: { needs: 'resident', call: (api) => api.uploadPhoto(jpeg()) },
   listWaitingPhotos: { needs: 'resident', call: (api) => api.listWaitingPhotos() },
   dropWaitingPhotos: { needs: 'resident', call: (api) => api.dropWaitingPhotos([]) },
