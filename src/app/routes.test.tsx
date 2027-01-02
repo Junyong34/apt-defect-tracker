@@ -36,10 +36,10 @@ const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1
 
 const residentPaths = [
   paths.home, paths.defects, paths.defectNew, paths.defectPhotos, paths.defectPhotosNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
-  paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.me,
+  paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.contacts, paths.me,
 ]
 const superPaths = [paths.adminStats, paths.adminDefects, paths.adminDefect('unit-1-1'), paths.adminFloorplans, paths.adminReports, paths.adminLogs]
-const adminPaths = [paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminUnits, '/admin/unknown', ...superPaths]
+const adminPaths = [paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminUnits, paths.adminContacts, '/admin/unknown', ...superPaths]
 
 describe('권한이 없는 사람은 자기 자리로 돌아간다', () => {
   const db = createDemoDb()
@@ -375,6 +375,49 @@ describe('공용부에 올릴 하자 고르기', () => {
     open(`${paths.commonTypeNew}?from=unit-1-1`, demoUids.residentA)
     await step('어디에 있는 하자인가요?')
     expect(screen.queryByRole('radio')).toBeNull()
+  })
+})
+
+describe('연락처', () => {
+  it('홈에는 두 곳만 나오고, 전체 보기에서 증상으로 찾아 전화를 건다', async () => {
+    const { router } = open(paths.home, demoUids.residentA)
+    const main = within(await screen.findByRole('region', { name: '주요 연락처' }, { timeout: 5000 }))
+    expect(main.getAllByRole('link', { name: /전화 걸기/ }).map((link) => link.getAttribute('href'))).toEqual(['tel:16705662', 'tel:0325550747'])
+    fireEvent.click(main.getByRole('link', { name: '주요 연락처 전체 보기' }))
+    await title('연락처')
+    expect(router.state.location.pathname).toBe(paths.contacts)
+    expect(screen.getAllByRole('link', { name: /전화 걸기/ })).toHaveLength(6)
+
+    const search = screen.getByRole('searchbox', { name: '연락처 검색' })
+    fireEvent.change(search, { target: { value: '소음' } })
+    expect(screen.getAllByRole('link', { name: /전화 걸기/ }).map((link) => link.getAttribute('href'))).toEqual(['tel:0267463424'])
+    fireEvent.change(search, { target: { value: '없는말' } })
+    await screen.findByText('맞는 연락처가 없습니다')
+    fireEvent.click(screen.getByRole('button', { name: '검색어 지우기' }))
+    expect(screen.getAllByRole('link', { name: /전화 걸기/ })).toHaveLength(6)
+  })
+
+  it('관리자가 추가하고 지우면 입주민 화면에 바로 나온다', async () => {
+    const db = createDemoDb()
+    open(paths.adminContacts, demoUids.admin, db)
+    await title('연락처')
+    fireEvent.click(await screen.findByRole('button', { name: '연락처 추가' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: /^이름/ }), { target: { value: '정수기' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('전화번호는 숫자와 하이픈(-)으로 적어 주세요.')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /^전화번호/ }), { target: { value: '1588-0000' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(db.contacts.at(-1)).toMatchObject({ name: '정수기', phone: '1588-0000', category: 'AS 콜센터' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: '하자센터 수정' }))
+    fireEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    expect(db.contacts.some((c) => c.name === '하자센터')).toBe(true)
+    fireEvent.click(await screen.findByRole('button', { name: '삭제하기' }))
+    await waitFor(() => expect(db.contacts.some((c) => c.name === '하자센터')).toBe(false))
+    cleanup()
+    open(paths.contacts, demoUids.residentA, db)
+    expect(await screen.findByRole('link', { name: '정수기 1588-0000 전화 걸기' }, { timeout: 5000 })).toBeTruthy()
+    expect(screen.queryByText('하자센터')).toBeNull()
   })
 })
 

@@ -17,6 +17,7 @@ import { UnitReportPage } from '../pages/report/ReportPage'
 import { CommonPage, MyPostsPage, TypePage } from '../pages/resident/CommonPages'
 import { CommonDefectPage, UnitDefectPage } from '../pages/resident/DefectDetailPages'
 import { EditCommonDefectPage, EditUnitDefectPage, NewCommonDefectPage, NewDefectFromPhotosPage, NewTypeDefectPage, NewUnitDefectPage } from '../pages/resident/DefectFormPages'
+import { ContactsPage } from '../pages/resident/ContactsPage'
 import { DeletedPage } from '../pages/resident/DeletedPage'
 import { DefectsPage } from '../pages/resident/DefectsPage'
 import { FloorplanPage } from '../pages/resident/FloorplanPage'
@@ -67,6 +68,7 @@ export const routes: RouteObject[] = [
               { path: paths.commonTypeNew, Component: NewTypeDefectPage },
               { path: paths.commonDefect(), Component: CommonDefectPage },
               { path: paths.commonEdit(), Component: EditCommonDefectPage },
+              { path: paths.contacts, Component: ContactsPage },
               { path: paths.me, Component: MePage },
             ],
           },

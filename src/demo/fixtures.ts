@@ -1,3 +1,4 @@
+import type { Contact, ContactCategory } from '../domain/contacts'
 import { QUICK_RELATION, type Defect, type DefectInput, type Floorplan, type LogEntry, type Member, type Part, type PhotoKind, type PlanType, type Symptom, type Unit } from '../domain/types'
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
@@ -9,6 +10,7 @@ export type DemoDb = {
   defects: Defect[]
   photos: StoredPhoto[]
   logs: LogEntry[]
+  contacts: Contact[]
   /** 관리자가 새로 올린 도면. 없는 타입은 원래 도면을 쓴다. */
   floorplans: Partial<Record<PlanType, Floorplan>>
 }
@@ -29,7 +31,7 @@ export const demoUids = {
 } as const
 
 export function createDemoDb(): DemoDb {
-  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [], floorplans: {} }
+  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [], contacts: [], floorplans: {} }
 
   db.units = [
     { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false, isOrientationChecked: true },
@@ -209,6 +211,15 @@ export function createDemoDb(): DemoDb {
   type('unit-1', demoUids.residentA, 3, ['욕실1', '바닥', '틈·단차', '줄눈', '세면대 아래에 물이 고여요', ['2026-12-14', '2026-12-14'], [0.5, 0.5]], { sameUnitIds: others(3) })
   type('unit-3', 'u-c', 4, ['침실1', '창', '작동 불량', '창호', '창문 손잡이가 끝까지 안 돌아가요', ['2026-12-30', '2026-12-30'], [0.35, 0.9]], { review: 'pending' })
   type('unit-5', demoUids.otherType, 1, ['거실', '바닥', '찍힘', '마루', '입주 전부터 마루가 찍혀 있어요', ['2026-12-15', '2026-12-15']], { planType: '59A' })
+
+  const contact = (category: ContactCategory, name: string, phone: string, extra: Partial<Contact> = {}) =>
+    db.contacts.push({ id: `contact-${db.contacts.length + 1}`, category, name, phone, company: '', handles: '', place: '', hours: '', email: '', aliases: '', isMain: false, ...extra })
+  contact('단지 생활', '하자센터', '1670-5662', { handles: '세대 하자', place: '경로당', hours: '평일·주말 09:00–16:00', isMain: true })
+  contact('단지 생활', '관리사무소', '032-555-0747', { handles: '관리비예치금 · 관리비', hours: '평일 09:00–18:00 / 주말·공휴일 09:00–16:00', email: 'office@example.com', aliases: '관리실 관리센터', isMain: true })
+  contact('AS 콜센터', '후드 · 빨래건조대', '1644-0806', { company: '하츠', handles: '렌지 작동 불량 · 화면 램프만', aliases: '렌지후드' })
+  contact('AS 콜센터', '렌지후드', '02-6746-3424', { company: '알텍이시스', handles: '모터 불량 · 렌지 흡입 불량 · 소음 건만' })
+  contact('AS 콜센터', '월패드', '1599-8866', { company: '㈜코맥스', aliases: '인터폰 비디오폰' })
+  contact('공공기관', '계양구청', '032-551-5701', { place: '인천시 계양구 계산새로 88' })
 
   db.logs = [
     { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '신청 반려', target: '정우진 (105동 1101호)', targetUid: demoUids.rejected, reason: '입주자 명부에서 이름을 찾지 못함' },

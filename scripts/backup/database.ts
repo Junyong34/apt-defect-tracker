@@ -16,6 +16,9 @@ const AUTH_TABLES = ['users', 'identities']
 /** 접속 횟수 제한용 기록. IP가 들어 있고 복구할 이유가 없다. */
 const SKIPPED = ['private.lookup_hits', 'private.quick_tries']
 
+/** supabase/migrations가 처음 내용을 넣는 표. 복구할 때는 백업에 든 내용으로 바꾼다. */
+const SEEDED = ['private.contacts']
+
 async function listTables(sql: Sql): Promise<TableHead[]> {
   // 앱의 표는 이름을 적어 두지 않고 모두 찾는다. 표를 추가해도 백업에서 빠지지 않는다. 계산되는 열은 넣을 수 없어 뺀다.
   return sql<TableHead[]>`
@@ -160,6 +163,7 @@ export async function restore(sql: Sql, file: string): Promise<Counts> {
         const missing = item.header.migrations.filter((version) => !target.includes(version))
         if (missing.length > 0) throw new Error(`복구할 DB에 표가 아직 없습니다. 먼저 supabase db push를 하세요. 빠진 것: ${missing.join(', ')}`)
         for (const { schema, table } of await listTables(db)) {
+          if (SEEDED.includes(`${schema}.${table}`)) continue
           const [{ used }] = await db<{ used: boolean }[]>`select exists (select from ${db(schema)}.${db(table)}) as used`
           if (used) throw new Error(`${schema}.${table}에 이미 내용이 있습니다. 덮어쓰지 않습니다. 빈 프로젝트에만 복구할 수 있습니다.`)
         }
@@ -167,6 +171,7 @@ export async function restore(sql: Sql, file: string): Promise<Counts> {
         await finish()
         current = item.table
         const { schema, table, columns } = current
+        if (SEEDED.includes(`${schema}.${table}`)) await db`truncate ${db(schema)}.${db(table)}`
         input = (await db`copy ${db(schema)}.${db(table)} (${db(columns)}) from stdin`.writable()) as NodeJS.WritableStream
         finished = Promise.race([once(input, 'finish'), once(input, 'close')])
         finished.catch(() => {})

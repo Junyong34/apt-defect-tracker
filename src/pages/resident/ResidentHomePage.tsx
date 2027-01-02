@@ -13,7 +13,9 @@ import { MapPinPlus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '../../api/context'
+import type { Api } from '../../api/types'
 import { paths } from '../../app/paths'
+import { ContactList } from '../../components/ContactList'
 import { DefectList } from '../../components/DefectList'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
@@ -28,6 +30,9 @@ import { RegisterButtons } from './RegisterButtons'
 const MAX_HOME_SPACES = 6
 /** 홈의 작은 미리보기 도면에서 번호가 너무 겹치지 않게 공간별 건수 보기를 기본으로 전환하는 기준 */
 const DENSE_PIN_LIMIT = 24
+
+/** 연락처를 읽지 못해도 홈의 나머지는 보여준다. */
+const loadMainContacts = (api: Api) => api.listContacts().then((all) => all.filter((c) => c.isMain), () => [])
 
 function HomeSection({
   title,
@@ -63,15 +68,15 @@ export function ResidentHomePage() {
   const isNarrow = useMediaQuery('(max-width: 48em)')
   const [mapMode, setMapMode] = useState<'auto' | 'counts' | 'pins'>('auto')
   const query = useQuery('resident-home', async (api) => {
-    const [home, defects, common] = await Promise.all([loadHome(api), api.listDefects(), api.listCommon()])
-    return { ...home, defects, common }
+    const [home, defects, common, contacts] = await Promise.all([loadHome(api), api.listDefects(), api.listCommon(), loadMainContacts(api)])
+    return { ...home, defects, common, contacts }
   })
   const data = query.data
 
   return (
     <Page title={data?.unit ? unitName(data.unit) : '홈'} actions={data?.unit && <RegisterButtons />}>
       <QueryView query={query}>
-        {({ unit, plan, defects, common }) => {
+        {({ unit, plan, defects, common, contacts }) => {
           const counts = statusCountsOf(defects)
           const total = defects.length
           const donePercent = total > 0 ? Math.round((counts.done / total) * 100) : 0
@@ -226,6 +231,10 @@ export function ResidentHomePage() {
                   />
                 </VStack>
               )}
+              <HomeSection title="주요 연락처" href={paths.contacts} isNarrow={isNarrow}>
+                <ContactList label="주요 연락처" contacts={contacts} isCompact />
+                {contacts.length === 0 && <Text color="secondary">전체 보기에서 연락처를 찾을 수 있습니다.</Text>}
+              </HomeSection>
               {planSection && spaceSection ? (
                 <>
                   <Grid className="home-pair-grid" columns={{ minWidth: 320, max: 2 }} gap={4}>

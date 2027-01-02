@@ -128,6 +128,10 @@ export function createSupabaseApi(client: SupabaseClient, { onMe, onDenied, send
     },
     requestUnit: (request) => call('request_unit', { request }),
     household: () => call('household'),
+    listContacts: () => call('list_contacts'),
+    adminCreateContact: (input) => call('admin_create_contact', { input }),
+    adminUpdateContact: (target, input) => call('admin_update_contact', { target, input }),
+    adminDeleteContact: (target) => call('admin_delete_contact', { target }),
     setDirection: (mirrored) => call('set_direction', { mirrored }),
 
     adminMemberPage: ({ isWaiting = false, state = null, words = '' }: Loose<MemberFilter>, page) => call('admin_member_page', { is_waiting: isWaiting, state, words, page }),

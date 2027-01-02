@@ -37,6 +37,7 @@ const resident = [
   ['하자 올리기 (시설 탭에서)', paths.commonNew],
   ['내가 올린 공용부 글', paths.commonMine],
   ['리포트 출력', paths.report],
+  ['연락처', paths.contacts],
   ['내 정보', paths.me],
 ]
 const admin = [
@@ -44,6 +45,7 @@ const admin = [
   ['회원 승인·관리', paths.adminMembers],
   ['공용부 하자 승인', paths.adminCommon],
   ['동·호수 관리', paths.adminUnits],
+  ['연락처 관리', paths.adminContacts],
 ]
 const superAdmin = [
   ['관리자 홈', paths.admin],
