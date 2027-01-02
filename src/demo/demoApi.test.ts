@@ -5,6 +5,7 @@ import { describeDefectContract } from '../api/defectContract'
 import { describeEraseContract } from '../api/eraseContract'
 import { describeFloorplanContract } from '../api/floorplanContract'
 import { describeMemberContract, type Who } from '../api/memberContract'
+import { describeMoveInGuideContract } from '../api/moveInGuideContract'
 import { describePhotoContract, type PhotoWorld } from '../api/photoContract'
 import { UNIT_SPACES } from '../domain/types'
 import { createDemoApi } from './demoApi'
@@ -50,6 +51,7 @@ describeDefectContract('초안용 가짜 서버', createWorld)
 describeFloorplanContract('초안용 가짜 서버', createWorld)
 describePhotoContract('초안용 가짜 서버', createWorld)
 describeContactContract('초안용 가짜 서버', createWorld)
+describeMoveInGuideContract('초안용 가짜 서버', createWorld)
 describeEraseContract('초안용 가짜 서버', createWorld)
 
 it('도면의 방 이름은 모두 등록할 수 있는 공간이다', () => {

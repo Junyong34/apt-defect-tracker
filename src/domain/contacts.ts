@@ -20,7 +20,7 @@ export type ContactInput = {
 export type Contact = ContactInput & { id: string }
 
 /** 띄어쓰기, 가운뎃점, 하이픈을 다르게 적어도 같은 말로 본다. */
-const squash = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+export const squash = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 /** 띄어 쓴 말이 모두 들어 있는 연락처만 남긴다. */
 export function searchContacts(contacts: Contact[], query: string): Contact[] {

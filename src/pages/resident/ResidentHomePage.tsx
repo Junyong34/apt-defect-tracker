@@ -235,6 +235,9 @@ export function ResidentHomePage() {
                 <ContactList label="주요 연락처" contacts={contacts} isCompact />
                 {contacts.length === 0 && <Text color="secondary">전체 보기에서 연락처를 찾을 수 있습니다.</Text>}
               </HomeSection>
+              <HomeSection title="입주안내문" action="찾아보기" linkLabel="입주안내문 찾아보기" href={paths.moveInGuide} isNarrow={isNarrow}>
+                <Text type="supporting">이사, 잔금, 분리수거처럼 궁금한 말로 찾습니다.</Text>
+              </HomeSection>
               {planSection && spaceSection ? (
                 <>
                   <Grid className="home-pair-grid" columns={{ minWidth: 320, max: 2 }} gap={4}>

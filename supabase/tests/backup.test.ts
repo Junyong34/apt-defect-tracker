@@ -11,7 +11,7 @@ import { approve } from '../../src/api/memberContract'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { createWorld, device, newAccount, PASSWORD, send, sql } from './local'
 
-const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'contacts'].map((name) => `private.${name}`)
+const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'contacts', 'move_in_guide'].map((name) => `private.${name}`)
 const EMPTIED = [...APP_TABLES, 'private.quick_tries']
 const TABLES = ['auth.users', 'auth.identities', ...APP_TABLES]
 const TRICKY = '따옴표 \' " 역슬래시 \\. \\N 탭\t줄\r\n바꿈 \u2028 😀'
