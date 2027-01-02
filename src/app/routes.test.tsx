@@ -221,6 +221,17 @@ it('한 세대 리포트의 첫 장에는 손으로 적을 접수 칸이 있고,
   expect(screen.queryByText(/출력일/)).toBeNull()
 })
 
+it('리포트의 상태 선택은 인쇄되지 않고, 맞는 하자가 없어도 남아서 되돌릴 수 있다', async () => {
+  open(paths.report, demoUids.residentA)
+  const filter = await screen.findByRole('radiogroup', { name: '처리 상태' }, { timeout: 5000 })
+  expect(filter.closest('.no-print')).toBeTruthy()
+  for (const name of ['미처리', '처리 중', '완료', '전체']) {
+    fireEvent.click(screen.getByRole('radio', { name }))
+    expect(screen.getByRole('radio', { name }).getAttribute('aria-checked')).toBe('true')
+  }
+  expect(document.querySelector('.report-sheet')).toBeTruthy()
+})
+
 it('여러 세대를 묶은 리포트에는 접수 칸이 없다', async () => {
   open(paths.adminReports, demoUids.superAdmin)
   expect(await screen.findByText('루시안트 전체 세대', {}, { timeout: 5000 })).toBeTruthy()

@@ -1,4 +1,5 @@
 import { Button } from '@astryxdesign/core/Button'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -45,29 +46,38 @@ function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: 
   const headingRef = useRef<HTMLHeadingElement>(null)
   useRouteHeadingFocus(headingRef, pageTitleForPath(pathname))
   const { ref, zoom } = useSheetZoom()
+  const isNarrow = useMediaQuery('(max-width: 480px)')
+  const backButton = (
+    <Button className="flush-start" label="돌아가기" href={backHref} variant="ghost" size={isNarrow ? 'sm' : 'md'} icon={<Icon icon="chevronLeft" size="sm" />} />
+  )
   const unit = isSingleUnit ? (data.defects[0]?.unit ?? null) : null
   const ordered = defects.toSorted((a, b) => (a.unit?.dong ?? 0) - (b.unit?.dong ?? 0) || (a.unit?.ho ?? 0) - (b.unit?.ho ?? 0) || a.no - b.no)
   return (
     <VStack role="main">
-      <HStack
+      <VStack
         className="no-print"
-        gap={3}
+        hAlign="center"
         padding={4}
-        wrap="wrap"
-        vAlign="center"
         style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--color-background-surface)', borderBlockEnd: '1px solid var(--color-border-emphasized)' }}
       >
-        <Button className="flush-start" label="돌아가기" href={backHref} variant="ghost" icon={<Icon icon="chevronLeft" size="sm" />} />
-        <StackItem size="fill">
-          <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
-            리포트
-          </Heading>
-        </StackItem>
-        <HelpButton title="리포트" />
-        {filters}
-        <Button label="인쇄 또는 PDF 저장" variant="primary" isDisabled={ordered.length === 0} onClick={() => window.print()} />
-      </HStack>
+        {/* 상단의 양 끝을 아래 종이의 양 끝과 맞춘다. 휴대폰에서는 돌아가기를 윗줄로 올려 제목과 인쇄 버튼을 한 줄에 둔다. */}
+        <HStack gap={isNarrow ? 2 : 3} wrap="wrap" vAlign="center" width="100%" maxWidth={SHEET_WIDTH}>
+          {isNarrow ? <HStack width="100%">{backButton}</HStack> : backButton}
+          <StackItem size="fill">
+            <HStack gap={2} vAlign="center">
+              <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
+                리포트
+              </Heading>
+              <HelpButton title="리포트" isQuiet />
+            </HStack>
+          </StackItem>
+          <Button label="인쇄 또는 PDF 저장" variant="primary" isDisabled={ordered.length === 0} onClick={() => window.print()} />
+        </HStack>
+      </VStack>
       <VStack ref={ref} hAlign="center" gap={5} className="report-area" style={{ margin: 16 }}>
+        <HStack className="no-print" gap={2} wrap="wrap" vAlign="center" width="100%" maxWidth={SHEET_WIDTH}>
+          {filters}
+        </HStack>
         {ordered.length === 0 ? (
           <EmptyState headingLevel={2} title="조건에 맞는 하자가 없습니다" />
         ) : (
@@ -90,7 +100,7 @@ export function UnitReportPage() {
           data={data}
           defects={data.defects.filter((d) => status === 'all' || d.status === status)}
           isSingleUnit
-          filters={<StatusFilter value={status} onChange={setStatus} />}
+          filters={<StatusFilter size="sm" value={status} onChange={setStatus} />}
         />
       )}
     </QueryView>
@@ -133,6 +143,7 @@ export function AdminReportPage() {
                 <Selector
                   label="대상"
                   isLabelHidden
+                  size="sm"
                   width={170}
                   value={target}
                   onChange={(value) => setTarget(value ?? ALL)}
@@ -143,7 +154,7 @@ export function AdminReportPage() {
                     ...[...units].map(([value, label]) => ({ value, label })),
                   ]}
                 />
-                <StatusFilter value={status} onChange={setStatus} />
+                <StatusFilter size="sm" value={status} onChange={setStatus} />
               </>
             }
           />
