@@ -445,6 +445,11 @@ describe('입주안내문', () => {
     fireEvent.change(search, { target: { value: '준비물' } })
     expect(screen.getByRole('button', { name: '구비서류' }).getAttribute('aria-expanded')).toBe('true')
 
+    // 우리가 덧붙인 글을 안내문의 내용처럼 보이지 않게 한다.
+    fireEvent.change(search, { target: { value: '소파' } })
+    expect(screen.getByText('입주안내문에 없는 내용으로, 이 사이트에서 덧붙인 안내입니다.')).toBeTruthy()
+    expect(screen.queryByText(/^출처: 입주안내문/)).toBeNull()
+
     fireEvent.change(search, { target: { value: '없는말' } })
     await screen.findByText('안내문에 없는 말입니다')
     fireEvent.click(screen.getByRole('button', { name: '검색어 지우기' }))

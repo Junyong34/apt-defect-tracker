@@ -48,7 +48,7 @@ type ItemProps = { section: GuideSection; /** 접혀 있을 때 보여줄, 찾�
 
 function GuideItem({ section, found = [], startsOpen = false }: ItemProps) {
   const [isOpen, setIsOpen] = useState(startsOpen)
-  const source = `출처: 입주안내문 ${section.pages}쪽`
+  const source = section.pages ? `출처: 입주안내문 ${section.pages}쪽` : '입주안내문에 없는 내용으로, 이 사이트에서 덧붙인 안내입니다.'
   return (
     <VStack gap={2} paddingBlock={2}>
       <Collapsible trigger={<Text type={found.length > 0 ? 'large' : 'body'}>{section.title}</Text>} isOpen={isOpen} onOpenChange={setIsOpen}>

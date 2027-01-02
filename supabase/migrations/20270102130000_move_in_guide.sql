@@ -6,8 +6,8 @@ create table private.move_in_guide (
   no int primary key,
   chapter text not null check (chapter <> ''),
   title text not null check (title <> ''),
-  -- 안내문에 찍힌 쪽 번호. 여러 쪽이면 '4, 7'
-  pages text not null check (pages ~ '^[0-9]+(, [0-9]+)*$'),
+  -- 안내문에 찍힌 쪽 번호. 여러 쪽이면 '4, 7'. 안내문에 없고 우리가 덧붙인 글이면 비운다.
+  pages text not null check (pages ~ '^([0-9]+(, [0-9]+)*)?$'),
   -- 한 줄이 한 문장이다. '## 소제목', '이름 | 값'. src/domain/moveInGuide.ts가 읽는다.
   body text not null check (body <> ''),
   -- 화면에는 나오지 않지만 이 말로도 찾힌다.

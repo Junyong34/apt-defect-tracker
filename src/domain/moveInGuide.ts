@@ -5,7 +5,7 @@ export type GuideSection = {
   no: number
   chapter: string
   title: string
-  /** 안내문에 찍힌 쪽 번호 */
+  /** 안내문에 찍힌 쪽 번호. 안내문에 없고 우리가 덧붙인 글이면 비어 있다. */
   pages: string
   /** 줄마다 '## 소제목', '이름 | 값', 또는 문장 */
   body: string
