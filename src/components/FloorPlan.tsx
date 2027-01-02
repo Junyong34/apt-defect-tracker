@@ -640,7 +640,7 @@ export function FloorPlan({
             header={<DialogHeader title="가까운 하자 고르기" subtitle="가까이 있는 번호 중 볼 하자를 선택하세요." onOpenChange={() => setCandidates(null)} />}
             content={
               <LayoutContent style={{ overscrollBehavior: 'contain' }}>
-                <List hasDividers edge="flush">
+                <List hasDividers edge="flush" className="row-list">
                   {candidates.pins.map((candidate) => (
                     <ListItem
                       key={candidate.id}

@@ -4,7 +4,6 @@ import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
@@ -15,6 +14,7 @@ import { useQuery } from '../../api/context'
 import type { Stats } from '../../api/types'
 import { paths } from '../../app/paths'
 import { useCanOpen } from '../../auth/useCanOpen'
+import { MoveIcon } from '../../components/MoveLink'
 import { Page, QueryView } from '../../components/Page'
 import { StatusTiles } from '../../components/StatusTiles'
 import type { LogEntry } from '../../domain/types'
@@ -52,7 +52,7 @@ function QueueCard({
               <Text>{title}</Text>
             </StackItem>
             <Badge variant={count > 0 ? 'warning' : 'neutral'} label={`${count}${unit}`} />
-            <Icon icon="chevronRight" size="sm" color="primary" />
+            <MoveIcon />
           </HStack>
           <Text type="supporting" color="secondary">
             {count > 0 ? hint : emptyHint}
@@ -64,7 +64,7 @@ function QueueCard({
             <StackItem size="fill">
               <Text>{title}</Text>
             </StackItem>
-            <Icon icon="chevronRight" size="sm" color="primary" />
+            <MoveIcon />
           </HStack>
           <HStack gap={2} vAlign="center" wrap="wrap">
             <HStack gap={1} vAlign="end">

@@ -18,6 +18,7 @@ import { paths } from '../../app/paths'
 import { ContactList } from '../../components/ContactList'
 import { DefectList } from '../../components/DefectList'
 import { FloorPlan } from '../../components/FloorPlan'
+import { MoveIcon, MoveLink } from '../../components/MoveLink'
 import { Page, QueryView } from '../../components/Page'
 import { StatusLegend } from '../../components/StatusLegend'
 import { StatusLabel } from '../../components/labels'
@@ -53,10 +54,9 @@ function HomeSection({
     <VStack role="region" aria-label={title} gap={3} padding={isNarrow ? 3 : 4} className="resident-surface">
       <HStack gap={2} vAlign="center" wrap="wrap" hAlign="between">
         <Heading level={2}>{title}</Heading>
-        <Link href={href} label={linkLabel ?? (action === '전체 보기' ? `${title} ${action}` : action)} className="standalone-link">
+        <MoveLink href={href} label={linkLabel ?? (action === '전체 보기' ? `${title} ${action}` : action)}>
           {action}
-          <Icon icon="chevronRight" size="sm" color="inherit" />
-        </Link>
+        </MoveLink>
       </HStack>
       {children}
     </VStack>
@@ -94,7 +94,7 @@ export function ResidentHomePage() {
           const spaceSection =
             unit && spaceSummaries.length > 0 ? (
               <HomeSection title="공간별 하자" href={`${paths.defects}?view=grouped`} isNarrow={isNarrow}>
-                <List hasDividers edge="flush">
+                <List hasDividers edge="flush" className="row-list">
                   {topSpaces.map((item) => (
                     <ListItem
                       key={item.space}
@@ -106,7 +106,7 @@ export function ResidentHomePage() {
                           <Text hasTabularNumbers>
                             {item.total}건
                           </Text>
-                          <Icon icon="chevronRight" size="sm" color="primary" />
+                          <MoveIcon />
                         </HStack>
                       }
                     />

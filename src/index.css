@@ -91,6 +91,38 @@ body {
   }
 }
 
+/* 화살표 그림은 24칸 중 오른쪽 4칸이 비어 있다. 그만큼 밀어 화살표 끝을 카드의 오른쪽 선에 맞춘다. */
+.move-icon {
+  transform: translateX(calc(100% * 4 / 24));
+}
+
+/* 누르는 줄의 회색 배경은 글자보다 좌우로 8 넓고 모서리가 둥글다. 글자와 줄 사이 선은 제목과 같은 폭에 그대로 둔다. */
+.row-list {
+  margin-inline: calc(-1 * var(--spacing-2));
+}
+.row-list > li {
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-element);
+  border-block-end-color: transparent;
+  box-shadow: none;
+  /* 목록이 좌우를 잘라내므로 초점 테두리를 줄 안쪽에 그린다. */
+  outline-offset: -2px;
+}
+.row-list > li:not(:last-child) {
+  background-image: linear-gradient(var(--color-border), var(--color-border));
+  background-origin: border-box;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--spacing-2)) var(--border-width);
+}
+/* 배경이 생긴 줄의 위아래 선은 둥근 모서리와 겹치지 않게 숨긴다. */
+@media (hover: hover) {
+  .row-list > li:hover,
+  .row-list > li:has(+ li:hover) {
+    background-image: none;
+  }
+}
+
 /* 좁은 화면에서는 등록 버튼 두 개가 행 너비를 나눠 쓰고, 글자가 길면 두 행으로 쌓인다. */
 @media (max-width: 768px) {
   .page-actions:has(.register-buttons),
