@@ -20,6 +20,24 @@ body {
   }
 }
 
+/* 설치 안내는 아래쪽 메뉴 위에 떠 있고, 내용이 짧아도 화면 아래쪽에 붙는다. */
+.resident-content {
+  display: flex;
+  flex-direction: column;
+}
+.resident-content > * {
+  flex-grow: 1;
+}
+.resident-content > :has(> .install-popup) {
+  row-gap: var(--spacing-4);
+}
+.install-popup {
+  position: sticky;
+  bottom: var(--photo-bar-bottom);
+  z-index: 1;
+  margin-block-start: auto;
+}
+
 /* 상태 타일 3열이 현재 글자 크기에서 안 들어가면 한 열 목록으로 전환한다. */
 .status-tiles {
   container-type: inline-size;

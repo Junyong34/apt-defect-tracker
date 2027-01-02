@@ -13,6 +13,7 @@ import { Outlet, useLocation } from 'react-router'
 import logo from '../assets/luciant.svg'
 import { paths } from '../app/paths'
 import { useCanOpen } from '../auth/useCanOpen'
+import { InstallPopup } from '../install/InstallPopup'
 import { DirectionGate } from './DirectionGate'
 
 const items = [
@@ -84,7 +85,7 @@ export function ResidentLayout() {
       }
     >
       <VStack className="resident-canvas" minHeight="100%" style={{ background: usesSurfaceCanvas ? 'var(--color-background-body)' : undefined }}>
-        <StackItem size="fill">
+        <StackItem size="fill" className="resident-content">
           <VStack
             paddingBlock={isNarrow ? 4 : 6}
             style={{
@@ -94,6 +95,8 @@ export function ResidentLayout() {
           >
             <DirectionGate>
               <Outlet />
+              {/* 등록이나 도면 작업을 가리지 않게 홈에서만 띄운다. */}
+              {pathname === paths.home && <InstallPopup />}
             </DirectionGate>
           </VStack>
         </StackItem>

@@ -41,6 +41,9 @@ for (const header of ['X-Robots-Tag: noindex', 'X-Frame-Options: DENY', 'X-Conte
 
 if (!readFileSync(join(dir, 'index.html'), 'utf8').includes('script-src &#39;self&#39;;')) problems.push('index.html: Content-Security-Policy 없음')
 
+// 기본값이 'none'이라 이 줄이 없으면 manifest를 읽지 못해 홈 화면에 설치할 수 없다.
+if (!readFileSync(join(dir, 'index.html'), 'utf8').includes('manifest-src &#39;self&#39;')) problems.push('index.html: manifest-src 없음')
+
 if (problems.length > 0) {
   console.error(problems.join('\n'))
   process.exit(1)
