@@ -33,6 +33,7 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   [paths.commonDefect(), '공용부 하자 상세'],
   [paths.common, '공용부 하자'],
   [paths.report, '리포트'],
+  [paths.contacts, '연락처'],
   [paths.me, '내 정보'],
 
   [paths.admin, '관리자 홈'],
@@ -43,6 +44,7 @@ const ROUTE_TITLES: RouteTitleEntry[] = [
   [paths.adminDefect(), '세대 하자 상세'],
   [paths.adminDefects, '세대 하자'],
   [paths.adminUnits, '동·호수'],
+  [paths.adminContacts, '연락처 관리'],
   [paths.adminFloorplans, '도면'],
   [paths.adminReports, '관리자 리포트'],
   [paths.adminLogs, '변경 기록'],

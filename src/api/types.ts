@@ -1,3 +1,4 @@
+import type { Contact, ContactInput } from '../domain/contacts'
 import type {
   Approval,
   DefectInput,
@@ -87,6 +88,8 @@ export type Api = {
   setDirection(mirrored: boolean): Promise<void>
 
   household(): Promise<string[]>
+  /** 등록한 순서 */
+  listContacts(): Promise<Contact[]>
   listDefects(): Promise<DefectView[]>
   createDefect(input: DefectInput): Promise<string>
   listCommon(): Promise<DefectView[]>
@@ -151,6 +154,10 @@ export type Api = {
   /** 시설 글과 타입 글 전체. 역시 리포트에서만 쓴다. */
   adminCommon(): Promise<DefectView[]>
   adminReviewCommon(id: string, version: number, isApproved: boolean, reason: string): Promise<void>
+  adminCreateContact(input: ContactInput): Promise<string>
+  adminUpdateContact(id: string, input: ContactInput): Promise<void>
+  /** 목록에서만 뺀다. 행은 남긴다. */
+  adminDeleteContact(id: string): Promise<void>
   /** 단지에 있는 동 번호 */
   adminDongs(): Promise<number[]>
   adminUnitPage(filter: UnitFilter, page: number): Promise<Paged<UnitRow>>

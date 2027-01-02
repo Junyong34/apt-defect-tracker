@@ -1,4 +1,5 @@
 import { ApiError } from '../api/ApiError'
+import { CONTACT_CATEGORIES, type ContactInput } from './contacts'
 import {
   COMMON_PLACES,
   OLD_PARTS,
@@ -116,6 +117,27 @@ export function parseUnitRequest(raw: unknown): UnitRequest {
     planType: raw.planType === null ? null : oneOf(PLAN_TYPES, raw.planType, '평면 타입'),
     mirrored: typeof raw.mirrored === 'boolean' ? raw.mirrored : null,
   }
+}
+
+/** tel:과 mailto: 주소가 되므로 정해진 글자만 받는다. DB의 private.parse_contact와 같다. */
+export function parseContactInput(raw: unknown): ContactInput {
+  if (!isRecord(raw)) throw new ApiError('invalid', '입력 값이 올바르지 않습니다.')
+  const input: ContactInput = {
+    category: oneOf(CONTACT_CATEGORIES, raw.category, '분류'),
+    name: text(raw.name, 40, '이름'),
+    phone: text(raw.phone, 20, '전화번호'),
+    company: text(raw.company, 40, '업체'),
+    handles: text(raw.handles, 100, '맡는 일이나 증상'),
+    place: text(raw.place, 100, '위치'),
+    hours: text(raw.hours, 100, '운영 시간'),
+    email: text(raw.email, 100, '이메일'),
+    aliases: text(raw.aliases, 100, '다른 검색어'),
+    isMain: raw.isMain === true,
+  }
+  if (!input.name) throw new ApiError('invalid', '이름을 적어 주세요.')
+  if (!/^[0-9][0-9-]{1,18}[0-9]$/.test(input.phone)) throw new ApiError('invalid', '전화번호는 숫자와 하이픈(-)으로 적어 주세요.')
+  if (input.email && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$/.test(input.email)) throw new ApiError('invalid', '이메일을 다시 확인해 주세요.')
+  return input
 }
 
 const easyPins = ['112233', '223344', '123321', '147258', '258369', '159357', '159753', '258456']

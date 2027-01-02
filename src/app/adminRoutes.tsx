@@ -3,6 +3,7 @@ import { RequireArea } from '../auth/RequireArea'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { AdminCommonDefectPage, AdminCommonPage, AdminDefectPage, AdminDefectsPage } from '../pages/admin/AdminDefectPages'
 import { AdminHomePage } from '../pages/admin/AdminHomePage'
+import { ContactsAdminPage } from '../pages/admin/ContactsAdminPage'
 import { MembersPage } from '../pages/admin/MembersPage'
 import { FloorplansPage, LogsPage, UnitsPage } from '../pages/admin/SettingsPages'
 import { StatsPage } from '../pages/admin/StatsPage'
@@ -22,6 +23,7 @@ export const adminRoutes: RouteObject[] = [
       { path: under(paths.adminCommon), Component: AdminCommonPage },
       { path: under(paths.adminCommonDefect()), Component: AdminCommonDefectPage },
       { path: under(paths.adminUnits), Component: UnitsPage },
+      { path: under(paths.adminContacts), Component: ContactsAdminPage },
       {
         element: <RequireArea area="superAdmin" />,
         children: [

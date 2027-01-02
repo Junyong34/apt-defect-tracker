@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
+import { describeContactContract } from '../api/contactContract'
 import { describeDefectContract } from '../api/defectContract'
 import { describeEraseContract } from '../api/eraseContract'
 import { describeFloorplanContract } from '../api/floorplanContract'
@@ -48,6 +49,7 @@ describeMemberContract('초안용 가짜 서버', createWorld)
 describeDefectContract('초안용 가짜 서버', createWorld)
 describeFloorplanContract('초안용 가짜 서버', createWorld)
 describePhotoContract('초안용 가짜 서버', createWorld)
+describeContactContract('초안용 가짜 서버', createWorld)
 describeEraseContract('초안용 가짜 서버', createWorld)
 
 it('도면의 방 이름은 모두 등록할 수 있는 공간이다', () => {

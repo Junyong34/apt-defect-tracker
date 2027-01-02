@@ -1,10 +1,11 @@
 import { ApiError } from '../api/ApiError'
 import type { Api, ErasePreview, Me, MemberRow, UnitStat } from '../api/types'
 import { contactOf, defectTitle, lineOf, orientationLabel, roleLabel, statusLabel, todayInSeoul, unitName } from '../domain/format'
+import type { ContactInput } from '../domain/contacts'
 import { pageOf } from '../domain/page'
 import { canDecideRequest, canDelete, canEdit, canManageMember, canMarkSame, canRead, canRestore, canSetStatus, meetsLevel, type Actor, type Level } from '../domain/policy'
 import { PLAN_TYPES, type PlanType, type Defect, type DefectInput, type DefectView, type Floorplan, type Member, type Scope, type Status, type UnitLabel } from '../domain/types'
-import { assertJpeg, MAX_PHOTOS, MAX_WAITING_PHOTOS, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
+import { assertJpeg, MAX_PHOTOS, MAX_WAITING_PHOTOS, parseContactInput, parseDefectInput, parsePlanImages, parseUnitRequest, requireReason } from '../domain/validate'
 import type { DemoDb } from './fixtures'
 import { demoFloorplan } from './floorplans'
 
@@ -212,7 +213,45 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
       })
   const sortedUnits = () => db.units.toSorted((a, b) => a.dong - b.dong || a.ho - b.ho)
 
+  const findContact = (id: string) => {
+    const contact = db.contacts.find((c) => c.id === id)
+    if (!contact) throw new ApiError('not_found', '없는 연락처입니다.')
+    return contact
+  }
+  const readContact = (raw: unknown, id?: string): ContactInput => {
+    const input = parseContactInput(raw)
+    if (input.isMain && db.contacts.filter((c) => c.isMain && c.id !== id).length >= 4) throw new ApiError('conflict', '홈에는 네 곳까지 보여줄 수 있습니다. 다른 연락처를 먼저 홈에서 빼 주세요.')
+    return input
+  }
+
   const endpoints: Endpoints = {
+    listContacts: { needs: 'resident', run: async () => structuredClone(db.contacts) },
+    adminCreateContact: {
+      needs: 'admin',
+      run: async (actor, raw) => {
+        const contact = { ...readContact(raw), id: newId() }
+        db.contacts.push(contact)
+        log(actor, '연락처 추가', `${contact.name} ${contact.phone}`)
+        return contact.id
+      },
+    },
+    adminUpdateContact: {
+      needs: 'admin',
+      run: async (actor, id, raw) => {
+        const contact = findContact(id)
+        const input = readContact(raw, id)
+        log(actor, '연락처 수정', `${input.name} ${input.phone}`, contact.phone === input.phone ? '' : `이전 번호 ${contact.phone}`)
+        Object.assign(contact, input)
+      },
+    },
+    adminDeleteContact: {
+      needs: 'admin',
+      run: async (actor, id) => {
+        const contact = findContact(id)
+        db.contacts.splice(db.contacts.indexOf(contact), 1)
+        log(actor, '연락처 삭제', `${contact.name} ${contact.phone}`)
+      },
+    },
     me: { needs: 'member', run: async (actor) => toMe(actor) },
     lookupUnit: {
       needs: 'public',

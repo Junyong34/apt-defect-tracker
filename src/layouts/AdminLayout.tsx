@@ -6,7 +6,7 @@ import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { VStack } from '@astryxdesign/core/Stack'
-import { ArrowLeftRight, Building2, ChartColumn, ClipboardList, FileText, History, House, LogOut, Map, UsersRound, Warehouse } from 'lucide-react'
+import { ArrowLeftRight, Building2, ChartColumn, ClipboardList, FileText, History, House, LogOut, Map, Phone, UsersRound, Warehouse } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router'
 import { useAuth, useQuery } from '../api/context'
 import symbol from '../assets/symbol.svg'
@@ -24,6 +24,7 @@ const items = [
 ] as const
 const settings = [
   { label: '동·호수', href: paths.adminUnits, icon: Warehouse },
+  { label: '연락처', href: paths.adminContacts, icon: Phone },
   { label: '도면', href: paths.adminFloorplans, icon: Map, isSuperOnly: true },
   { label: '변경 기록', href: paths.adminLogs, icon: History, isSuperOnly: true },
 ] as const

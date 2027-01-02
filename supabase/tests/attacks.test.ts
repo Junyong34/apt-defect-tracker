@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { contactRules } from '../../src/api/contactContract'
 import { commonInput, defectRules, input } from '../../src/api/defectContract'
 import { eraseRules } from '../../src/api/eraseContract'
 import { floorplanRules } from '../../src/api/floorplanContract'
@@ -37,7 +38,7 @@ describe('밖에서 부를 수 있는 것', () => {
     // 사진을 올리고 여는 두 기능은 Worker를 거치며 함수 셋으로 나뉜다. 남은 파일 지우기도 Worker가 한다.
     const { uploadPhoto: _upload, photoUrl: _open, ...waitingRules } = photoRules
     const { adminSweepPhotos: _sweep, ...ownEraseRules } = eraseRules
-    const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules, ...ownEraseRules }).map(snake)
+    const names = Object.keys({ ...memberRules, ...defectRules, ...floorplanRules, ...waitingRules, ...ownEraseRules, ...contactRules }).map(snake)
     expect(await callable('authenticated')).toEqual([...names, 'admin_forget_erased_photos', 'begin_photo', 'finish_photo', 'open_photo', 'quick_login', 'quick_request'].sort())
     expect(await callable('anon')).toEqual(['lookup_unit'])
     expect(await callable('service_role')).toEqual([])
@@ -73,13 +74,13 @@ describe('밖에서 부를 수 있는 것', () => {
   })
   it('표와 내부 함수를 직접 부르면 최고 관리자와 비밀 키도 거절된다', async () => {
     for (const client of [device(), world.client('residentA'), world.client('superAdmin'), secret]) {
-      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'quick_tries']) {
+      for (const table of ['members', 'units', 'logs', 'lookup_hits', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'quick_tries', 'contacts']) {
         expect((await client.from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).select()).data).toBeNull()
         expect((await client.schema('private').from(table).insert({})).error).toBeTruthy()
       }
       expect((await client.schema('auth').from('users').select()).data).toBeNull()
-      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos', 'linked_uid', 'quick_device', 'is_weak_pin', 'erase_plan', 'erase_target', 'erasing', 'can_erase']) {
+      for (const name of ['first_super_admin', 'register', 'member_json', 'defect_json', 'find_defect', 'jpeg_size', 'attach_photos', 'input_photos', 'linked_uid', 'quick_device', 'is_weak_pin', 'erase_plan', 'erase_target', 'erasing', 'can_erase', 'parse_contact', 'find_contact']) {
         expect((await client.rpc(name, {})).error).toBeTruthy()
         expect((await client.schema('private').rpc(name, {})).error).toBeTruthy()
       }

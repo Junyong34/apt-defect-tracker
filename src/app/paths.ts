@@ -29,6 +29,7 @@ export const paths = {
   commonDefect: (id = ':id') => `/common/${id}`,
   commonEdit: (id = ':id') => `/common/${id}/edit`,
   report: '/report',
+  contacts: '/contacts',
   me: '/me',
 
   admin: '/admin',
@@ -39,6 +40,7 @@ export const paths = {
   adminDefects: '/admin/defects',
   adminDefect: (id = ':id') => `/admin/defects/${id}`,
   adminUnits: '/admin/units',
+  adminContacts: '/admin/contacts',
   adminFloorplans: '/admin/floorplans',
   adminReports: '/admin/reports',
   adminLogs: '/admin/logs',

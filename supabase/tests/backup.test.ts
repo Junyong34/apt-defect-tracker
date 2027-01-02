@@ -11,7 +11,7 @@ import { approve } from '../../src/api/memberContract'
 import { createSupabaseAuth } from '../../src/api/supabaseAuth'
 import { createWorld, device, newAccount, PASSWORD, send, sql } from './local'
 
-const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices'].map((name) => `private.${name}`)
+const APP_TABLES = ['units', 'members', 'logs', 'defects', 'defect_changes', 'floorplans', 'photos', 'erased_photos', 'quick_accounts', 'quick_devices', 'contacts'].map((name) => `private.${name}`)
 const EMPTIED = [...APP_TABLES, 'private.quick_tries']
 const TABLES = ['auth.users', 'auth.identities', ...APP_TABLES]
 const TRICKY = '따옴표 \' " 역슬래시 \\. \\N 탭\t줄\r\n바꿈 \u2028 😀'
@@ -51,6 +51,8 @@ describe('백업과 복구', () => {
     expect((await stat(file)).mode & 0o777).toBe(0o600)
 
     await wipe()
+    // 새로 만든 DB에는 처음 연락처가 들어 있다. 백업의 것으로 바뀌어야 한다.
+    await sql`insert into private.contacts (category, name, phone) values ('기타', '처음 연락처', '119')`
     expect(await restore(sql, file)).toEqual(counts)
     expect(await contents()).toEqual(before)
     // 로그인 상태는 백업하지 않는다. 전에 받은 토큰은 쓸 수 없고 다시 로그인해야 한다.
