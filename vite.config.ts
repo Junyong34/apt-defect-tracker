@@ -10,6 +10,7 @@ const contentSecurityPolicy = (supabaseUrl = '') =>
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    "manifest-src 'self'",
     `connect-src 'self' ${supabaseUrl && new URL(supabaseUrl).origin}`.trim(),
     "base-uri 'none'",
     "form-action 'none'",
