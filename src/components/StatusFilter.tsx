@@ -8,14 +8,16 @@ type Props = {
   value: StatusFilterValue
   onChange: (value: StatusFilterValue) => void
   fill?: boolean
+  size?: 'sm' | 'md'
   counts?: Record<Status, number>
 }
 
-export function StatusFilter({ value, onChange, counts, fill }: Props) {
+export function StatusFilter({ value, onChange, counts, fill, size = 'md' }: Props) {
   const total = counts ? counts.open + counts.doing + counts.done : null
   const withCount = (label: string, count: number | null) => (count === null ? label : `${label} ${count}`)
   return (
     <SegmentedControl
+      size={size}
       layout={fill ? 'fill' : 'hug'}
       label="처리 상태"
       value={value}

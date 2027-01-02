@@ -59,15 +59,19 @@ function ReportFrame({ backHref, filters, title, data, defects, isSingleUnit }: 
       >
         <Button className="flush-start" label="돌아가기" href={backHref} variant="ghost" icon={<Icon icon="chevronLeft" size="sm" />} />
         <StackItem size="fill">
-          <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
-            리포트
-          </Heading>
+          <HStack gap={2} vAlign="center">
+            <Heading ref={headingRef} tabIndex={-1} className="route-focus-target" level={1}>
+              리포트
+            </Heading>
+            <HelpButton title="리포트" isQuiet />
+          </HStack>
         </StackItem>
-        <HelpButton title="리포트" />
-        {filters}
         <Button label="인쇄 또는 PDF 저장" variant="primary" isDisabled={ordered.length === 0} onClick={() => window.print()} />
       </HStack>
       <VStack ref={ref} hAlign="center" gap={5} className="report-area" style={{ margin: 16 }}>
+        <HStack className="no-print" gap={2} wrap="wrap" vAlign="center" width="100%" maxWidth={SHEET_WIDTH}>
+          {filters}
+        </HStack>
         {ordered.length === 0 ? (
           <EmptyState headingLevel={2} title="조건에 맞는 하자가 없습니다" />
         ) : (
@@ -90,7 +94,7 @@ export function UnitReportPage() {
           data={data}
           defects={data.defects.filter((d) => status === 'all' || d.status === status)}
           isSingleUnit
-          filters={<StatusFilter value={status} onChange={setStatus} />}
+          filters={<StatusFilter size="sm" value={status} onChange={setStatus} />}
         />
       )}
     </QueryView>
@@ -133,6 +137,7 @@ export function AdminReportPage() {
                 <Selector
                   label="대상"
                   isLabelHidden
+                  size="sm"
                   width={170}
                   value={target}
                   onChange={(value) => setTarget(value ?? ALL)}
@@ -143,7 +148,7 @@ export function AdminReportPage() {
                     ...[...units].map(([value, label]) => ({ value, label })),
                   ]}
                 />
-                <StatusFilter value={status} onChange={setStatus} />
+                <StatusFilter size="sm" value={status} onChange={setStatus} />
               </>
             }
           />
