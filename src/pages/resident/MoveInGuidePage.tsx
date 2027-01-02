@@ -91,7 +91,7 @@ export function MoveInGuidePage() {
                 }
               />
               <VStack gap={2}>
-                <TextInput label="입주안내문 검색" isLabelHidden type="search" startIcon="search" hasClear width="100%" placeholder="궁금한 말 (예: 사다리차, 취득세)" value={words} onChange={setWords} />
+                <TextInput label="입주안내문 검색" isLabelHidden type="search" startIcon="search" hasClear width="100%" placeholder="궁금한 말 (예: 분리수거, 취득세)" value={words} onChange={setWords} />
                 <Text type="supporting" role="status" hasTabularNumbers>
                   {isSearching ? `검색 결과 ${hits.length}개${isPartial ? ' · 모든 말이 든 항목이 없어 비슷한 항목을 보여줍니다' : ''}` : `전체 ${sections.length}개 · 출처: LH 입주안내문`}
                 </Text>
