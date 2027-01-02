@@ -474,3 +474,23 @@ body {
 .guide-notes li + li {
   margin-block-start: var(--spacing-2);
 }
+
+/* 관리자 화면: 회색 바탕 위에 기능별 흰 카드를 놓는다. */
+.admin-canvas {
+  background: var(--color-background-body);
+}
+/* 휴대폰에서는 거르는 칸의 오른쪽 끝을 카드에 맞춘다. 선택 칸 두 개가 한 줄을 나눠 쓴다. */
+@media (max-width: 768px) {
+  .filter-bar > * {
+    flex: 1 1 calc(50% - var(--spacing-2));
+  }
+  .filter-bar > :has([type='search']),
+  .filter-bar > [role='radiogroup'] {
+    flex-basis: 100%;
+  }
+}
+/* 표와 탭이 카드 여백만큼 바깥으로 나가 글자가 제목과 같은 선에 온다. */
+.admin-canvas .detail-card {
+  --container-padding-inline-start: var(--spacing-4);
+  --container-padding-inline-end: var(--spacing-4);
+}

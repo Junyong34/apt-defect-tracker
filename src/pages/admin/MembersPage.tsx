@@ -17,6 +17,8 @@ import type { MemberRow } from '../../api/types'
 import { useCanOpen } from '../../auth/useCanOpen'
 import { ApprovalBadge } from '../../components/labels'
 import { Page } from '../../components/Page'
+import { DetailCard } from '../../components/DetailCard'
+import { FilterBar } from '../../components/FilterBar'
 import { PagedList } from '../../components/PagedList'
 import { ReasonDialog } from '../../components/ReasonDialog'
 import { SearchInput } from '../../components/SearchInput'
@@ -85,8 +87,7 @@ function MemberStatus({ member: m }: { member: MemberRow }) {
   return (
     <VStack gap={1} hAlign="start">
       <HStack gap={2} vAlign="center">
-        <ApprovalBadge approval={m.approval} />
-        {m.role !== 'resident' && <Text>{roleLabel[m.role]}</Text>}
+        {m.approval === 'approved' ? <Text>{m.role === 'resident' ? approvalLabel.approved : roleLabel[m.role]}</Text> : <ApprovalBadge approval={m.approval} />}
       </HStack>
       {m.reason && <Text type="supporting">{m.reason}</Text>}
     </VStack>
@@ -209,16 +210,16 @@ export function MembersPage() {
           }
         />
       )}
-      <VStack gap={4}>
+      <DetailCard>
         <TabList value={tab} onChange={(next) => set({ tab: next })} edge="outsetStart" hasDivider>
           <Tab value="waiting" label={`승인 대기 ${query.data?.waiting ?? ''}`} />
           <Tab value="all" label={`전체 회원 ${query.data?.all ?? ''}`} />
         </TabList>
         {tab === 'all' && (
-          <HStack gap={3} wrap="wrap">
+          <FilterBar>
             <SearchInput placeholder="이름, 이메일, 신청번호, 동·호수" width={260} value={words} onChange={(value) => set({ q: value })} />
             <Selector label="상태" isLabelHidden hasClear placeholder="모든 상태" width={150} options={FILTERS} value={state ?? null} onChange={(value) => set({ state: value })} />
-          </HStack>
+          </FilterBar>
         )}
         {/* 탭을 옮기는 동안 앞 탭의 회원에게 이 탭의 작업 버튼이 붙지 않게 한다. */}
         <PagedList query={query.data?.tab === tab ? query : { ...query, data: undefined }} unit="명" onPage={(next) => set({ page: next })}>
@@ -236,7 +237,7 @@ export function MembersPage() {
                         <VStack gap={2}>
                           <Text type="supporting">{`${contactOf(m)} · ${shortDate(m.requestedOn)} 신청`}</Text>
                           <RequestedUnit member={m} />
-                          <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ') || '없음'}`}</Text>
+                          {m.sameUnitNames.length > 0 && <Text type="supporting">{`이미 승인된 같은 호수 사람: ${m.sameUnitNames.join(', ')}`}</Text>}
                           {decide(m, 'md')}
                         </VStack>
                       }
@@ -256,9 +257,9 @@ export function MembersPage() {
                     label={memberName(m)}
                     description={
                       <VStack gap={1}>
-                        <Text type="supporting">{contactOf(m)}</Text>
-                        <Text>{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
-                        <MemberStatus member={m} />
+                        <Text type="supporting">{m.unit ? unitName(m.unit) : '동·호수 없음'}</Text>
+                        {/* 승인된 일반 회원이 대부분이라 다른 상태일 때만 적는다. */}
+                        {(m.approval !== 'approved' || m.role !== 'resident') && <MemberStatus member={m} />}
                       </VStack>
                     }
                     endContent={openDetail(m)}
@@ -268,7 +269,7 @@ export function MembersPage() {
             )
           }}
         </PagedList>
-      </VStack>
+      </DetailCard>
       {pending?.kind === 'approve' && pending.member.unitRequest && (
         <AlertDialog
           isOpen

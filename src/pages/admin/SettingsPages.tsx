@@ -10,14 +10,16 @@ import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Switch } from '@astryxdesign/core/Switch'
 import { pixel, proportional, Table, type TableColumn } from '@astryxdesign/core/Table'
-import { Heading, Text } from '@astryxdesign/core/Text'
+import { Text } from '@astryxdesign/core/Text'
 import { useState } from 'react'
 import { useApi, useQuery } from '../../api/context'
 import type { UnitRow } from '../../api/types'
+import { DetailCard } from '../../components/DetailCard'
+import { FilterBar } from '../../components/FilterBar'
 import { FloorPlan } from '../../components/FloorPlan'
 import { Page, QueryView } from '../../components/Page'
 import { PagedList } from '../../components/PagedList'
@@ -108,13 +110,13 @@ export function UnitsPage() {
   ]
   const noMatch = <EmptyState isCompact title="조건에 맞는 호수가 없습니다" />
   return (
-    <Page title="동·호수" description="평면 타입은 사람이 아니라 호수에 저장됩니다. 같은 집 가족은 같은 도면을 봅니다.">
-      <VStack gap={4}>
-        <HStack gap={3} wrap="wrap" vAlign="center">
+    <Page title="동·호수" description="평면 타입은 사람이 아니라 호수에 저장됩니다. 같은 집 가족은 같은 도면을 봅니다." width="full">
+      <DetailCard>
+        <FilterBar>
           <DongSelector dongs={dongs.data ?? []} value={dong} onChange={(value) => set({ dong: value })} />
           <SearchInput label="호" placeholder="호수" inputMode="numeric" width={140} value={ho} onChange={(value) => set({ ho: value })} />
           <Switch label="방향 미확인만" value={isUncheckedOnly} onChange={(isOn) => set({ only: isOn ? 'unchecked' : null })} />
-        </HStack>
+        </FilterBar>
         <PagedList query={query} unit="세대" onPage={(next) => set({ page: next })}>
           {(units) =>
             !isNarrow ? (
@@ -130,7 +132,7 @@ export function UnitsPage() {
                     description={
                       <VStack>
                         <Text type="supporting">{`${unit.planType ?? '타입 미정'} · ${orientationOf(unit)}`}</Text>
-                        <Text type="supporting">{`가입한 사람: ${unit.people.join(', ') || '없음'}`}</Text>
+                        {unit.people.length > 0 && <Text type="supporting">{`가입한 사람: ${unit.people.join(', ')}`}</Text>}
                       </VStack>
                     }
                     endContent={openEdit(unit)}
@@ -140,7 +142,7 @@ export function UnitsPage() {
             )
           }
         </PagedList>
-      </VStack>
+      </DetailCard>
       {editing && (
         <UnitDialog
           unit={editing}
@@ -203,35 +205,31 @@ export function FloorplansPage() {
   const [selected, setSelected] = useState<PlanType>('74A')
   const [isUploading, setIsUploading] = useState(false)
   return (
-    <Page title="도면" description="타입마다 기본 방향과 좌우 반전 도면을 한 장씩 등록합니다.">
+    <Page title="도면" description="타입마다 기본 방향과 좌우 반전 도면을 한 장씩 등록합니다." width="full">
       <QueryView query={query}>
         {(rows) => {
           const plan = rows.find((row) => row.type === selected)?.plan
           return (
-            <Grid columns={{ minWidth: 300, max: 2 }} gap={6}>
-              <List hasDividers edge="outset" header="평면 타입">
-                {rows.map((row) => (
-                  <ListItem
-                    key={row.type}
-                    label={row.type}
-                    isSelected={row.type === selected}
-                    onClick={() => setSelected(row.type)}
-                    endContent={
-                      <HStack gap={2} vAlign="center">
-                        <StatusDot variant={row.plan ? 'success' : 'neutral'} label={row.plan ? '등록됨' : '없음'} />
-                        <Text>{row.plan ? '등록됨' : '도면 없음'}</Text>
-                      </HStack>
-                    }
-                  />
-                ))}
-              </List>
-              <VStack gap={4}>
-                <HStack gap={3} vAlign="center">
-                  <StackItem size="fill">
-                    <Heading level={2}>{selected}</Heading>
-                  </StackItem>
-                  <Button label={plan ? '도면 바꾸기' : '도면 올리기'} onClick={() => setIsUploading(true)} />
-                </HStack>
+            <Grid columns={{ minWidth: 300, max: 2 }} gap={4} className="home-pair-grid">
+              <DetailCard title="평면 타입">
+                <List hasDividers edge="flush" className="row-list" aria-label="평면 타입">
+                  {rows.map((row) => (
+                    <ListItem
+                      key={row.type}
+                      label={row.type}
+                      isSelected={row.type === selected}
+                      onClick={() => setSelected(row.type)}
+                      endContent={
+                        <HStack gap={2} vAlign="center">
+                          <StatusDot variant={row.plan ? 'success' : 'neutral'} label={row.plan ? '등록됨' : '없음'} />
+                          <Text>{row.plan ? '등록됨' : '도면 없음'}</Text>
+                        </HStack>
+                      }
+                    />
+                  ))}
+                </List>
+              </DetailCard>
+              <DetailCard title={selected} action={<Button label={plan ? '도면 바꾸기' : '도면 올리기'} onClick={() => setIsUploading(true)} />}>
                 {plan ? (
                   [false, true].map((mirrored) => (
                     <VStack key={String(mirrored)} gap={2}>
@@ -257,7 +255,7 @@ export function FloorplansPage() {
                     }}
                   />
                 )}
-              </VStack>
+              </DetailCard>
             </Grid>
           )
         }}
@@ -271,23 +269,55 @@ export function LogsPage() {
   const [action, words] = [get('action'), get('q')]
   const query = useQuery(`logs-${JSON.stringify([action, words, page])}`, (api) => api.adminLogPage({ action: action || undefined, words }, page), { keepsPrevious: true })
   const columns: TableColumn<LogEntry>[] = [
-    { key: 'at', header: '시간', width: pixel(160) },
-    { key: 'actor', header: '처리한 사람', width: pixel(110) },
-    { key: 'action', header: '한 일', width: pixel(170) },
+    {
+      key: 'action',
+      header: '한 일',
+      width: proportional(1.8),
+      renderCell: (log) => (
+        <VStack>
+          <Text>{log.action}</Text>
+          {log.reason && <Text type="supporting">{log.reason}</Text>}
+        </VStack>
+      ),
+    },
     { key: 'target', header: '대상', width: proportional(1.2) },
-    { key: 'reason', header: '사유', width: proportional(1.6), renderCell: (log) => log.reason || '-' },
+    { key: 'actor', header: '처리한 사람', width: pixel(120) },
+    { key: 'at', header: '시간', width: pixel(160) },
   ]
+  const isNarrow = useMediaQuery('(max-width: 768px)')
+  const noMatch = <EmptyState isCompact title="조건에 맞는 기록이 없습니다" />
   return (
     <Page title="변경 기록" description="승인과 권한 변경 기록은 관리자도 고치거나 지울 수 없습니다. 회원을 완전히 삭제하면 그 회원의 이름만 지워집니다." width="full">
-      <VStack gap={4}>
-        <HStack gap={3} wrap="wrap">
+      <DetailCard>
+        <FilterBar>
           <Selector label="한 일" isLabelHidden hasClear placeholder="모든 일" width={190} options={query.data?.actions ?? []} value={action || null} onChange={(value) => set({ action: value })} />
           <SearchInput placeholder="사람, 대상, 사유" width={240} value={words} onChange={(value) => set({ q: value })} />
-        </HStack>
+        </FilterBar>
         <PagedList query={query} onPage={(next) => set({ page: next })}>
-          {(logs) => <Table data={logs} columns={columns} idKey="id" emptyState={<EmptyState isCompact title="조건에 맞는 기록이 없습니다" />} />}
+          {(logs) =>
+            !isNarrow ? (
+              <Table data={logs} columns={columns} idKey="id" emptyState={noMatch} />
+            ) : logs.length === 0 ? (
+              noMatch
+            ) : (
+              <List hasDividers edge="flush">
+                {logs.map((log) => (
+                  <ListItem
+                    key={log.id}
+                    label={<Text>{`${log.action} · ${log.target}`}</Text>}
+                    description={
+                      <VStack>
+                        <Text type="supporting">{`${log.at} ${log.actor}`}</Text>
+                        {log.reason && <Text type="supporting">{`사유: ${log.reason}`}</Text>}
+                      </VStack>
+                    }
+                  />
+                ))}
+              </List>
+            )
+          }
         </PagedList>
-      </VStack>
+      </DetailCard>
     </Page>
   )
 }
