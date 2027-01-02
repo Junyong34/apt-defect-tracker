@@ -84,6 +84,8 @@ body {
   min-height: var(--spacing-10);
   padding-inline: var(--spacing-1);
   margin-inline: calc(-1 * var(--spacing-1));
+  /* Link의 기본 max-width(100%)에 걸리면 안쪽 여백만큼 글자가 상자 밖으로 밀린다. */
+  max-width: calc(100% + 2 * var(--spacing-1));
 }
 @media (pointer: coarse) {
   .standalone-link {

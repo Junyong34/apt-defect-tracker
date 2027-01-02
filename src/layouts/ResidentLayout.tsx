@@ -74,7 +74,7 @@ export function ResidentLayout() {
             items.map((item) => <TopNavItem key={item.href} label={item.label} href={item.href} isSelected={isSelected(item.href)} />)
           }
           endContent={
-            <HStack gap={2} vAlign="center" hAlign="end" wrap="nowrap" paddingInlineEnd={1}>
+            <HStack gap={2} vAlign="center" hAlign="end" wrap="nowrap" paddingInlineEnd={2}>
               {canOpenAdmin && <Button variant="permission" label="관리자 화면 보기" size="sm" href={paths.admin} style={{ flexShrink: 0 }} />}
               <Link href={paths.me} className="standalone-link" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 내 정보
