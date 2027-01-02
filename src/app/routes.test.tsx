@@ -36,7 +36,7 @@ const title = (name: string | RegExp) => screen.findByRole('heading', { level: 1
 
 const residentPaths = [
   paths.home, paths.defects, paths.defectNew, paths.defectPhotos, paths.defectPhotosNew, paths.defectsDeleted, paths.defect('unit-1-1'), paths.defectEdit('unit-1-1'), paths.floorplan, paths.common,
-  paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.contacts, paths.me,
+  paths.commonNew, paths.commonMine, paths.commonType, paths.commonTypeNew, paths.commonDefect('type-74A-1'), paths.commonDefect('common-2'), paths.commonEdit('common-2'), paths.report, paths.contacts, paths.moveInGuide, paths.me,
 ]
 const superPaths = [paths.adminStats, paths.adminDefects, paths.adminDefect('unit-1-1'), paths.adminFloorplans, paths.adminReports, paths.adminLogs]
 const adminPaths = [paths.admin, paths.adminMembers, paths.adminCommon, paths.adminCommonDefect('common-4'), paths.adminUnits, paths.adminContacts, '/admin/unknown', ...superPaths]
@@ -418,6 +418,44 @@ describe('연락처', () => {
     open(paths.contacts, demoUids.residentA, db)
     expect(await screen.findByRole('link', { name: '정수기 1588-0000 전화 걸기' }, { timeout: 5000 })).toBeTruthy()
     expect(screen.queryByText('하자센터')).toBeNull()
+  })
+})
+
+describe('입주안내문', () => {
+  it('홈에서 들어가 찾으면 맞는 줄과 출처가 나오고, 경고는 늘 보인다', async () => {
+    const { router } = open(paths.home, demoUids.residentA)
+    fireEvent.click(await screen.findByRole('link', { name: '입주안내문 찾아보기' }, { timeout: 5000 }))
+    await title('입주안내문')
+    expect(router.state.location.pathname).toBe(paths.moveInGuide)
+    expect(screen.getByText('최신 내용이 아닐 수 있습니다')).toBeTruthy()
+
+    const search = screen.getByRole('searchbox', { name: '입주안내문 검색' })
+    fireEvent.change(search, { target: { value: '사다리차' } })
+    const results = within(screen.getByRole('region', { name: '검색 결과' }))
+    expect(results.getByText('1~3층은 사다리차를 쓸 수 없습니다.')).toBeTruthy()
+    expect(results.getByText('출처: 입주안내문 5쪽')).toBeTruthy()
+    expect(screen.getByText('최신 내용이 아닐 수 있습니다')).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: '도시가스' } })
+    expect(screen.queryByText('설치비용은 입주자가 냅니다.')).toBeNull()
+    expect(screen.getByRole('link', { name: '02-000-1234 전화 걸기' }).getAttribute('href')).toBe('tel:020001234')
+    fireEvent.click(screen.getByRole('button', { name: '도시가스 연결' }))
+    expect(screen.getByText('설치비용은 입주자가 냅니다.')).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: '준비물' } })
+    expect(screen.getByRole('button', { name: '구비서류' }).getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.change(search, { target: { value: '없는말' } })
+    await screen.findByText('안내문에 없는 말입니다')
+    fireEvent.click(screen.getByRole('button', { name: '검색어 지우기' }))
+    expect(screen.getByRole('region', { name: '입주 준비' })).toBeTruthy()
+  })
+
+  it('아직 내용을 넣지 않았으면 없다고 알린다', async () => {
+    const db = createDemoDb()
+    db.moveInGuide = []
+    open(paths.moveInGuide, demoUids.residentA, db)
+    await screen.findByText('아직 안내문이 없습니다', undefined, { timeout: 5000 })
   })
 })
 

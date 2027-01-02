@@ -30,7 +30,7 @@ export function ResidentLayout() {
   const isNarrow = useMediaQuery(canOpenAdmin ? '(max-width: 900px)' : '(max-width: 768px)')
   const bottomNavRef = useRef<HTMLDivElement>(null)
   const isSelected = (href: string) => (href === paths.home ? pathname === href : pathname.startsWith(href))
-  const usesSurfaceCanvas = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan || pathname === paths.contacts
+  const usesSurfaceCanvas = pathname === paths.home || pathname === paths.defects || pathname === paths.floorplan || pathname === paths.contacts || pathname === paths.moveInGuide
 
   // 하단 고정 메뉴가 키보드 초점을 가리지 않도록 AppShell의 실제 스크롤 영역([role="main"])에 실측 높이를 반영한다.
   // 하단 메뉴 자체가 env(safe-area-inset-bottom)를 포함하므로 main의 하단 안전 영역 여백은 중복 적용하지 않는다.

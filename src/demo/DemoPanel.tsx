@@ -38,6 +38,7 @@ const resident = [
   ['내가 올린 공용부 글', paths.commonMine],
   ['리포트 출력', paths.report],
   ['연락처', paths.contacts],
+  ['입주안내문', paths.moveInGuide],
   ['내 정보', paths.me],
 ]
 const admin = [

@@ -28,6 +28,7 @@ npx supabase link --project-ref <프로젝트 번호>
 npx supabase db push --remote                 # supabase/migrations의 표와 함수를 만든다
 npx supabase db query --remote -f units.sql   # 동·호수 표. 저장소에 올리지 않는다
 npx supabase db query --remote -f floorplans-74A.sql   # 도면과 방 위치. 타입마다 한 파일. 저장소에 올리지 않는다
+npx supabase db query --remote -f move-in-guide.sql     # 입주안내문 내용. 다시 실행하면 새 내용으로 바뀐다. 저장소에 올리지 않는다
 ```
 
 `--remote`를 빼면 실제 프로젝트가 아니라 내 컴퓨터의 시험용 DB로 간다. Supabase에 GitHub 저장소가 연결되어 있으면 `main`에 병합할 때 `supabase/migrations`가 실제 DB에 바로 적용되므로 `db push`는 필요 없다.

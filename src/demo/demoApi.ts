@@ -226,6 +226,7 @@ export function createDemoApi(db: DemoDb, uid: string | null, onChange: () => vo
 
   const endpoints: Endpoints = {
     listContacts: { needs: 'resident', run: async () => structuredClone(db.contacts) },
+    listMoveInGuide: { needs: 'resident', run: async () => structuredClone(db.moveInGuide) },
     adminCreateContact: {
       needs: 'admin',
       run: async (actor, raw) => {

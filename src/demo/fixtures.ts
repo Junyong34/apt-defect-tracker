@@ -1,4 +1,5 @@
 import type { Contact, ContactCategory } from '../domain/contacts'
+import type { GuideSection } from '../domain/moveInGuide'
 import { QUICK_RELATION, type Defect, type DefectInput, type Floorplan, type LogEntry, type Member, type Part, type PhotoKind, type PlanType, type Symptom, type Unit } from '../domain/types'
 import { demoFloorplan } from './floorplans'
 import { drawPhoto } from './photos'
@@ -11,6 +12,7 @@ export type DemoDb = {
   photos: StoredPhoto[]
   logs: LogEntry[]
   contacts: Contact[]
+  moveInGuide: GuideSection[]
   /** 관리자가 새로 올린 도면. 없는 타입은 원래 도면을 쓴다. */
   floorplans: Partial<Record<PlanType, Floorplan>>
 }
@@ -31,7 +33,7 @@ export const demoUids = {
 } as const
 
 export function createDemoDb(): DemoDb {
-  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [], contacts: [], floorplans: {} }
+  const db: DemoDb = { members: [], units: [], defects: [], photos: [], logs: [], contacts: [], moveInGuide: [], floorplans: {} }
 
   db.units = [
     { id: 'unit-1', dong: 101, ho: 1203, planType: '74A', mirrored: false, isOrientationChecked: true },
@@ -220,6 +222,14 @@ export function createDemoDb(): DemoDb {
   contact('AS 콜센터', '렌지후드', '02-6746-3424', { company: '알텍이시스', handles: '모터 불량 · 렌지 흡입 불량 · 소음 건만' })
   contact('AS 콜센터', '월패드', '1599-8866', { company: '㈜코맥스', aliases: '인터폰 비디오폰' })
   contact('공공기관', '계양구청', '032-551-5701', { place: '인천시 계양구 계산새로 88' })
+
+  // 실제 안내문은 저장소에 두지 않는다. 아래는 지어낸 내용이다.
+  const guide = (chapter: string, title: string, pages: string, body: string[], aliases = '') =>
+    db.moveInGuide.push({ no: db.moveInGuide.length + 1, chapter, title, pages, body: body.join('\n'), aliases })
+  guide('입주 준비', '이사 예약', '2', ['이사시간 | 09:00~12:00, 13:00~16:00', '사다리차를 쓸지 미리 정해 주세요.', '예약은 선착순입니다.'], '승강기 엘리베이터')
+  guide('입주 준비', '구비서류', '3, 4', ['## 본인이 올 때', '계약서와 신분증', '## 가족이 올 때', '위임장과 가족관계증명서'], '준비물')
+  guide('이사와 공사', '사다리차 이용', '5', ['저층은 사다리차를 못 쓸 수 있습니다.', '101동 | 1~4층은 사다리차를 쓸 수 없습니다.', '102동 | 1~3층은 사다리차를 쓸 수 없습니다.', '사다리차를 부르기 전에 관리사무소에 확인해 주세요.'])
+  guide('이사와 공사', '도시가스 연결', '6', ['가상도시가스 | 02-000-1234', '설치비용은 입주자가 냅니다.'])
 
   db.logs = [
     { id: 'log-4', at: '2026-12-18 10:12', actor: '윤지호', action: '신청 반려', target: '정우진 (105동 1101호)', targetUid: demoUids.rejected, reason: '입주자 명부에서 이름을 찾지 못함' },

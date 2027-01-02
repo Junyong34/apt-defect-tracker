@@ -1,4 +1,5 @@
 import type { Contact, ContactInput } from '../domain/contacts'
+import type { GuideSection } from '../domain/moveInGuide'
 import type {
   Approval,
   DefectInput,
@@ -90,6 +91,8 @@ export type Api = {
   household(): Promise<string[]>
   /** 등록한 순서 */
   listContacts(): Promise<Contact[]>
+  /** 입주안내문에 나온 순서 */
+  listMoveInGuide(): Promise<GuideSection[]>
   listDefects(): Promise<DefectView[]>
   createDefect(input: DefectInput): Promise<string>
   listCommon(): Promise<DefectView[]>

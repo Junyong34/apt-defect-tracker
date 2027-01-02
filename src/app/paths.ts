@@ -30,6 +30,7 @@ export const paths = {
   commonEdit: (id = ':id') => `/common/${id}/edit`,
   report: '/report',
   contacts: '/contacts',
+  moveInGuide: '/move-in-guide',
   me: '/me',
 
   admin: '/admin',
