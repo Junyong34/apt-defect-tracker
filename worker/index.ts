@@ -1,4 +1,5 @@
 import { assertJpeg, MAX_PHOTO_BYTES } from '../src/domain/validate'
+import { adminPage } from './missingPage'
 
 /** R2에서 쓰는 기능만 적는다. 삭제는 DB가 이미 지운 사진에만 쓴다. */
 export type PhotoBucket = {
@@ -129,7 +130,9 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    const { pathname } = new URL(request.url)
+    if (pathname.startsWith('/assets/AdminApp-')) return adminPage(request, env.ASSETS)
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     try {
       return await handleApi(request, env)
     } catch (cause) {

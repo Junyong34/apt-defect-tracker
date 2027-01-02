@@ -8,8 +8,9 @@
     "binding": "ASSETS",
     // React Router가 처리하는 주소를 새로고침해도 index.html을 돌려준다.
     "not_found_handling": "single-page-application",
-    // 무료 한도를 넘으면 /api만 429가 되고 화면은 계속 열린다. true로 두면 화면까지 막힌다.
-    "run_worker_first": ["/api/*"]
+    // 무료 한도를 넘으면 여기 적은 주소만 429가 되고 입주민 화면은 계속 열린다. true로 두면 화면까지 막힌다.
+    // AdminApp은 다시 배포한 뒤 예전 파일을 찾는 화면을 새로고침시키려고 거친다(worker/missingPage.ts).
+    "run_worker_first": ["/api/*", "/assets/AdminApp-*"]
   },
   // 하자 사진. 버킷의 공개 주소(Public Development URL, Custom Domain)는 켜지 않는다. 켜면 권한 검사 없이 열린다.
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "apt-defect-photos" }]

@@ -36,5 +36,5 @@ export default defineConfig(({ command, mode }) => ({
   build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } } },
   // 사진은 `npm run dev:api`가 받는다.
   server: { proxy: { '/api': 'http://localhost:8787' } },
-  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
+  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts'] },
 }))
