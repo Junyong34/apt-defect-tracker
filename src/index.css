@@ -385,3 +385,60 @@ body {
     margin-inline-start: calc(-1 * var(--spacing-2));
   }
 }
+
+/* 입주안내문: 짧은 항목명과 값은 짝으로, 설명은 문장 단위로 읽는다. */
+.guide-body {
+  container-type: inline-size;
+  inline-size: 100%;
+}
+.guide-body :where(dl, ul, dd, p, h3) {
+  margin: 0;
+}
+.guide-body .astryx-text {
+  line-height: 1.6;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.guide-body h3.astryx-text {
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.guide-body > * + * {
+  margin-block-start: var(--spacing-4);
+}
+.guide-body > h3 + * {
+  margin-block-start: var(--spacing-2);
+}
+.guide-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1);
+  padding: var(--spacing-4);
+  background: var(--color-background-body);
+  border-radius: var(--radius-container);
+}
+.guide-facts dd {
+  white-space: pre-line;
+}
+.guide-facts dd + dt {
+  margin-block-start: var(--spacing-3);
+}
+@container (min-width: 28rem) {
+  .guide-facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+    gap: var(--spacing-4);
+  }
+  .guide-facts dd + dt {
+    margin-block-start: 0;
+  }
+}
+.guide-notes {
+  list-style: disc;
+  padding-inline-start: var(--spacing-4);
+}
+.guide-notes li::marker {
+  color: var(--color-text-secondary);
+}
+.guide-notes li + li {
+  margin-block-start: var(--spacing-2);
+}

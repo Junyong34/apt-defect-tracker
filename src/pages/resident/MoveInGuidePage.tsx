@@ -26,20 +26,56 @@ function WithPhones({ text }: { text: string }) {
   )
 }
 
-function GuideLines({ lines, isPreview = false }: { lines: GuideLine[]; isPreview?: boolean }) {
-  const color = isPreview ? 'secondary' : 'primary'
+// 날짜에 이어지는 운영시간과 점심시간은 각각 새 줄에서 읽는다.
+function scheduleLines(value: string) {
+  return value
+    .replace(/(\d{4}\.\d{1,2}\.\d{1,2}\.?\([월화수목금토일]\)) +(?=\d{1,2}:\d{2})/g, '$1\n')
+    .replace(/(\d{1,2}:\d{2}\.?) +(?=점심시간)/g, '$1\n')
+}
+
+function GuideBody({ lines }: { lines: GuideLine[] }) {
+  const blocks: GuideLine[][] = []
+  for (const line of lines) {
+    const last = blocks.at(-1)
+    if (last && last[0].kind === line.kind && line.kind !== 'heading') last.push(line)
+    else blocks.push([line])
+  }
+
   return (
-    <VStack gap={2}>
-      {lines.map((line, i) => {
-        if (line.kind === 'heading') return <Heading key={i} level={3}>{line.text}</Heading>
-        if (line.kind === 'text') return <Text key={i} color={color}><WithPhones text={line.text} /></Text>
+    <VStack className="guide-body">
+      {blocks.map((block, i) => {
+        const first = block[0]
+        if (first.kind === 'heading') return <Text key={i} as="h3" size="lg" textWrap="balance">{first.text}</Text>
+        if (first.kind === 'row') return (
+          <dl key={i} className="guide-facts">
+            {block.map((line, j) => line.kind === 'row' && (
+              <Fragment key={j}>
+                <dt><Text type="supporting">{line.label}</Text></dt>
+                <dd><Text hasTabularNumbers><WithPhones text={scheduleLines(line.text)} /></Text></dd>
+              </Fragment>
+            ))}
+          </dl>
+        )
+        if (block.length === 1) return <Text key={i} as="p"><WithPhones text={first.text} /></Text>
         return (
-          <VStack key={i}>
-            <Text type="supporting">{line.label}</Text>
-            <Text color={color} hasTabularNumbers><WithPhones text={line.text} /></Text>
-          </VStack>
+          <ul key={i} className="guide-notes">
+            {block.map((line, j) => <li key={j}><Text><WithPhones text={line.text} /></Text></li>)}
+          </ul>
         )
       })}
+    </VStack>
+  )
+}
+
+function GuidePreview({ lines }: { lines: GuideLine[] }) {
+  return (
+    <VStack gap={2}>
+      {lines.map((line, i) => (
+        <VStack key={i}>
+          {line.kind === 'row' && <Text type="supporting">{line.label}</Text>}
+          <Text color="secondary" hasTabularNumbers={line.kind === 'row'}><WithPhones text={line.text} /></Text>
+        </VStack>
+      ))}
     </VStack>
   )
 }
@@ -51,17 +87,17 @@ function GuideItem({ section, found = [], startsOpen = false }: ItemProps) {
   const source = section.pages ? `출처: 입주안내문 ${section.pages}쪽` : '입주안내문에 없는 내용으로, 이 사이트에서 덧붙인 안내입니다.'
   return (
     <VStack gap={2} paddingBlock={2}>
-      <Collapsible trigger={<Text type={found.length > 0 ? 'large' : 'body'}>{section.title}</Text>} isOpen={isOpen} onOpenChange={setIsOpen}>
+      <Collapsible trigger={<Text type={isOpen || found.length > 0 ? 'large' : 'body'}>{section.title}</Text>} isOpen={isOpen} onOpenChange={setIsOpen}>
         {isOpen && (
           <VStack gap={3} paddingBlock={2}>
-            <GuideLines lines={readGuideBody(section.body)} />
+            <GuideBody lines={readGuideBody(section.body)} />
             <Text type="supporting">{source}</Text>
           </VStack>
         )}
       </Collapsible>
       {!isOpen && found.length > 0 && (
         <VStack gap={2}>
-          <GuideLines lines={found} isPreview />
+          <GuidePreview lines={found} />
           <Text type="supporting">{source}</Text>
         </VStack>
       )}

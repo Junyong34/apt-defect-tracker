@@ -467,6 +467,25 @@ describe('입주안내문', () => {
     expect(screen.getByRole('region', { name: '입주 준비' })).toBeTruthy()
   })
 
+  it('펼치면 일정과 설명을 구분하고 날짜, 운영시간, 점심시간을 나눠 표시한다', async () => {
+    const db = createDemoDb()
+    db.moveInGuide[0].body = [
+      '예약 창구 | 2030.04.01.(월) 08:00~17:00. 점심시간 12:00~13:00',
+      '장소 | 안내실',
+      '신분증을 가져오세요.',
+      '방문 전에 예약해 주세요.',
+    ].join('\n')
+    open(paths.moveInGuide, demoUids.residentA, db)
+    const toggle = await screen.findByRole('button', { name: db.moveInGuide[0].title })
+    fireEvent.click(toggle)
+    const chapter = within(screen.getByRole('region', { name: '입주 준비' }))
+    expect(chapter.getAllByRole('term').map(el => el.textContent)).toEqual(['예약 창구', '장소'])
+    expect(chapter.getAllByRole('definition')[0].textContent).toBe('2030.04.01.(월)\n08:00~17:00.\n점심시간 12:00~13:00')
+    expect(chapter.getAllByRole('listitem')).toHaveLength(2)
+    fireEvent.click(toggle)
+    expect(chapter.queryByText('예약 창구')).toBeNull()
+  })
+
   it('아직 내용을 넣지 않았으면 없다고 알린다', async () => {
     const db = createDemoDb()
     db.moveInGuide = []
