@@ -93,7 +93,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | 역할과 대상 | Astryx 구성 | 동작 규칙 |
 | --- | --- | --- |
 | [등록 버튼](src/pages/resident/RegisterButtons.tsx) | `Button` 2개와 `HStack` | 왼쪽 ‘사진으로 등록’, 오른쪽 ‘하자 등록’. 대기 사진 수 유지. 등록 화면으로 이동하므로 둘 다 `href`를 유지한다. |
-| [섹션 헤더](src/pages/resident/ResidentHomePage.tsx) | `Heading` + [`MoveLink`](src/components/MoveLink.tsx) | 오른쪽 ‘전체 보기 →’는 항상 같은 위치에 놓고 화살표 끝을 카드의 오른쪽 선에 맞춘다. 아이콘이 붙은 글자 링크는 모두 `MoveLink`를 쓴다. 누르는 줄과 카드의 이동 표시도 같은 화살표(`MoveIcon`)다. ‹와 ›는 뒤로가기와 이전·다음에만 쓴다. 접근 가능한 이름에는 ‘공간별 하자 전체 보기’처럼 목적지를 포함한다. |
+| [섹션 헤더](src/pages/resident/ResidentHomePage.tsx) | `Heading` + [`MoveLink`](src/components/MoveLink.tsx) | 오른쪽 ‘전체 보기’와 원 안의 화살표는 항상 같은 위치에 놓고 원의 끝을 카드의 오른쪽 선에 맞춘다. 아이콘이 붙은 글자 링크는 모두 `MoveLink`를 쓴다. 누르는 줄과 카드의 이동 표시도 같은 아이콘(`MoveIcon`)다. ‹와 ›는 뒤로가기와 이전·다음에만 쓴다. 접근 가능한 이름에는 ‘공간별 하자 전체 보기’처럼 목적지를 포함한다. |
 | 도움말과 가벼운 실행 | `Button`의 `ghost` 변형 | ‘사용법’은 도움말 아이콘과 글자로 표시한다. 초기화는 조건 옆, 종료는 편집 영역 안에 둔다. 화면 내 동작에는 링크를 쓰지 않는다. |
 | [처리 상태](src/components/StatusFilter.tsx)와 [필터 묶음](src/components/ResidentFilters.tsx) | `SegmentedControl`, `Selector`, `ToggleButton`, 기존 검색창 | 상태는 하나만 선택한다. ‘도면 미표시 {건수}’은 두 화면에서 같은 이름을 쓴다. 누름 상태와 해제 방법을 제공한다. |
 | [결과 도구](src/pages/resident/DefectsPage.tsx) | 정렬은 아이콘이 있는 `Button`, 묶기는 `ToggleButton`, 지운 글은 `Link` | 현재 정렬 기준과 변경 가능성을 함께 보인다. 모바일 더보기 안에서도 ‘공간별 묶기’의 선택 상태와 ‘지운 글 보기’의 건수를 유지한다. |

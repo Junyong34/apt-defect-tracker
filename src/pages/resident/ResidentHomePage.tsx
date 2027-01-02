@@ -102,7 +102,7 @@ export function ResidentHomePage() {
                       label={<Text>{item.space}</Text>}
                       description={`미처리 ${item.open}${item.doing ? ` · 처리 중 ${item.doing}` : ''}${item.done ? ` · 완료 ${item.done}` : ''}`}
                       endContent={
-                        <HStack gap={1} vAlign="center">
+                        <HStack gap={2} vAlign="center">
                           <Text hasTabularNumbers>
                             {item.total}건
                           </Text>
