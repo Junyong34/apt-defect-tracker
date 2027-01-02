@@ -31,6 +31,9 @@ export default defineConfig(({ command, mode }) => ({
       ],
     },
   ],
+  // 라이브러리는 선택 목록이나 아래쪽 창을 쓰는 순간에 따로 불러온다. 다시 배포하면 그 파일이 없어져 눌러도 열리지 않으므로,
+  // 처음에 함께 받도록 한 파일로 묶는다. 나중에 불러오는 파일은 관리자 화면뿐이어야 한다(scripts/check-dist.mjs가 확인).
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } } } },
   // 사진은 `npm run dev:api`가 받는다.
   server: { proxy: { '/api': 'http://localhost:8787' } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },

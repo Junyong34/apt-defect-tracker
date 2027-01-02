@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import type { RouteObject } from 'react-router'
 import { RequireArea } from '../auth/RequireArea'
 import { ResidentLayout } from '../layouts/ResidentLayout'
@@ -25,10 +25,11 @@ import { MePage } from '../pages/resident/MePage'
 import { PhotosPage } from '../pages/resident/PhotosPage'
 import { MoveInGuidePage } from '../pages/resident/MoveInGuidePage'
 import { ResidentHomePage } from '../pages/resident/ResidentHomePage'
+import { lazyPage } from './lazyPage'
 import { paths } from './paths'
 import { RouteShell } from './RouteShell'
 
-const AdminApp = lazy(() => import('./AdminApp'))
+const AdminApp = lazyPage(() => import('./AdminApp'))
 
 export const routes: RouteObject[] = [
   {

@@ -3,7 +3,7 @@ import { LinkProvider } from '@astryxdesign/core/Link'
 import koKR from '@astryxdesign/core/locales/ko-KR.generated.js'
 import { Theme } from '@astryxdesign/core/theme'
 import { ToastViewport } from '@astryxdesign/core/Toast'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Link, Outlet } from 'react-router'
 import { SessionProvider } from '../auth/SessionProvider'
 import { PageLoading } from '../pages/PageLoading'
@@ -16,25 +16,32 @@ const DemoRoot =
     ? lazy(() => import('../demo/DemoRoot'))
     : null
 
-export function Providers() {
+/** 화면 모양에 필요한 것만 감싼다. 오류 화면도 같이 쓰므로 로그인이나 데이터에 기대지 않는다. */
+export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <InternationalizationProvider locale="ko-KR" messages={{ 'ko-KR': koKR }}>
       {/* 도면과 사진이 흰 바탕이라 초안은 밝은 화면만 다룬다. */}
       <Theme theme={aptTheme} mode="light">
-        <LinkProvider component={Link}>
-          <ToastViewport>
-            {DemoRoot ? (
-              <Suspense fallback={<PageLoading />}>
-                <DemoRoot />
-              </Suspense>
-            ) : (
-              <SessionProvider>
-                <Outlet />
-              </SessionProvider>
-            )}
-          </ToastViewport>
-        </LinkProvider>
+        <LinkProvider component={Link}>{children}</LinkProvider>
       </Theme>
     </InternationalizationProvider>
+  )
+}
+
+export function Providers() {
+  return (
+    <AppFrame>
+      <ToastViewport>
+        {DemoRoot ? (
+          <Suspense fallback={<PageLoading />}>
+            <DemoRoot />
+          </Suspense>
+        ) : (
+          <SessionProvider>
+            <Outlet />
+          </SessionProvider>
+        )}
+      </ToastViewport>
+    </AppFrame>
   )
 }
