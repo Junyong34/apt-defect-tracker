@@ -93,11 +93,11 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | 역할과 대상 | Astryx 구성 | 동작 규칙 |
 | --- | --- | --- |
 | [등록 버튼](src/pages/resident/RegisterButtons.tsx) | `Button` 2개와 `HStack` | 왼쪽 ‘사진으로 등록’, 오른쪽 ‘하자 등록’. 대기 사진 수 유지. 등록 화면으로 이동하므로 둘 다 `href`를 유지한다. |
-| [섹션 헤더](src/pages/resident/ResidentHomePage.tsx) | `Heading` + `Link` + 방향 아이콘 | 오른쪽 ‘전체 보기 ›’는 항상 같은 위치에 놓는다. 접근 가능한 이름에는 ‘공간별 하자 전체 보기’처럼 목적지를 포함한다. |
+| [섹션 헤더](src/pages/resident/ResidentHomePage.tsx) | `Heading` + [`MoveLink`](src/components/MoveLink.tsx) | 오른쪽 ‘전체 보기’와 원 안의 화살표는 항상 같은 위치에 놓고 원의 끝을 카드의 오른쪽 선에 맞춘다. 아이콘이 붙은 글자 링크는 모두 `MoveLink`를 쓴다. 누르는 줄과 카드의 이동 표시도 같은 아이콘(`MoveIcon`)다. ‹와 ›는 뒤로가기와 이전·다음에만 쓴다. 접근 가능한 이름에는 ‘공간별 하자 전체 보기’처럼 목적지를 포함한다. |
 | 도움말과 가벼운 실행 | `Button`의 `ghost` 변형 | ‘사용법’은 도움말 아이콘과 글자로 표시한다. 초기화는 조건 옆, 종료는 편집 영역 안에 둔다. 화면 내 동작에는 링크를 쓰지 않는다. |
 | [처리 상태](src/components/StatusFilter.tsx)와 [필터 묶음](src/components/ResidentFilters.tsx) | `SegmentedControl`, `Selector`, `ToggleButton`, 기존 검색창 | 상태는 하나만 선택한다. ‘도면 미표시 {건수}’은 두 화면에서 같은 이름을 쓴다. 누름 상태와 해제 방법을 제공한다. |
 | [결과 도구](src/pages/resident/DefectsPage.tsx) | 정렬은 아이콘이 있는 `Button`, 묶기는 `ToggleButton`, 지운 글은 `Link` | 현재 정렬 기준과 변경 가능성을 함께 보인다. 모바일 더보기 안에서도 ‘공간별 묶기’의 선택 상태와 ‘지운 글 보기’의 건수를 유지한다. |
-| [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
+| [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 누르는 목록은 `List`에 `edge="flush"`와 `row-list`를 함께 써서, 마우스를 올린 배경만 글자보다 좌우로 8 넓고 둥글게 한다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
 | [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 처리 상태는 제목 바로 아래 한 줄(미처리·처리 중·완료)에서 보고 바꾼다. 지금 상태만 상태색을 쓴다. 완료일이 지워지는 변경은 먼저 묻는다. ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. |
 | [연락처](src/components/ContactList.tsx) | `List`, `ListItem`, `Link` | 행 전체가 아니라 오른쪽 번호만 누르면 전화가 걸린다. 같은 제품을 여러 업체가 맡으면 이름 아래에 맡는 증상을 적는다. 업체는 이름 옆에 두고 설명은 아래 줄에 모은다. 홈에는 이름과 번호만 한 줄로 둔다. |
 | [리포트](src/pages/report/ReportPage.tsx) | `SegmentedControl`, `Selector`, `Button` | 상단에는 돌아가기, 제목, 사용법, 인쇄만 두고 양 끝을 종이의 양 끝과 맞춘다. 휴대폰에서는 돌아가기를 윗줄로 올린다. 출력할 내용을 고르는 선택은 종이 바로 위 왼쪽에 작은 크기(`sm`)로 두고 인쇄물에는 넣지 않는다. |

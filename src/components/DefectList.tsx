@@ -1,7 +1,6 @@
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
-import { Icon } from '@astryxdesign/core/Icon'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
@@ -9,6 +8,7 @@ import { useRef, type ReactNode } from 'react'
 import { defectTitle, shortDate } from '../domain/format'
 import type { DefectView } from '../domain/types'
 import { HouseholdCount, ReviewBadge, StatusLabel, UnplacedLabel } from './labels'
+import { MoveIcon } from './MoveLink'
 import { Photo } from './Photo'
 
 export type DefectSelection = {
@@ -92,10 +92,10 @@ function DefectRow({
     <HStack gap={3} vAlign="center">
       {unplacedNode}
       {statusNode}
-      {!selection && <Icon icon="chevronRight" size="sm" color="primary" />}
+      {!selection && <MoveIcon />}
     </HStack>
   ) : !selection ? (
-    <Icon icon="chevronRight" size="sm" color="primary" />
+    <MoveIcon />
   ) : undefined
 
   return (
@@ -165,7 +165,7 @@ export function DefectList({
     )
   }
   return (
-    <List hasDividers edge="flush">
+    <List hasDividers edge="flush" className="row-list">
       {defects.map((defect) => (
         <DefectRow
           key={defect.id}

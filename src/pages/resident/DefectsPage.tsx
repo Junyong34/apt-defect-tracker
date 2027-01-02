@@ -8,7 +8,6 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Link } from '@astryxdesign/core/Link'
 import { Pagination } from '@astryxdesign/core/Pagination'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
@@ -18,6 +17,7 @@ import { useSearchParams } from 'react-router'
 import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { DefectList } from '../../components/DefectList'
+import { MoveLink } from '../../components/MoveLink'
 import { Page, QueryView } from '../../components/Page'
 import { useAction } from '../../components/useAction'
 import { useListFilters } from '../../components/useListFilters'
@@ -145,10 +145,7 @@ export function DefectsPage() {
                   <DropdownMenuItem label={deletedLabel} href={paths.defectsDeleted} />
                 </DropdownMenu>
               ) : (
-                <Link href={paths.defectsDeleted} className="standalone-link" style={{ whiteSpace: 'nowrap' }}>
-                  {deletedLabel}
-                  <Icon icon="chevronRight" size="sm" color="inherit" />
-                </Link>
+                <MoveLink href={paths.defectsDeleted}>{deletedLabel}</MoveLink>
               )}
             </HStack>
           )

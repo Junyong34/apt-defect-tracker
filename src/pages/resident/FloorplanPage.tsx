@@ -7,7 +7,6 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
@@ -17,6 +16,7 @@ import { useApi, useQuery } from '../../api/context'
 import { paths } from '../../app/paths'
 import { FloorPlan } from '../../components/FloorPlan'
 import { StatusLabel, UnplacedLabel } from '../../components/labels'
+import { MoveIcon, MoveLink } from '../../components/MoveLink'
 import { Page, QueryView } from '../../components/Page'
 import { Photo } from '../../components/Photo'
 import { StatusLegend } from '../../components/StatusLegend'
@@ -472,10 +472,7 @@ export function FloorplanPage() {
                           onClick={() => startQuickPlace(activeTarget)}
                         />
                       )}
-                      <Link href={`${paths.defect(activeTarget.id)}${search}`} className="standalone-link">
-                        자세히 보기
-                        <Icon icon="chevronRight" size="sm" color="inherit" />
-                      </Link>
+                      <MoveLink href={`${paths.defect(activeTarget.id)}${search}`}>자세히 보기</MoveLink>
                     </HStack>
                   </VStack>
                 ) : shown.length === 0 ? (
@@ -524,7 +521,7 @@ export function FloorplanPage() {
                     <Text type="supporting" color="secondary">
                       도면 번호나 목록을 누르면 내용과 사진이 나옵니다.
                     </Text>
-                    <List hasDividers edge="flush">
+                    <List hasDividers edge="flush" className="row-list">
                       {shown.map((d) => (
                         <ListItem
                           key={d.id}
@@ -542,7 +539,7 @@ export function FloorplanPage() {
                             <HStack gap={2} vAlign="center">
                               {!isCompactList && !d.pin && <UnplacedLabel />}
                               <StatusLabel status={d.status} isDecorative />
-                              <Icon icon="chevronRight" size="sm" color="primary" />
+                              <MoveIcon />
                             </HStack>
                           }
                           onClick={() => openDetail(d.id)}
