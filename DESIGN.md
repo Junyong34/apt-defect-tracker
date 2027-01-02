@@ -100,6 +100,7 @@ Pretendard Variable과 기존 Astryx 역할을 사용한다. 숫자만 커지고
 | [하자 행](src/components/DefectList.tsx)과 [사진](src/components/Photo.tsx) | `List`, `ListItem`, `Text`, `CheckboxInput` | 일반 모드는 행 전체가 상세 링크이며 오른쪽에 이동 화살표를 둔다. 넓은 화면의 우리 집 목록에서는 상태와 미표시를 오른쪽에 정렬하고, 좁은 화면에서는 본문 아래에 둔다. 사진 없음과 로드 실패는 서로 다른 대체 표시를 쓰며, 로드 실패는 목록과 상세 모두 아이콘과 짧은 안내를 함께 표시한다. |
 | [하자 상세](src/pages/resident/DefectDetailPages.tsx) | `DetailCard`, `DetailRow`, `StatusChip`, `MoreMenu` | 처리 상태는 제목 바로 아래 한 줄(미처리·처리 중·완료)에서 보고 바꾼다. 지금 상태만 상태색을 쓴다. 완료일이 지워지는 변경은 먼저 묻는다. ‘수정’은 `ghost`, ‘삭제’는 더보기 안에 둔다. 사진은 [PhotoGallery](src/components/PhotoGallery.tsx)가 `Lightbox`로 크게 열고 동그라미를 사진에 그려 넣는다. |
 | [연락처](src/components/ContactList.tsx) | `List`, `ListItem`, `Link` | 행 전체가 아니라 오른쪽 번호만 누르면 전화가 걸린다. 같은 제품을 여러 업체가 맡으면 이름 아래에 맡는 증상을 적는다. 업체는 이름 옆에 두고 설명은 아래 줄에 모은다. 홈에는 이름과 번호만 한 줄로 둔다. |
+| [입주안내문](src/pages/resident/MoveInGuidePage.tsx) | `Banner`, `TextInput`, `Collapsible` | 경고는 닫을 수 없다. 평소에는 제목만 접어 두고, 찾으면 제목 아래에 맞는 줄을 세 줄까지 보여준다. 제목만 맞은 결과가 하나뿐이면 바로 펼친다. 출처와 쪽 번호는 내용과 늘 함께 나온다. 안내문에 없고 덧붙인 글은 출처 대신 덧붙였다고 적는다. |
 | [위치 작업 영역](src/pages/resident/FloorplanPage.tsx) | 안내는 `Banner`, 확정 동작은 `Grid`와 `Button` | 현재 대상, 남은 수, 다음 동작을 한곳에 둔다. 둘러보기 중 도면 아래의 위치 작업 버튼은 하나만 노출한다(미표시 편집 대상이 있으면 ‘미표시 위치 찍기’, 모두 표시되었으면 ‘위치 찍기’). 위치 미리보기 중 저장 버튼은 한 개만 노출한다. |
 
 **같은 문구가 다른 역할을 할 때**는 문구도 분리한다. ‘도면 미표시 {건수}’은 결과를 거르는 토글, 행의 ‘위치 미표시’는 읽기 전용 정보, ‘미표시 위치 찍기’는 작업을 시작하는 버튼이다. 홈에서 이 작업은 도면으로 이동하므로 버튼 모양의 링크를 쓰고 도면 안에서는 실행 버튼을 쓴다.
