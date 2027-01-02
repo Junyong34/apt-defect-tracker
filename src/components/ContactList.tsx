@@ -26,20 +26,28 @@ function CallLink({ name, phone }: Contact) {
   )
 }
 
-type Props = { label: string; contacts: Contact[]; /** 이름 아래에 운영 시간만 둔다. 홈에서 쓴다. */ isCompact?: boolean; /** 오른쪽에 전화 대신 둘 것. 관리자 화면에서 쓴다. */ renderEnd?: (contact: Contact) => ReactNode }
+/** 09:00–16:00이 줄 끝에서 둘로 나뉘지 않게 한다. */
+const keepRanges = (text: string) => text.replace(/\s*([–~-])\s*(?=\d)/g, '\u2060$1\u2060')
 
-/** 행을 잘못 눌러 전화가 걸리지 않게 번호만 누를 수 있다. */
+type Props = { label: string; contacts: Contact[]; /** 이름과 번호만 한 줄에 둔다. 홈에서 쓴다. */ isCompact?: boolean; /** 오른쪽에 전화 대신 둘 것. 관리자 화면에서 쓴다. */ renderEnd?: (contact: Contact) => ReactNode }
+
+/** 행을 잘못 눌러 전화가 걸리지 않게 번호만 누를 수 있다. 업체는 이름 옆에, 나머지는 아래 두 줄에 모아 높이를 줄인다. */
 export function ContactList({ label, contacts, isCompact = false, renderEnd }: Props) {
   return (
-    <List hasDividers edge="flush" aria-label={label}>
+    <List density="compact" hasDividers edge="flush" aria-label={label}>
       {contacts.map((contact) => {
         const { id, name, phone, company, handles, place, hours, email } = contact
-        const lines = isCompact ? [hours].filter(Boolean) : [renderEnd && phone, company, handles, place, hours, renderEnd && email].filter(Boolean)
-        const showsMail = Boolean(email) && !renderEnd && !isCompact
+        const lines = isCompact ? [] : [[renderEnd && phone, handles, place].filter(Boolean).join(' · '), keepRanges(hours)].filter(Boolean)
+        const showsMail = Boolean(email) && !isCompact
         return (
           <ListItem
             key={id}
-            label={<Text>{name}</Text>}
+            label={
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Text>{name}</Text>
+                {company && !isCompact && <Text type="supporting">{company}</Text>}
+              </HStack>
+            }
             description={
               (lines.length > 0 || showsMail) && (
                 <VStack>
@@ -48,11 +56,7 @@ export function ContactList({ label, contacts, isCompact = false, renderEnd }: P
                       {line}
                     </Text>
                   ))}
-                  {showsMail && (
-                    <Link href={`mailto:${email}`} type="supporting" className="standalone-link">
-                      {email}
-                    </Link>
-                  )}
+                  {showsMail && (renderEnd ? <Text type="supporting">{email}</Text> : <Link href={`mailto:${email}`} type="supporting">{email}</Link>)}
                 </VStack>
               )
             }

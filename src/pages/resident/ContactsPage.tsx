@@ -27,7 +27,7 @@ export function ContactsPage() {
                 </Text>
               </VStack>
               {groupContacts(found).map((group) => (
-                <VStack key={group.category} role="region" aria-label={group.category} gap={2} padding={4} className="resident-surface">
+                <VStack key={group.category} role="region" aria-label={group.category} gap={1} paddingInline={4} paddingBlock={3} className="resident-surface">
                   <Heading level={2}>{group.category}</Heading>
                   <ContactList label={group.category} contacts={group.contacts} />
                 </VStack>
