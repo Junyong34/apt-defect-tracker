@@ -26,8 +26,13 @@ function CallLink({ name, phone }: Contact) {
   )
 }
 
-/** 09:00–16:00이 줄 끝에서 둘로 나뉘지 않게 한다. */
-const keepRanges = (text: string) => text.replace(/\s*([–~-])\s*(?=\d)/g, '\u2060$1\u2060')
+/** '점심 12–13시 휴식' 같은 짧은 토막이 줄 끝에서 둘로 나뉘지 않게, 가운뎃점에서만 줄을 바꾼다. */
+const keepPhrases = (text: string) =>
+  text
+    .split(' · ')
+    .map((part) => part.replace(/\s*([–~-])\s*(?=\d)/g, '\u2060$1\u2060'))
+    .map((part) => (part.length <= 20 ? part.replaceAll(' ', '\u00a0') : part))
+    .join(' · ')
 
 type Props = { label: string; contacts: Contact[]; /** 이름과 번호만 한 줄에 둔다. 홈에서 쓴다. */ isCompact?: boolean; /** 오른쪽에 전화 대신 둘 것. 관리자 화면에서 쓴다. */ renderEnd?: (contact: Contact) => ReactNode }
 
@@ -37,7 +42,7 @@ export function ContactList({ label, contacts, isCompact = false, renderEnd }: P
     <List density="compact" hasDividers edge="flush" aria-label={label}>
       {contacts.map((contact) => {
         const { id, name, phone, company, handles, place, hours, email } = contact
-        const lines = isCompact ? [] : [[renderEnd && phone, handles, place].filter(Boolean).join(' · '), keepRanges(hours)].filter(Boolean)
+        const lines = isCompact ? [] : [[renderEnd && phone, handles, place].filter(Boolean).join(' · '), hours].filter(Boolean).map(keepPhrases)
         const showsMail = Boolean(email) && !isCompact
         return (
           <ListItem
